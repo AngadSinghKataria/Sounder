@@ -1,4 +1,4 @@
-"""Founder dashboard routes: multi-website management, overview, analytics, CSV export, embed, profile, billing."""
+"""Founder dashboard routes: multi-website management, overview, analytics, CSV export, embed controls, profile, offerings, sponsor slot, billing."""
 
 from __future__ import annotations
 
@@ -21,10 +21,13 @@ from flask import (
 from sounder.analytics import get_startup_analytics
 from sounder.cache import invalidate_widget_cache
 from sounder.models import (
+    AD_SLOT_MODES,
+    OFFERING_KINDS,
     PayPalBillingEvent,
     PayPalSubscription,
     STARTUP_CATEGORIES,
     Startup,
+    StartupOffering,
     WIDGET_STYLES,
     WIDGET_THEMES,
     WidgetKey,
@@ -39,6 +42,8 @@ from sounder.security import (
     get_current_user,
     login_required,
     normalize_domain,
+    parse_csv_tokens,
+    validate_hex_color,
     validate_http_url,
 )
 
@@ -109,6 +114,50 @@ def _resolve_startup(explicit_id: int | None = None, *, allow_empty: bool = Fals
 
     session["active_startup_id"] = startups[0].id
     return startups[0], startups
+
+
+def _serialize_preview_item(s: Startup) -> dict:
+    ad_slot = {"mode": "off"}
+    if s.ad_slot_mode == "sponsor" and s.sponsor_url and s.sponsor_title:
+        ad_slot = {
+            "mode": "sponsor",
+            "label": s.sponsor_label or "Sponsored",
+            "title": s.sponsor_title,
+            "description": s.sponsor_description or "",
+            "cta": s.sponsor_cta or "Learn more",
+            "url": s.sponsor_url,
+        }
+    elif s.ad_slot_mode == "open" and s.ad_space_url:
+        ad_slot = {
+            "mode": "open",
+            "rate": s.ad_space_rate or "",
+            "cta": "Sponsor slot",
+            "url": s.ad_space_url,
+        }
+
+    return {
+        "name": s.name,
+        "tagline": s.tagline,
+        "description": s.description or s.tagline,
+        "category": s.category,
+        "promo_badge": s.promo_badge or "",
+        "cta_label": s.effective_cta_label,
+        "monogram": s.monogram,
+        "monogram_bg": s.monogram_bg,
+        "is_priority": s.is_priority_active,
+        "slug": s.slug,
+        "offerings": [
+            {
+                "kind": o.kind,
+                "title": o.title,
+                "description": o.description,
+                "price_label": o.price_label or "",
+                "url": o.url,
+            }
+            for o in s.offerings[:4]
+        ],
+        "ad_slot": ad_slot,
+    }
 
 
 @dashboard_bp.route("")
@@ -331,6 +380,8 @@ def analytics_csv():
         [
             "timestamp_utc",
             "direction",
+            "variant",
+            "click_target",
             "source_startup",
             "destination_startup",
             "host_domain",
@@ -347,6 +398,8 @@ def analytics_csv():
             [
                 row["created_at"].strftime("%Y-%m-%d %H:%M:%S"),
                 row["direction"],
+                row["variant"],
+                row["click_target"],
                 row["source_name"],
                 row["dest_name"],
                 row["host_domain"],
@@ -375,6 +428,7 @@ def embed():
     if startup is None:
         return redirect(url_for("dashboard.add_startup"))
     wk = startup.widget_key
+    errors: list[str] = []
 
     if request.method == "POST":
         action = request.form.get("action") or "save"
@@ -389,24 +443,78 @@ def embed():
         theme = (request.form.get("theme") or "auto").strip()
         allowed_raw = (request.form.get("allowed_domains") or "").strip()
 
+        excluded_cats_list = [
+            c for c in request.form.getlist("excluded_categories") if c in STARTUP_CATEGORIES
+        ]
+        # Also accept comma-separated text fallback if submitted programmatically
+        if not excluded_cats_list and request.form.get("excluded_categories_csv"):
+            excluded_cats_list = [
+                c for c in parse_csv_tokens(request.form.get("excluded_categories_csv")) if c in STARTUP_CATEGORIES
+            ]
+
+        excluded_domains_list = [
+            normalize_domain(d)
+            for d in parse_csv_tokens(request.form.get("excluded_domains"))
+            if normalize_domain(d)
+        ]
+        hidden_paths_list = parse_csv_tokens(request.form.get("hidden_paths"))
+
+        try:
+            delay_seconds = max(0, min(30, int(request.form.get("delay_seconds") or 0)))
+        except ValueError:
+            delay_seconds = 0
+        try:
+            scroll_percent = max(0, min(80, int(request.form.get("scroll_percent") or 0)))
+        except ValueError:
+            scroll_percent = 0
+
+        accent_color, accent_err = validate_hex_color(request.form.get("accent_color"))
+        if accent_err:
+            errors.append(accent_err)
+
+        ann_text = (request.form.get("host_announcement_text") or "").strip()[:140]
+        ann_cta = (request.form.get("host_announcement_cta") or "").strip()[:24]
+        ann_url_raw = (request.form.get("host_announcement_url") or "").strip()
+        ann_url, ann_err = validate_http_url(ann_url_raw, required=bool(ann_text))
+        if ann_err:
+            errors.append(f"Host announcement URL: {ann_err}")
+
+        host_ad_enabled = request.form.get("host_ad_space_enabled") in {"1", "true", "on", "yes"}
+        host_ad_rate = (request.form.get("host_ad_space_rate") or "").strip()[:40]
+        host_ad_url_raw = (request.form.get("host_ad_space_url") or "").strip()
+        host_ad_url, host_ad_err = validate_http_url(host_ad_url_raw, required=host_ad_enabled)
+        if host_ad_err:
+            errors.append(f"Host sponsor URL: {host_ad_err}")
+
         if style not in WIDGET_STYLES:
             style = "top-bar"
         if theme not in WIDGET_THEMES:
             theme = "auto"
 
-        cleaned_domains = []
-        for part in allowed_raw.split(","):
-            dom = normalize_domain(part)
-            if dom:
-                cleaned_domains.append(dom)
+        cleaned_domains = [
+            normalize_domain(part) for part in allowed_raw.split(",") if normalize_domain(part)
+        ]
 
-        wk.style = style
-        wk.theme = theme
-        wk.allowed_domains = ", ".join(dict.fromkeys(cleaned_domains)) or None
-        db.session.commit()
-        invalidate_widget_cache()
-        flash("Embed widget layout and theme settings saved.", "success")
-        return redirect(url_for("dashboard.embed", startup_id=startup.id))
+        if not errors:
+            wk.style = style
+            wk.theme = theme
+            wk.allowed_domains = ", ".join(dict.fromkeys(cleaned_domains)) or None
+            wk.excluded_categories = ", ".join(dict.fromkeys(excluded_cats_list)) or None
+            wk.excluded_domains = ", ".join(dict.fromkeys(excluded_domains_list)) or None
+            wk.hidden_paths = ", ".join(hidden_paths_list) or None
+            wk.delay_seconds = delay_seconds
+            wk.scroll_percent = scroll_percent
+            wk.accent_color = accent_color
+            wk.host_announcement_text = ann_text or None
+            wk.host_announcement_url = ann_url if ann_text else None
+            wk.host_announcement_cta = (ann_cta or "Read more") if ann_text else None
+            wk.host_ad_space_enabled = bool(host_ad_enabled and host_ad_url)
+            wk.host_ad_space_rate = host_ad_rate or None
+            wk.host_ad_space_url = host_ad_url
+            db.session.commit()
+            invalidate_widget_cache()
+            flash("Banner layout, targeting, exclusions, and host controls saved.", "success")
+            return redirect(url_for("dashboard.embed", startup_id=startup.id))
 
     peers = (
         db.session.query(Startup)
@@ -415,20 +523,10 @@ def embed():
         .limit(5)
         .all()
     )
-    preview_items = [
-        {
-            "name": s.name,
-            "tagline": s.tagline,
-            "category": s.category,
-            "monogram": s.monogram,
-            "monogram_bg": s.monogram_bg,
-            "is_priority": s.is_priority_active,
-            "slug": s.slug,
-        }
-        for s in peers
-    ]
+    preview_items = [_serialize_preview_item(s) for s in peers]
     base_url = external_base_url()
     snippet = f'<script async src="{base_url}/widget.js?key={wk.public_key}" data-key="{wk.public_key}"></script>'
+    selected_excluded_cats = set(parse_csv_tokens(wk.excluded_categories))
 
     return render_template(
         "dashboard/embed.html",
@@ -437,6 +535,9 @@ def embed():
         widget_key=wk,
         snippet=snippet,
         preview_items=preview_items,
+        categories=STARTUP_CATEGORIES,
+        selected_excluded_cats=selected_excluded_cats,
+        errors=errors,
         base_url=base_url,
     )
 
@@ -453,10 +554,26 @@ def profile():
         name = (request.form.get("name") or "").strip()
         website_raw = (request.form.get("website_url") or "").strip()
         tagline = (request.form.get("tagline") or "").strip()
+        tagline_b = (request.form.get("tagline_b") or "").strip()
+        tagline_c = (request.form.get("tagline_c") or "").strip()
+        promo_badge = (request.form.get("promo_badge") or "").strip()[:40]
+        cta_label = (request.form.get("cta_label") or "").strip()[:24]
         description = (request.form.get("description") or "").strip()
         category = (request.form.get("category") or startup.category).strip()
         logo_raw = (request.form.get("logo_url") or "").strip()
         status = (request.form.get("status") or "active").strip()
+
+        # Self-sold Sponsor / Ad Space settings
+        ad_slot_mode = (request.form.get("ad_slot_mode") or "off").strip()
+        if ad_slot_mode not in AD_SLOT_MODES:
+            ad_slot_mode = "off"
+        sponsor_label = (request.form.get("sponsor_label") or "").strip()[:32]
+        sponsor_title = (request.form.get("sponsor_title") or "").strip()[:80]
+        sponsor_description = (request.form.get("sponsor_description") or "").strip()[:160]
+        sponsor_cta = (request.form.get("sponsor_cta") or "").strip()[:24]
+        sponsor_url_raw = (request.form.get("sponsor_url") or "").strip()
+        ad_space_rate = (request.form.get("ad_space_rate") or "").strip()[:40]
+        ad_space_url_raw = (request.form.get("ad_space_url") or "").strip()
 
         if len(name) < 2 or len(name) > 80:
             errors.append("Startup name must be between 2 and 80 characters.")
@@ -467,7 +584,11 @@ def profile():
         if logo_err:
             errors.append(f"Logo URL: {logo_err}")
         if len(tagline) < 10 or len(tagline) > 140:
-            errors.append("Tagline must be between 10 and 140 characters.")
+            errors.append("Primary tagline (Variant A) must be between 10 and 140 characters.")
+        if tagline_b and (len(tagline_b) < 10 or len(tagline_b) > 140):
+            errors.append("Tagline Variant B must be between 10 and 140 characters (or leave blank).")
+        if tagline_c and (len(tagline_c) < 10 or len(tagline_c) > 140):
+            errors.append("Tagline Variant C must be between 10 and 140 characters (or leave blank).")
         if len(description) > 500:
             errors.append("Description must be 500 characters or fewer.")
         if category not in STARTUP_CATEGORIES:
@@ -477,18 +598,40 @@ def profile():
         elif status not in {"active", "paused"}:
             status = "active"
 
+        sponsor_url, sp_err = validate_http_url(sponsor_url_raw, required=(ad_slot_mode == "sponsor"))
+        if sp_err:
+            errors.append(f"Sponsor URL: {sp_err}")
+        if ad_slot_mode == "sponsor" and len(sponsor_title) < 2:
+            errors.append("Sponsor title is required when Ad Slot Mode is Active Sponsor Ad.")
+
+        ad_space_url, ads_err = validate_http_url(ad_space_url_raw, required=(ad_slot_mode == "open"))
+        if ads_err:
+            errors.append(f"Ad Space booking URL: {ads_err}")
+
         if not errors and website_url:
             startup.name = name
             startup.website_url = website_url
             startup.tagline = tagline
+            startup.tagline_b = tagline_b or None
+            startup.tagline_c = tagline_c or None
+            startup.promo_badge = promo_badge or None
+            startup.cta_label = cta_label or None
             startup.description = description
             startup.category = category
             startup.logo_url = logo_url
             startup.status = status
+            startup.ad_slot_mode = ad_slot_mode
+            startup.sponsor_label = sponsor_label or "Sponsored"
+            startup.sponsor_title = sponsor_title or None
+            startup.sponsor_description = sponsor_description or None
+            startup.sponsor_cta = sponsor_cta or "Learn more"
+            startup.sponsor_url = sponsor_url
+            startup.ad_space_rate = ad_space_rate or None
+            startup.ad_space_url = ad_space_url
             startup.updated_at = utcnow()
             db.session.commit()
             invalidate_widget_cache()
-            flash("Startup profile updated and widget feed cache refreshed.", "success")
+            flash("Startup profile, A/B taglines, and showcase settings saved.", "success")
             return redirect(url_for("dashboard.profile", startup_id=startup.id))
 
     return render_template(
@@ -498,6 +641,65 @@ def profile():
         categories=STARTUP_CATEGORIES,
         errors=errors,
     )
+
+
+@dashboard_bp.route("/startups/<int:startup_id>/offerings", methods=["POST"])
+@login_required
+def add_offering(startup_id: int):
+    startup, _ = _resolve_startup(explicit_id=startup_id)
+    if len(startup.offerings) >= 4:
+        flash("You can showcase up to 4 products or services per startup.", "warning")
+        return redirect(url_for("dashboard.profile", startup_id=startup.id))
+
+    kind = (request.form.get("kind") or "product").strip().lower()
+    if kind not in OFFERING_KINDS:
+        kind = "product"
+    title = (request.form.get("title") or "").strip()[:80]
+    description = (request.form.get("description") or "").strip()[:160]
+    price_label = (request.form.get("price_label") or "").strip()[:32]
+    url_raw = (request.form.get("url") or "").strip()
+
+    safe_url, url_err = validate_http_url(url_raw, required=True)
+    if len(title) < 2:
+        flash("Product/service title must be at least 2 characters.", "error")
+        return redirect(url_for("dashboard.profile", startup_id=startup.id))
+    if url_err or not safe_url:
+        flash(f"Product/service URL: {url_err}", "error")
+        return redirect(url_for("dashboard.profile", startup_id=startup.id))
+
+    offering = StartupOffering(
+        startup_id=startup.id,
+        kind=kind,
+        title=title,
+        description=description,
+        price_label=price_label or None,
+        url=safe_url,
+        sort_order=len(startup.offerings),
+    )
+    db.session.add(offering)
+    db.session.commit()
+    invalidate_widget_cache()
+    flash(f'Added "{title}" to {startup.name}\'s banner hover showcase.', "success")
+    return redirect(url_for("dashboard.profile", startup_id=startup.id))
+
+
+@dashboard_bp.route("/startups/<int:startup_id>/offerings/<int:offering_id>/delete", methods=["POST"])
+@login_required
+def delete_offering(startup_id: int, offering_id: int):
+    startup, _ = _resolve_startup(explicit_id=startup_id)
+    offering = (
+        db.session.query(StartupOffering)
+        .filter_by(id=offering_id, startup_id=startup.id)
+        .first()
+    )
+    if offering is None:
+        abort(404)
+    title = offering.title
+    db.session.delete(offering)
+    db.session.commit()
+    invalidate_widget_cache()
+    flash(f'Removed "{title}" from your showcase.', "info")
+    return redirect(url_for("dashboard.profile", startup_id=startup.id))
 
 
 @dashboard_bp.route("/billing")

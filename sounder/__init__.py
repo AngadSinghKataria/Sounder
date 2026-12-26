@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import click
 from flask import Flask, render_template
-from sqlalchemy import event
+from sqlalchemy import event, inspect, text
 from sqlalchemy.engine import Engine
 from werkzeug.middleware.proxy_fix import ProxyFix
 
@@ -33,6 +33,57 @@ def _set_sqlite_pragmas(dbapi_connection, _connection_record):
             cursor.execute("PRAGMA synchronous=NORMAL;")
         finally:
             cursor.close()
+
+
+def _ensure_additive_columns() -> None:
+    """Safely add additive columns from migration 002 to pre-existing SQLite/Postgres databases."""
+    inspector = inspect(db.engine)
+    additions = {
+        "startups": [
+            ("tagline_b", "VARCHAR(140)"),
+            ("tagline_c", "VARCHAR(140)"),
+            ("promo_badge", "VARCHAR(40)"),
+            ("cta_label", "VARCHAR(24)"),
+            ("ad_slot_mode", "VARCHAR(20) NOT NULL DEFAULT 'off'"),
+            ("sponsor_label", "VARCHAR(32)"),
+            ("sponsor_title", "VARCHAR(80)"),
+            ("sponsor_description", "VARCHAR(160)"),
+            ("sponsor_cta", "VARCHAR(24)"),
+            ("sponsor_url", "VARCHAR(300)"),
+            ("ad_space_rate", "VARCHAR(40)"),
+            ("ad_space_url", "VARCHAR(300)"),
+        ],
+        "widget_keys": [
+            ("excluded_categories", "TEXT"),
+            ("excluded_domains", "TEXT"),
+            ("hidden_paths", "TEXT"),
+            ("delay_seconds", "SMALLINT NOT NULL DEFAULT 0"),
+            ("scroll_percent", "SMALLINT NOT NULL DEFAULT 0"),
+            ("accent_color", "VARCHAR(7)"),
+            ("host_announcement_text", "VARCHAR(140)"),
+            ("host_announcement_url", "VARCHAR(300)"),
+            ("host_announcement_cta", "VARCHAR(24)"),
+            ("host_ad_space_enabled", "BOOLEAN NOT NULL DEFAULT FALSE"),
+            ("host_ad_space_rate", "VARCHAR(40)"),
+            ("host_ad_space_url", "VARCHAR(300)"),
+        ],
+        "impressions": [
+            ("variant", "VARCHAR(4) NOT NULL DEFAULT 'A'"),
+        ],
+        "clicks": [
+            ("variant", "VARCHAR(4) NOT NULL DEFAULT 'A'"),
+            ("click_target", "VARCHAR(24) NOT NULL DEFAULT 'startup'"),
+            ("offering_id", "INTEGER"),
+        ],
+    }
+    with db.engine.begin() as conn:
+        for table_name, cols in additions.items():
+            if not inspector.has_table(table_name):
+                continue
+            existing = {c["name"] for c in inspector.get_columns(table_name)}
+            for col_name, col_ddl in cols:
+                if col_name not in existing:
+                    conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {col_name} {col_ddl}"))
 
 
 def create_app(config_object: type[Config] | dict | None = None) -> Flask:
@@ -82,9 +133,10 @@ def create_app(config_object: type[Config] | dict | None = None) -> Flask:
     app.register_blueprint(widget_bp)
     app.register_blueprint(billing_bp)
 
-    # Ensure tables exist on first boot (safe & idempotent)
+    # Ensure tables & additive columns exist on first boot (safe & idempotent)
     with app.app_context():
         db.create_all()
+        _ensure_additive_columns()
 
     # Template context & helpers
     @app.context_processor

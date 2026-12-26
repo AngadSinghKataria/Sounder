@@ -1,4 +1,4 @@
-"""Compact analytics ingestion, UA/bot parsing, dashboard queries, and daily_stats rollups."""
+"""Compact analytics ingestion, UA/bot parsing, A/B variant & offering stats, and daily_stats rollups."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from typing import Any
 
 from sqlalchemy import func
 
-from sounder.models import Click, DailyStat, Impression, Startup, db, utcnow
+from sounder.models import Click, DailyStat, Impression, Startup, StartupOffering, db, utcnow
 from sounder.security import normalize_domain
 
 _BOT_TOKENS = (
@@ -39,6 +39,13 @@ _BOT_TOKENS = (
     "bingpreview",
     "headlesschrome",
 )
+
+_TARGET_LABELS = {
+    "startup": "Primary Banner / Site",
+    "offering": "Products & Services",
+    "sponsor_ad": "Sponsor Ad Slot",
+    "ad_space": "Sell Ad Space Inquiry",
+}
 
 
 def compute_session_hash(ip_addr: str | None, user_agent: str | None, *, salt_day: date | None = None) -> str:
@@ -114,12 +121,18 @@ def extract_country_code(headers: Any) -> str | None:
     return None
 
 
+def _clean_variant(raw: str | None) -> str:
+    val = (raw or "A").strip().upper()
+    return val if val in {"A", "B", "C"} else "A"
+
+
 def record_impression(
     *,
     source_startup_id: int,
     dest_startup_id: int,
     ip_addr: str | None,
     user_agent: str | None,
+    variant: str = "A",
     host_domain: str = "",
     page_path: str = "/",
     referrer: str = "",
@@ -155,6 +168,7 @@ def record_impression(
         source_startup_id=source_startup_id,
         dest_startup_id=dest_startup_id,
         session_hash=shash,
+        variant=_clean_variant(variant),
         host_domain=normalize_domain(host_domain),
         page_path=(page_path or "/")[:160],
         referrer_host=normalize_domain(referrer),
@@ -174,6 +188,9 @@ def record_click(
     dest_startup_id: int,
     ip_addr: str | None,
     user_agent: str | None,
+    variant: str = "A",
+    click_target: str = "startup",
+    offering_id: int | None = None,
     host_domain: str = "",
     page_path: str = "/",
     referrer: str = "",
@@ -181,16 +198,20 @@ def record_click(
     session_hash: str | None = None,
     now: datetime | None = None,
 ) -> Click:
-    """Record a widget redirect click with parsed metadata and bot flag."""
+    """Record a widget redirect click with parsed metadata, A/B variant, target, and bot flag."""
     current_time = now or utcnow()
     shash = (session_hash or compute_session_hash(ip_addr, user_agent, salt_day=current_time.date()))[:16]
     device, browser, os_name = parse_user_agent(user_agent)
     bot_flag = detect_bot(user_agent)
+    clean_target = click_target if click_target in _TARGET_LABELS else "startup"
 
     click = Click(
         source_startup_id=source_startup_id,
         dest_startup_id=dest_startup_id,
         session_hash=shash,
+        variant=_clean_variant(variant),
+        click_target=clean_target,
+        offering_id=offering_id,
         host_domain=normalize_domain(host_domain),
         page_path=(page_path or "/")[:160],
         referrer=(referrer or "")[:255],
@@ -216,7 +237,6 @@ def get_startup_analytics(startup_id: int | list[int], *, days: int = 30) -> dic
     start_date = today - timedelta(days=days - 1)
     start_dt = datetime.combine(start_date, datetime.min.time())
 
-    # Build day map initialized to zero
     daily_map: dict[date, dict[str, int]] = {
         start_date + timedelta(days=i): {"impressions": 0, "clicks": 0}
         for i in range(days)
@@ -240,6 +260,9 @@ def get_startup_analytics(startup_id: int | list[int], *, days: int = 30) -> dic
             ],
             "inbound_by_source": [],
             "outbound_by_dest": [],
+            "variant_stats": [],
+            "target_stats": [],
+            "offering_stats": [],
             "referrers": [],
             "devices": [],
             "browsers": [],
@@ -247,19 +270,21 @@ def get_startup_analytics(startup_id: int | list[int], *, days: int = 30) -> dic
             "recent_clicks": [],
         }
 
-    # Startup lookup for names/slugs
+    startup_rows = db.session.query(Startup).all()
     startup_lookup = {
         s.id: {"name": s.name, "slug": s.slug, "category": s.category}
-        for s in db.session.query(Startup.id, Startup.name, Startup.slug, Startup.category).all()
+        for s in startup_rows
+    }
+    offering_lookup = {
+        o.id: {"title": o.title, "kind": o.kind, "price_label": o.price_label or ""}
+        for o in db.session.query(StartupOffering).filter(StartupOffering.startup_id.in_(startup_ids)).all()
     }
 
-    # Inbound raw impressions (dest IN startup_ids)
     inbound_imps = (
         db.session.query(Impression)
         .filter(Impression.dest_startup_id.in_(startup_ids), Impression.created_at >= start_dt)
         .all()
     )
-    # Inbound raw clicks (dest IN startup_ids, non-bot)
     inbound_clicks = (
         db.session.query(Click)
         .filter(
@@ -269,7 +294,6 @@ def get_startup_analytics(startup_id: int | list[int], *, days: int = 30) -> dic
         )
         .all()
     )
-    # Outbound raw impressions & clicks (source IN startup_ids)
     outbound_imps = (
         db.session.query(Impression)
         .filter(Impression.source_startup_id.in_(startup_ids), Impression.created_at >= start_dt)
@@ -284,8 +308,6 @@ def get_startup_analytics(startup_id: int | list[int], *, days: int = 30) -> dic
         )
         .all()
     )
-
-    # Historical rolled-up daily_stats within window
     rolled_inbound = (
         db.session.query(DailyStat)
         .filter(DailyStat.dest_startup_id.in_(startup_ids), DailyStat.stat_date >= start_date)
@@ -299,6 +321,14 @@ def get_startup_analytics(startup_id: int | list[int], *, days: int = 30) -> dic
 
     inbound_source_stats: dict[int, dict[str, int]] = defaultdict(lambda: {"impressions": 0, "clicks": 0})
     outbound_dest_stats: dict[int, dict[str, int]] = defaultdict(lambda: {"impressions": 0, "clicks": 0})
+    variant_buckets: dict[str, dict[str, int]] = {
+        "A": {"impressions": 0, "clicks": 0},
+        "B": {"impressions": 0, "clicks": 0},
+        "C": {"impressions": 0, "clicks": 0},
+    }
+    target_counts: dict[str, int] = defaultdict(int)
+    offering_counts: dict[int, int] = defaultdict(int)
+
     active_host_domains: set[str] = set()
     unique_sessions: set[str] = set()
 
@@ -318,6 +348,8 @@ def get_startup_analytics(startup_id: int | list[int], *, days: int = 30) -> dic
         if d in daily_map:
             daily_map[d]["impressions"] += 1
         inbound_source_stats[imp.source_startup_id]["impressions"] += 1
+        v = _clean_variant(getattr(imp, "variant", "A"))
+        variant_buckets[v]["impressions"] += 1
         if imp.host_domain:
             active_host_domains.add(imp.host_domain)
         unique_sessions.add(imp.session_hash)
@@ -328,6 +360,12 @@ def get_startup_analytics(startup_id: int | list[int], *, days: int = 30) -> dic
         if d in daily_map:
             daily_map[d]["clicks"] += 1
         inbound_source_stats[clk.source_startup_id]["clicks"] += 1
+        v = _clean_variant(getattr(clk, "variant", "A"))
+        variant_buckets[v]["clicks"] += 1
+        tgt = getattr(clk, "click_target", "startup") or "startup"
+        target_counts[_TARGET_LABELS.get(tgt, tgt)] += 1
+        if tgt == "offering" and getattr(clk, "offering_id", None):
+            offering_counts[clk.offering_id] += 1
         if clk.host_domain:
             active_host_domains.add(clk.host_domain)
         unique_sessions.add(clk.session_hash)
@@ -337,7 +375,6 @@ def get_startup_analytics(startup_id: int | list[int], *, days: int = 30) -> dic
         browser_counts[clk.browser or "Other"] += 1
         os_counts[clk.os or "Other"] += 1
 
-    # Add rolled-up inbound stats
     rolled_unique = 0
     for row in rolled_inbound:
         total_impressions += row.impressions_count
@@ -363,9 +400,45 @@ def get_startup_analytics(startup_id: int | list[int], *, days: int = 30) -> dic
         outbound_dest_stats[row.dest_startup_id]["impressions"] += row.impressions_count
         outbound_dest_stats[row.dest_startup_id]["clicks"] += row.clicks_count
 
-    # Active host count: distinct domains or distinct source startups that showed us
     active_host_count = max(len(active_host_domains), len(inbound_source_stats))
     ctr = round((total_clicks / total_impressions) * 100, 2) if total_impressions > 0 else 0.0
+
+    # Variant A/B/C summary (attach configured tagline text when viewing a single startup)
+    single_startup = db.session.get(Startup, startup_ids[0]) if len(startup_ids) == 1 else None
+    variant_texts = {
+        "A": single_startup.tagline if single_startup else "Primary tagline (Variant A)",
+        "B": (single_startup.tagline_b or "") if single_startup else "Variant B",
+        "C": (single_startup.tagline_c or "") if single_startup else "Variant C",
+    }
+    variant_stats: list[dict[str, Any]] = []
+    for code in ("A", "B", "C"):
+        imps = variant_buckets[code]["impressions"]
+        clks = variant_buckets[code]["clicks"]
+        text = variant_texts[code]
+        if code == "A" or text or imps > 0 or clks > 0:
+            v_ctr = round((clks / imps) * 100, 2) if imps > 0 else 0.0
+            variant_stats.append(
+                {
+                    "variant": code,
+                    "tagline": text or f"Variant {code}",
+                    "impressions": imps,
+                    "clicks": clks,
+                    "ctr": v_ctr,
+                }
+            )
+
+    offering_stats: list[dict[str, Any]] = []
+    for oid, meta in offering_lookup.items():
+        offering_stats.append(
+            {
+                "id": oid,
+                "title": meta["title"],
+                "kind": meta["kind"],
+                "price_label": meta["price_label"],
+                "clicks": offering_counts.get(oid, 0),
+            }
+        )
+    offering_stats.sort(key=lambda r: r["clicks"], reverse=True)
 
     def _format_partner_rows(stats_map: dict[int, dict[str, int]]) -> list[dict[str, Any]]:
         rows = []
@@ -396,7 +469,6 @@ def get_startup_analytics(startup_id: int | list[int], *, days: int = 30) -> dic
             for label, cnt in items
         ]
 
-    # Recent clicks (both inbound and outbound for visibility, newest first)
     recent_raw = (
         db.session.query(Click)
         .filter(
@@ -412,10 +484,13 @@ def get_startup_analytics(startup_id: int | list[int], *, days: int = 30) -> dic
         direction = "Inbound" if c.dest_startup_id in startup_id_set else "Outbound"
         src_meta = startup_lookup.get(c.source_startup_id, {"name": f"#{c.source_startup_id}", "slug": ""})
         dst_meta = startup_lookup.get(c.dest_startup_id, {"name": f"#{c.dest_startup_id}", "slug": ""})
+        tgt = getattr(c, "click_target", "startup") or "startup"
         recent_clicks.append(
             {
                 "id": c.id,
                 "direction": direction,
+                "variant": _clean_variant(getattr(c, "variant", "A")),
+                "click_target": _TARGET_LABELS.get(tgt, tgt),
                 "source_name": src_meta["name"],
                 "source_slug": src_meta["slug"],
                 "dest_name": dst_meta["name"],
@@ -455,6 +530,9 @@ def get_startup_analytics(startup_id: int | list[int], *, days: int = 30) -> dic
         "daily_series": daily_series,
         "inbound_by_source": _format_partner_rows(inbound_source_stats),
         "outbound_by_dest": _format_partner_rows(outbound_dest_stats),
+        "variant_stats": variant_stats,
+        "target_stats": _format_breakdown(target_counts),
+        "offering_stats": offering_stats,
         "referrers": _format_breakdown(referrer_counts),
         "devices": _format_breakdown(device_counts),
         "browsers": _format_breakdown(browser_counts),
@@ -545,7 +623,6 @@ def rollup_analytics(*, keep_days: int = 90, now: datetime | None = None) -> dic
             existing.unique_sessions += len(vals["sessions"])
         upserted += 1
 
-    # Prune aged raw rows
     db.session.query(Impression).filter(Impression.created_at < cutoff_dt).delete(
         synchronize_session=False
     )

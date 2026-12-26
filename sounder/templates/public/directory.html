@@ -66,6 +66,9 @@
                   {{ priority_badge() }}
                 {% endif %}
               </div>
+              {% if s.promo_badge %}
+                <div class="mb-2"><span class="badge badge-moss">{{ s.promo_badge }}</span></div>
+              {% endif %}
               <p class="muted text-sm mb-3">{{ s.tagline }}</p>
             </div>
 

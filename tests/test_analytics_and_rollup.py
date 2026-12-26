@@ -75,7 +75,8 @@ def test_signed_click_redirect_and_tamper_protection(app, client):
     loc = resp.headers["Location"]
     assert loc.startswith("https://clickdest.example.com/launch?")
     assert "utm_source=sounder" in loc
-    assert "utm_medium=widget" in loc
+    assert "utm_medium=banner" in loc
+    assert "utm_campaign=clickhost" in loc
     assert "ref=home" in loc
 
     with app.app_context():
@@ -151,7 +152,7 @@ def test_combined_account_analytics_csv_and_rollup(app, client):
     assert csv_resp.status_code == 200
     assert "text/csv" in csv_resp.content_type
     csv_text = csv_resp.get_data(as_text=True)
-    assert "timestamp_utc,direction,source_startup,destination_startup" in csv_text
+    assert "timestamp_utc,direction,variant,click_target,source_startup,destination_startup" in csv_text
     assert "AppOne" in csv_text
     assert "AppTwo" in csv_text
 

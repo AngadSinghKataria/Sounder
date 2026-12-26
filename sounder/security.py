@@ -1,4 +1,4 @@
-"""Security helpers: URL validation, HMAC click tokens, auth guards, and rate limiter."""
+"""Security helpers: URL validation, hex color validation, HMAC click tokens, auth guards, and rate limiter."""
 
 from __future__ import annotations
 
@@ -28,6 +28,7 @@ limiter = Limiter(
 
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
 _HOST_RE = re.compile(r"^[a-z0-9.-]+$")
+_HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 
 def validate_http_url(raw_url: str | None, *, required: bool = True) -> tuple[str | None, str | None]:
@@ -72,6 +73,16 @@ def validate_http_url(raw_url: str | None, *, required: bool = True) -> tuple[st
     return normalized, None
 
 
+def validate_hex_color(raw: str | None) -> tuple[str | None, str | None]:
+    """Validate an optional #RRGGBB hex accent color."""
+    if not raw or not raw.strip():
+        return None, None
+    cleaned = raw.strip()
+    if not _HEX_COLOR_RE.match(cleaned):
+        return None, "Accent color must be a valid 6-digit hex color like #D97706."
+    return cleaned.upper(), None
+
+
 def normalize_domain(raw: str | None) -> str:
     """Extract lowercase hostname without scheme, port, or path."""
     if not raw:
@@ -84,6 +95,15 @@ def normalize_domain(raw: str | None) -> str:
     return value[:120]
 
 
+def domain_matches(host_domain: str, pattern_domain: str) -> bool:
+    """Return True if host_domain equals pattern_domain or is a subdomain of it."""
+    host = normalize_domain(host_domain)
+    entry = normalize_domain(pattern_domain)
+    if not host or not entry:
+        return False
+    return host == entry or host.endswith("." + entry)
+
+
 def is_domain_allowed(allowed_domains_csv: str | None, host_domain: str) -> bool:
     """Check whether host_domain matches optional comma-separated allowlist."""
     if not allowed_domains_csv or not allowed_domains_csv.strip():
@@ -92,13 +112,24 @@ def is_domain_allowed(allowed_domains_csv: str | None, host_domain: str) -> bool
     allowed = [d for d in allowed if d]
     if not allowed:
         return True
-    host = normalize_domain(host_domain)
-    if not host:
-        return False
-    for entry in allowed:
-        if host == entry or host.endswith("." + entry):
-            return True
-    return False
+    return any(domain_matches(host_domain, entry) for entry in allowed)
+
+
+def parse_csv_tokens(raw: str | None, *, max_items: int = 25, max_len: int = 120) -> list[str]:
+    """Parse comma-separated clean tokens preserving order and uniqueness."""
+    if not raw:
+        return []
+    out: list[str] = []
+    seen: set[str] = set()
+    for part in raw.split(","):
+        cleaned = part.strip()[:max_len]
+        key = cleaned.lower()
+        if cleaned and key not in seen:
+            seen.add(key)
+            out.append(cleaned)
+        if len(out) >= max_items:
+            break
+    return out
 
 
 def slugify(name: str) -> str:
@@ -168,12 +199,20 @@ def verify_click_token(secret_key: str, token: str, *, max_age_seconds: int = 86
     return payload
 
 
-def append_utm_params(url: str, *, source: str = "sounder", medium: str = "widget") -> str:
-    """Safely append UTM query parameters to a validated http(s) URL."""
+def append_utm_params(
+    url: str,
+    *,
+    source: str = "sounder",
+    medium: str = "banner",
+    campaign: str | None = None,
+) -> str:
+    """Safely append UTM query parameters to a validated http(s) URL while preserving existing params."""
     parsed = urlsplit(url)
     params = dict(parse_qsl(parsed.query, keep_blank_values=True))
     params.setdefault("utm_source", source)
     params.setdefault("utm_medium", medium)
+    if campaign:
+        params.setdefault("utm_campaign", campaign)
     return urlunsplit(
         (
             parsed.scheme,

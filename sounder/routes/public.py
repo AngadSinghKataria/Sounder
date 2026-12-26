@@ -269,18 +269,50 @@ def landing():
         .limit(6)
         .all()
     )
-    simulator_items = [
-        {
-            "name": s.name,
-            "tagline": s.tagline,
-            "category": s.category,
-            "monogram": s.monogram,
-            "monogram_bg": s.monogram_bg,
-            "is_priority": s.is_priority_active,
-            "slug": s.slug,
-        }
-        for s in featured
-    ]
+    simulator_items = []
+    for s in featured:
+        ad_slot = {"mode": "off"}
+        if s.ad_slot_mode == "sponsor" and s.sponsor_url and s.sponsor_title:
+            ad_slot = {
+                "mode": "sponsor",
+                "label": s.sponsor_label or "Sponsored",
+                "title": s.sponsor_title,
+                "description": s.sponsor_description or "",
+                "cta": s.sponsor_cta or "Learn more",
+                "url": s.sponsor_url,
+            }
+        elif s.ad_slot_mode == "open" and s.ad_space_url:
+            ad_slot = {
+                "mode": "open",
+                "rate": s.ad_space_rate or "",
+                "cta": "Sponsor slot",
+                "url": s.ad_space_url,
+            }
+        simulator_items.append(
+            {
+                "name": s.name,
+                "tagline": s.tagline,
+                "description": s.description or s.tagline,
+                "category": s.category,
+                "promo_badge": s.promo_badge or "",
+                "cta_label": s.effective_cta_label,
+                "monogram": s.monogram,
+                "monogram_bg": s.monogram_bg,
+                "is_priority": s.is_priority_active,
+                "slug": s.slug,
+                "offerings": [
+                    {
+                        "kind": o.kind,
+                        "title": o.title,
+                        "description": o.description,
+                        "price_label": o.price_label or "",
+                        "url": o.url,
+                    }
+                    for o in s.offerings[:4]
+                ],
+                "ad_slot": ad_slot,
+            }
+        )
 
     structured_data = {
         "@context": "https://schema.org",
@@ -609,3 +641,37 @@ def terms():
         "description": "Acceptable startup listing guidelines and PayPal $19/month Priority subscription terms for Sounder.",
     }
     return render_template("public/terms.html", structured_data=structured_data)
+
+
+@public_bp.route("/demo-host")
+def demo_host():
+    """Built-in standalone partner demo host page embedding the real /widget.js banner."""
+    from sounder.models import WidgetKey
+
+    requested_key = (request.args.get("key") or "").strip()
+    wk = None
+    if requested_key:
+        wk = db.session.query(WidgetKey).filter_by(public_key=requested_key).first()
+    if wk is None:
+        wk = (
+            db.session.query(WidgetKey)
+            .filter_by(public_key="snd_demo_acornmetrics_01")
+            .first()
+        )
+    if wk is None:
+        wk = db.session.query(WidgetKey).order_by(WidgetKey.id.asc()).first()
+
+    style = (request.args.get("style") or "").strip()
+    if style not in {"top-bar", "bottom-bar", "card"}:
+        style = ""
+    theme = (request.args.get("theme") or "").strip()
+    if theme not in {"auto", "light", "dark"}:
+        theme = ""
+
+    return render_template(
+        "public/demo_host.html",
+        widget_key=wk,
+        override_style=style,
+        override_theme=theme,
+        base_url=external_base_url(),
+    )

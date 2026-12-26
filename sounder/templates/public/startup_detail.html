@@ -24,6 +24,9 @@
               {% if startup.is_priority_active %}
                 {{ priority_badge("Priority") }}
               {% endif %}
+              {% if startup.promo_badge %}
+                <span class="badge badge-moss">{{ startup.promo_badge }}</span>
+              {% endif %}
             </div>
             <div class="muted text-sm mt-1">
               <span class="badge badge-neutral">{{ startup.category }}</span>
@@ -32,13 +35,31 @@
           </div>
         </div>
         <a class="btn btn-primary" href="{{ visit_url }}" target="_blank" rel="noopener noreferrer">
-          Visit Website &rarr;
+          {{ startup.effective_cta_label }} &rarr;
         </a>
       </div>
 
       <p style="font-size:1.08rem;font-weight:600;margin-bottom:10px;">{{ startup.tagline }}</p>
       {% if startup.description and startup.description != startup.tagline %}
         <p class="muted">{{ startup.description }}</p>
+      {% endif %}
+
+      {% if startup.offerings %}
+        <div class="mt-4">
+          <h2 style="font-size:1.15rem;margin-bottom:10px;">Products &amp; Services</h2>
+          <div class="grid-2">
+            {% for off in startup.offerings %}
+              <a class="card card-tusk card-hover" href="{{ off.url }}" target="_blank" rel="noopener noreferrer" style="color:inherit;padding:14px;">
+                <div class="flex-between mb-1">
+                  <span class="badge badge-neutral">{{ off.kind | title }}</span>
+                  {% if off.price_label %}<strong class="text-sm" style="color:var(--amber-dark);">{{ off.price_label }}</strong>{% endif %}
+                </div>
+                <div style="font-weight:800;">{{ off.title }} &rarr;</div>
+                {% if off.description %}<p class="muted text-sm mt-1 mb-0">{{ off.description }}</p>{% endif %}
+              </a>
+            {% endfor %}
+          </div>
+        </div>
       {% endif %}
 
       <div class="grid-3 mt-4">

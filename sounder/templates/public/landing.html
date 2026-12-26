@@ -46,15 +46,18 @@
   <div class="container" data-widget-simulator data-initial-style="top-bar" data-initial-theme="auto" data-boar-src="{{ url_for('static', filename='img/assets/boar.svg') }}">
     <script type="application/json" data-simulator-items>{{ simulator_items | tojson }}</script>
 
-    <div class="section-head">
+      <div class="section-head">
       <div>
         <div class="section-kicker">
           {{ cartoon_icon('sparkles', '', 16, 'anim-twinkle') }}
           <span>Interactive Preview</span>
         </div>
-        <h2 class="mb-0">See how the Sounder bar blends into your site</h2>
+        <h2 class="mb-0">See how the Sounder bar &amp; hover showcase blend into your site</h2>
       </div>
-      <p class="muted mb-0 text-sm">Slim 38px top bar by default, or switch to bottom bar or corner card anytime.</p>
+      <div class="flex-row">
+        <p class="muted mb-0 text-sm">Click <strong>Explore &blacktriangledown;</strong> inside the bar to test Products, Services &amp; Sponsor Slots.</p>
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('public.demo_host') }}">Open Live Host Demo &rarr;</a>
+      </div>
     </div>
 
     <div class="sim-controls">
