@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "partials/assets.html" import cartoon_icon %}
+
+{% block title %}Founder Login — Sounder{% endblock %}
+{% block meta_description %}Log in to your Sounder founder dashboard to view cross-promotion analytics, customize your embed widget, or manage Priority placement.{% endblock %}
+{% block meta_robots %}noindex, nofollow{% endblock %}
+
+{% block content %}
+<section class="section-tight">
+  <div class="container">
+    <div class="auth-wrap" style="max-width:440px;">
+      <div class="auth-head">
+        <div class="mb-2">{{ cartoon_icon('boar', 'Sounder wild boar mascot', 52, 'anim-boar') }}</div>
+        <h1 style="font-size:1.8rem;margin-bottom:6px;">Welcome back</h1>
+        <p class="muted mb-0">Log in to inspect your traffic and widget settings.</p>
+      </div>
+
+      <div class="card" style="padding:26px;">
+        {% if error %}
+          <div class="alert alert-error mb-3" role="alert">{{ error }}</div>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('auth.login') }}" class="form-stack">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {% if request.args.get('next') %}
+            <input type="hidden" name="next" value="{{ request.args.get('next') }}">
+          {% endif %}
+
+          <div class="form-group">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" class="input" required value="{{ email }}" placeholder="founder@sounder.demo">
+          </div>
+
+          <div class="form-group">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" class="input" required placeholder="Your password">
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width:100%;">Log in &rarr;</button>
+        </form>
+
+        <p class="text-sm muted mt-3 mb-0" style="text-align:center;">
+          New to Sounder? <a href="{{ url_for('auth.register') }}"><strong>Register your startup free</strong></a>
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

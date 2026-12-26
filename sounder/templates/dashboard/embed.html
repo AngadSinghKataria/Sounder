@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+{% from "partials/assets.html" import cartoon_icon %}
+
+{% block title %}Embed Script &amp; Banner Controls — {{ startup.name }} | Sounder{% endblock %}
+{% block meta_robots %}noindex, nofollow{% endblock %}
+
+{% block content %}
+{% include "partials/dashboard_nav.html" %}
+
+<section class="section-tight">
+  <div class="container">
+    {% if errors %}
+      <div class="alert alert-error mb-3" role="alert">
+        <ul style="margin:0;padding-left:18px;">
+          {% for err in errors %}
+            <li>{{ err }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    <div class="grid-2" style="align-items:start;">
+      <div class="form-stack">
+        <!-- 1. Snippet -->
+        <div class="card">
+          <div class="flex-between mb-2">
+            <h2 class="mb-0" style="font-size:1.2rem;">1. Copy Your Embed Snippet</h2>
+            <div class="flex-row" style="gap:6px;">
+              <a class="btn btn-secondary btn-sm" href="{{ url_for('public.demo_host', key=widget_key.public_key) }}" target="_blank">Test Live &rarr;</a>
+              <button type="button" class="btn btn-primary btn-sm" data-copy-target="embed-snippet-code">Copy Snippet</button>
+            </div>
+          </div>
+          <p class="muted text-sm">
+            Paste right before <code>&lt;/body&gt;</code> on your site. Your own startup ({{ startup.name }}) is
+            automatically excluded, and dismissals persist 24 hours in cookie-free <code>localStorage</code>.
+          </p>
+          <div class="code-box">
+            <pre id="embed-snippet-code">{{ snippet }}</pre>
+          </div>
+          <div class="flex-between mt-3 text-sm">
+            <div>
+              {% if widget_key.last_seen_at %}
+                <span class="status-dot status-dot-live" style="margin-right:6px;"></span>
+                <strong>Verified:</strong> Last seen on <code>{{ widget_key.last_seen_domain or 'host' }}</code>
+                ({{ widget_key.last_seen_at | fmt_datetime }})
+              {% else %}
+                <span class="status-dot status-dot-wait" style="margin-right:6px;"></span>
+                <strong>Not yet detected</strong> — paste the snippet and visit your site.
+              {% endif %}
+            </div>
+            <a href="{{ url_for('public.docs') }}">Framework guides &rarr;</a>
+          </div>
+        </div>
+
+        <!-- 2. Host Client Banner Controls -->
+        <div class="card">
+          <h2 style="font-size:1.2rem;">2. Banner Style, Exclusions &amp; Host Controls</h2>
+          <form method="post" action="{{ url_for('dashboard.embed', startup_id=startup.id) }}" class="form-stack">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="startup_id" value="{{ startup.id }}">
+            <input type="hidden" name="action" value="save">
+
+            <div class="grid-3">
+              <div class="form-group">
+                <label for="style">Widget Layout</label>
+                <select id="style" name="style" class="select" data-embed-style-select>
+                  <option value="top-bar" {{ 'selected' if widget_key.style == 'top-bar' }}>Top Bar — 38px</option>
+                  <option value="bottom-bar" {{ 'selected' if widget_key.style == 'bottom-bar' }}>Bottom Bar — 38px</option>
+                  <option value="card" {{ 'selected' if widget_key.style == 'card' }}>Floating Card</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="theme">Color Blending</label>
+                <select id="theme" name="theme" class="select" data-embed-theme-select>
+                  <option value="auto" {{ 'selected' if widget_key.theme == 'auto' }}>Auto (Host luminance)</option>
+                  <option value="light" {{ 'selected' if widget_key.theme == 'light' }}>Light (Parchment)</option>
+                  <option value="dark" {{ 'selected' if widget_key.theme == 'dark' }}>Dark (Charcoal)</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="accent_color">Brand Accent Hex</label>
+                <input
+                  id="accent_color"
+                  name="accent_color"
+                  type="text"
+                  class="input"
+                  maxlength="7"
+                  value="{{ widget_key.accent_color or '' }}"
+                  placeholder="#D97706"
+                  data-embed-accent-input
+                >
+              </div>
+            </div>
+
+            <hr style="border:none;border-top:1px dashed var(--border-strong);margin:2px 0;">
+            <h3 style="font-size:1rem;margin:0;">Competitor &amp; Category Exclusions</h3>
+
+            <div class="form-group">
+              <label>Exclude Categories from Your Banner</label>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                {% for cat in categories %}
+                  <label style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;background:var(--bg-tusk-soft);border:1px solid var(--border);font-size:0.8rem;font-weight:600;cursor:pointer;">
+                    <input type="checkbox" name="excluded_categories" value="{{ cat }}" {{ 'checked' if cat in selected_excluded_cats }}>
+                    <span>{{ cat }}</span>
+                  </label>
+                {% endfor %}
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="excluded_domains">Exclude Competitor Domains (CSV)</label>
+              <input
+                id="excluded_domains"
+                name="excluded_domains"
+                type="text"
+                class="input"
+                value="{{ widget_key.excluded_domains or '' }}"
+                placeholder="rivalapp.com, competitor.io"
+              >
+              <span class="form-hint">Startups hosted on these domains (or their subdomains) will never render on your site.</span>
+            </div>
+
+            <hr style="border:none;border-top:1px dashed var(--border-strong);margin:2px 0;">
+            <h3 style="font-size:1rem;margin:0;">Page Rules &amp; Triggers</h3>
+
+            <div class="form-group">
+              <label for="hidden_paths">Hide Banner on URL Paths (CSV, supports *)</label>
+              <input
+                id="hidden_paths"
+                name="hidden_paths"
+                type="text"
+                class="input"
+                value="{{ widget_key.hidden_paths or '' }}"
+                placeholder="/checkout*, /pricing, /app/*"
+              >
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="delay_seconds">Appearance Delay (0–30 sec)</label>
+                <input id="delay_seconds" name="delay_seconds" type="number" min="0" max="30" class="input" value="{{ widget_key.delay_seconds or 0 }}">
+              </div>
+              <div class="form-group">
+                <label for="scroll_percent">Scroll Trigger (0–80%)</label>
+                <input id="scroll_percent" name="scroll_percent" type="number" min="0" max="80" class="input" value="{{ widget_key.scroll_percent or 0 }}">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="allowed_domains">Allowed Host Domains (Optional CSV)</label>
+              <input id="allowed_domains" name="allowed_domains" type="text" class="input" value="{{ widget_key.allowed_domains or '' }}" placeholder="example.com, app.example.com">
+            </div>
+
+            <hr style="border:none;border-top:1px dashed var(--border-strong);margin:2px 0;">
+            <h3 style="font-size:1rem;margin:0;">Host Announcement Mode (Interleaved in Your Bar)</h3>
+
+            <div class="form-group">
+              <label for="host_announcement_text">Announcement Text (max 140 chars)</label>
+              <input id="host_announcement_text" name="host_announcement_text" type="text" maxlength="140" class="input" value="{{ widget_key.host_announcement_text or '' }}" placeholder="v2.4 is live — real-time churn alerts now included free!">
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="host_announcement_url">Announcement Link URL</label>
+                <input id="host_announcement_url" name="host_announcement_url" type="url" maxlength="300" class="input" value="{{ widget_key.host_announcement_url or '' }}" placeholder="https://yourstartup.com/changelog">
+              </div>
+              <div class="form-group">
+                <label for="host_announcement_cta">Announcement CTA</label>
+                <input id="host_announcement_cta" name="host_announcement_cta" type="text" maxlength="24" class="input" value="{{ widget_key.host_announcement_cta or '' }}" placeholder="Read more">
+              </div>
+            </div>
+
+            <hr style="border:none;border-top:1px dashed var(--border-strong);margin:2px 0;">
+            <h3 style="font-size:1rem;margin:0;">Host "Sponsor This Bar" Link (Sell Ad Space on Your Site)</h3>
+
+            <label style="display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:0.88rem;cursor:pointer;">
+              <input type="checkbox" name="host_ad_space_enabled" value="1" {{ 'checked' if widget_key.host_ad_space_enabled }}>
+              <span>Show a "Sponsor this bar" link on the right side of my banner</span>
+            </label>
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="host_ad_space_rate">Rate Label</label>
+                <input id="host_ad_space_rate" name="host_ad_space_rate" type="text" maxlength="40" class="input" value="{{ widget_key.host_ad_space_rate or '' }}" placeholder="$49/mo">
+              </div>
+              <div class="form-group">
+                <label for="host_ad_space_url">Booking / Contact URL</label>
+                <input id="host_ad_space_url" name="host_ad_space_url" type="url" maxlength="300" class="input" value="{{ widget_key.host_ad_space_url or '' }}" placeholder="https://yourstartup.com/sponsor">
+              </div>
+            </div>
+
+            <div class="flex-between">
+              <button type="submit" class="btn btn-primary">Save Banner Settings</button>
+              <span class="text-sm muted">Key: <code>{{ widget_key.public_key }}</code></span>
+            </div>
+          </form>
+
+          <hr style="border:none;border-top:1px solid var(--border);margin:20px 0 14px;">
+          <form method="post" action="{{ url_for('dashboard.embed', startup_id=startup.id) }}" data-confirm="Rotate your widget key? Existing embeds using the old key will stop loading until updated.">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="startup_id" value="{{ startup.id }}">
+            <input type="hidden" name="action" value="rotate_key">
+            <button type="submit" class="btn btn-ghost btn-sm">Rotate Public Key</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Live Interactive Preview with Hover/Tap Showcase Drawer -->
+      <div class="card" style="position:sticky;top:84px;" data-widget-simulator data-initial-style="{{ widget_key.style }}" data-initial-theme="{{ widget_key.theme }}" data-initial-accent="{{ widget_key.accent_color or '' }}" data-boar-src="{{ url_for('static', filename='img/assets/boar.svg') }}">
+        <script type="application/json" data-simulator-items>{{ preview_items | tojson }}</script>
+        <div class="flex-between mb-2">
+          <h2 class="mb-0" style="font-size:1.2rem;">Live Widget &amp; Showcase Preview</h2>
+          <div class="seg-group">
+            <button type="button" class="seg-btn is-active" data-sim-host="light">Light Site</button>
+            <button type="button" class="seg-btn" data-sim-host="dark">Dark Site</button>
+          </div>
+        </div>
+        <p class="muted text-sm mb-3">
+          Click <strong>Explore &blacktriangledown;</strong> inside the simulated bar to preview the Products &amp; Services + Sponsor Ad Showcase Drawer, or use <strong>&lsaquo; / &rsaquo;</strong> to flip peers.
+        </p>
+
+        <div class="sim-browser">
+          <div class="sim-browser-chrome">
+            <span class="sim-dots"><i></i><i></i><i></i></span>
+            <span>{{ startup.website_url }}</span>
+          </div>
+          <div class="sim-viewport host-light" data-sim-viewport style="min-height:310px;">
+            <div data-sim-widget-slot></div>
+            <div class="sim-mock-page">
+              <span class="sim-mock-pill">{{ startup.name }}</span>
+              <h4>Your host site stays crisp</h4>
+              <p>Shadow DOM isolation prevents CSS leaks, while visitors can hover or tap Explore to discover peer products, services, and sponsor deals.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/preview.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

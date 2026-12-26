@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "partials/assets.html" import cartoon_icon, boar_mascot_stage %}
+
+{% block title %}About Sounder — Mutual Startup Cross-Promotion Philosophy{% endblock %}
+{% block meta_description %}Learn how Sounder helps indie startups cross-promote fairly via a lightweight Shadow DOM widget, 1.5x host reciprocity, and optional $19/month PayPal Priority placement.{% endblock %}
+
+{% block content %}
+<section class="section">
+  <div class="container container-narrow">
+    <div class="section-kicker">{{ cartoon_icon('boar', '', 18) }} <span>Our Story</span></div>
+    <h1>Why "Sounder"?</h1>
+    <p class="hero-lead">
+      A <em>sounder</em> is a family group of wild boars foraging together through the woods. Alone, one indie
+      startup has to spend thousands on ads to get noticed. Together, a sounder of builders roots out early
+      adopters for each other at zero ad spend.
+    </p>
+
+    <div class="card prose mt-3">
+      <h2>Mutual cross-promotion, zero dark patterns</h2>
+      <p>
+        Inspired by founder-led discovery bars, Sounder gives every registered startup an instant public listing
+        and a tiny, respectful cross-promotion bar (~38px tall) that visitors can dismiss in one click.
+      </p>
+
+      <h2>How fair rotation &amp; Priority work</h2>
+      <ul>
+        <li><strong>Self-exclusion:</strong> Your site never wastes a slot showing your own startup.</li>
+        <li><strong>Free fair rotation:</strong> Every active startup rotates across peer widgets. Active host sites whose embed snippet has been seen in the past 7 days earn a <strong>1.5&times; reciprocity boost</strong>.</li>
+        <li><strong>Priority ($19/month via PayPal):</strong> Founders who want launch-month momentum can subscribe to Priority. Priority startups receive Slot 1 billing (shared evenly when multiple subscribers are active) plus a 4&times; rotation boost in subsequent slots, clearly labeled with an amber Priority badge.</li>
+      </ul>
+
+      <h2>Lean by design</h2>
+      <p>
+        Sounder runs on a single self-contained Python Flask app, pure HTML/CSS/vanilla JS, and cookie-free
+        analytics — keeping latency low, privacy high, and infrastructure costs near zero.
+      </p>
+
+      <div class="mt-4 flex-row">
+        <a class="btn btn-primary" href="{{ url_for('auth.register') }}">Join the Sounder Free</a>
+        <a class="btn btn-secondary" href="{{ url_for('public.directory') }}">Browse {{ stats.active_startups }} Live Startups</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,244 @@
+{% extends "base.html" %}
+{% from "partials/assets.html" import cartoon_icon, startup_monogram %}
+
+{% block title %}Startup Profile &amp; Showcase — {{ startup.name }} | Sounder{% endblock %}
+{% block meta_robots %}noindex, nofollow{% endblock %}
+
+{% block content %}
+{% include "partials/dashboard_nav.html" %}
+
+<section class="section-tight">
+  <div class="container container-narrow">
+    <div class="form-stack">
+      <!-- 1. Core Profile, Promo Perk, A/B Taglines & Self-Sold Ad Space -->
+      <div class="card" style="padding:28px;">
+        <div class="flex-between mb-3">
+          <div class="flex-row">
+            {{ startup_monogram(startup, large=True) }}
+            <div>
+              <h2 class="mb-0" style="font-size:1.3rem;">Edit Startup Profile &amp; Promotion Pitch</h2>
+              <p class="muted text-sm mb-0">Updates immediately in the directory, A/B banner rotation, and hover showcase.</p>
+            </div>
+          </div>
+          <a class="btn btn-secondary btn-sm" href="{{ url_for('public.startup_detail', slug=startup.slug) }}" target="_blank">View Public Page &rarr;</a>
+        </div>
+
+        {% if errors %}
+          <div class="alert alert-error mb-3" role="alert">
+            <ul style="margin:0;padding-left:18px;">
+              {% for err in errors %}
+                <li>{{ err }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('dashboard.profile', startup_id=startup.id) }}" class="form-stack">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="startup_id" value="{{ startup.id }}">
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="name">Startup Name</label>
+              <input id="name" name="name" type="text" class="input" required maxlength="80" value="{{ startup.name }}">
+            </div>
+            <div class="form-group">
+              <label for="category">Category</label>
+              <select id="category" name="category" class="select">
+                {% for cat in categories %}
+                  <option value="{{ cat }}" {{ 'selected' if startup.category == cat }}>{{ cat }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="website_url">Website URL</label>
+            <input id="website_url" name="website_url" type="url" class="input" required maxlength="300" value="{{ startup.website_url }}">
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="promo_badge">Exclusive Perk / Deal Pill (Optional, max 40 chars)</label>
+              <input id="promo_badge" name="promo_badge" type="text" class="input" maxlength="40" value="{{ startup.promo_badge or '' }}" placeholder="20% off via Sounder">
+              <span class="form-hint">Shown as a green deal pill beside your startup in banners &amp; directory.</span>
+            </div>
+            <div class="form-group">
+              <label for="cta_label">Custom CTA Label (Optional, max 24 chars)</label>
+              <input id="cta_label" name="cta_label" type="text" class="input" maxlength="24" value="{{ startup.cta_label or '' }}" placeholder="Try free">
+              <span class="form-hint">Defaults to "Visit". Auto-tagged with UTM params.</span>
+            </div>
+          </div>
+
+          <hr style="border:none;border-top:1px dashed var(--border-strong);margin:2px 0;">
+          <h3 style="font-size:1.05rem;margin:0;">Tagline A/B/C Variants (Per-Variant CTR Tracked in Analytics)</h3>
+
+          <div class="form-group">
+            <label for="tagline">Variant A — Primary Tagline (Required, 10–140 chars)</label>
+            <input id="tagline" name="tagline" type="text" class="input" required minlength="10" maxlength="140" value="{{ startup.tagline }}">
+          </div>
+          <div class="form-group">
+            <label for="tagline_b">Variant B — Alternative Pitch (Optional, 10–140 chars)</label>
+            <input id="tagline_b" name="tagline_b" type="text" class="input" maxlength="140" value="{{ startup.tagline_b or '' }}" placeholder="Test a benefit-focused headline against Variant A...">
+          </div>
+          <div class="form-group">
+            <label for="tagline_c">Variant C — Third Pitch (Optional, 10–140 chars)</label>
+            <input id="tagline_c" name="tagline_c" type="text" class="input" maxlength="140" value="{{ startup.tagline_c or '' }}" placeholder="Test a social-proof or speed angle...">
+          </div>
+
+          <div class="form-group">
+            <label for="description">Full Description (max 500 chars)</label>
+            <textarea id="description" name="description" class="textarea" maxlength="500">{{ startup.description }}</textarea>
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="logo_url">External Logo URL (Optional)</label>
+              <input id="logo_url" name="logo_url" type="url" class="input" maxlength="300" value="{{ startup.logo_url or '' }}" placeholder="https://example.com/logo.png">
+            </div>
+            <div class="form-group">
+              <label for="status">Listing Visibility</label>
+              <select id="status" name="status" class="select" {{ 'disabled' if startup.status == 'suspended' }}>
+                <option value="active" {{ 'selected' if startup.status == 'active' }}>Active (Listed &amp; rotating)</option>
+                <option value="paused" {{ 'selected' if startup.status == 'paused' }}>Paused (Hidden from rotation)</option>
+              </select>
+            </div>
+          </div>
+
+          <hr style="border:none;border-top:1px dashed var(--border-strong);margin:2px 0;">
+          <h3 style="font-size:1.05rem;margin:0;">Self-Sold Sponsor / Ad Space Inside Your Hover Showcase Card</h3>
+          <p class="muted text-sm mb-0">
+            Monetize your own Sounder hover card: display an active sponsor you sold directly, or advertise an open slot so brands can book it from you.
+          </p>
+
+          <div class="form-group">
+            <label for="ad_slot_mode">Ad Space Mode</label>
+            <select id="ad_slot_mode" name="ad_slot_mode" class="select">
+              <option value="off" {{ 'selected' if startup.ad_slot_mode == 'off' }}>Off (No sponsor slot shown)</option>
+              <option value="sponsor" {{ 'selected' if startup.ad_slot_mode == 'sponsor' }}>Active Sponsor Ad (Display a sponsor you sold)</option>
+              <option value="open" {{ 'selected' if startup.ad_slot_mode == 'open' }}>Open Ad Slot ("Advertise here" with rate &amp; booking link)</option>
+            </select>
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="sponsor_label">Sponsor Badge Label</label>
+              <input id="sponsor_label" name="sponsor_label" type="text" class="input" maxlength="32" value="{{ startup.sponsor_label or 'Sponsored' }}" placeholder="Sponsored Partner">
+            </div>
+            <div class="form-group">
+              <label for="sponsor_title">Sponsor Headline (Mode: Active Sponsor)</label>
+              <input id="sponsor_title" name="sponsor_title" type="text" class="input" maxlength="80" value="{{ startup.sponsor_title or '' }}" placeholder="IndieDNS Deliverability Kit">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="sponsor_description">Sponsor Short Pitch (max 160 chars)</label>
+            <input id="sponsor_description" name="sponsor_description" type="text" class="input" maxlength="160" value="{{ startup.sponsor_description or '' }}" placeholder="Automated SPF, DKIM, and DMARC monitoring — 15% off with SOUNDER.">
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="sponsor_url">Sponsor Destination URL</label>
+              <input id="sponsor_url" name="sponsor_url" type="url" class="input" maxlength="300" value="{{ startup.sponsor_url or '' }}" placeholder="https://sponsor.example.com">
+            </div>
+            <div class="form-group">
+              <label for="sponsor_cta">Sponsor CTA Label</label>
+              <input id="sponsor_cta" name="sponsor_cta" type="text" class="input" maxlength="24" value="{{ startup.sponsor_cta or '' }}" placeholder="Claim 15% off">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="ad_space_rate">Open Ad Slot Rate (Mode: Open Ad Slot)</label>
+              <input id="ad_space_rate" name="ad_space_rate" type="text" class="input" maxlength="40" value="{{ startup.ad_space_rate or '' }}" placeholder="$49/mo">
+            </div>
+            <div class="form-group">
+              <label for="ad_space_url">Ad Slot Booking / Contact URL</label>
+              <input id="ad_space_url" name="ad_space_url" type="url" class="input" maxlength="300" value="{{ startup.ad_space_url or '' }}" placeholder="https://yourstartup.com/sponsor">
+            </div>
+          </div>
+
+          <div>
+            <button type="submit" class="btn btn-primary">Save Profile &amp; Showcase Settings</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- 2. Products & Services Showcase (up to 4) -->
+      <div class="card" style="padding:28px;" id="offerings">
+        <div class="flex-between mb-2">
+          <div>
+            <h2 class="mb-0" style="font-size:1.25rem;">Products &amp; Services Showcase ({{ startup.offerings | length }}/4)</h2>
+            <p class="muted text-sm mb-0">Rendered as clickable cards inside your banner's hover/tap showcase drawer with tracked clicks.</p>
+          </div>
+        </div>
+
+        {% if startup.offerings %}
+          <div class="grid-2 mb-3">
+            {% for off in startup.offerings %}
+              <div class="card card-tusk" style="padding:14px;">
+                <div class="flex-between mb-1">
+                  <span class="badge badge-neutral">{{ off.kind | title }}</span>
+                  {% if off.price_label %}
+                    <strong class="text-sm" style="color:var(--amber-dark);">{{ off.price_label }}</strong>
+                  {% endif %}
+                </div>
+                <div style="font-weight:800;">{{ off.title }}</div>
+                {% if off.description %}
+                  <p class="muted text-sm mt-1 mb-2">{{ off.description }}</p>
+                {% endif %}
+                <div class="flex-between text-sm">
+                  <a href="{{ off.url }}" target="_blank" rel="noopener noreferrer" class="muted">{{ off.url | truncate(34) }}</a>
+                  <form method="post" action="{{ url_for('dashboard.delete_offering', startup_id=startup.id, offering_id=off.id) }}" style="margin:0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+                  </form>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="muted text-sm mb-3">No products or services added yet. Add up to 4 below so visitors see your best offers when hovering the banner!</p>
+        {% endif %}
+
+        {% if startup.offerings | length < 4 %}
+          <form method="post" action="{{ url_for('dashboard.add_offering', startup_id=startup.id) }}" class="form-stack" style="padding-top:14px;border-top:1px dashed var(--border-strong);">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <h3 style="font-size:1rem;margin:0;">Add Product or Service</h3>
+            <div class="grid-3">
+              <div class="form-group">
+                <label for="off_kind">Type</label>
+                <select id="off_kind" name="kind" class="select">
+                  <option value="product">Product</option>
+                  <option value="service">Service</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="off_title">Title</label>
+                <input id="off_title" name="title" type="text" class="input" required maxlength="80" placeholder="Onboarding Audit Sprint">
+              </div>
+              <div class="form-group">
+                <label for="off_price">Price Label (Optional)</label>
+                <input id="off_price" name="price_label" type="text" class="input" maxlength="32" placeholder="$19/mo or Free">
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="off_desc">Short Description (max 160 chars)</label>
+                <input id="off_desc" name="description" type="text" class="input" maxlength="160" placeholder="48-hour teardown of your signup flow.">
+              </div>
+              <div class="form-group">
+                <label for="off_url">Destination URL</label>
+                <input id="off_url" name="url" type="url" class="input" required maxlength="300" placeholder="https://yourstartup.com/audit">
+              </div>
+            </div>
+            <div>
+              <button type="submit" class="btn btn-secondary btn-sm">+ Add to Showcase</button>
+            </div>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

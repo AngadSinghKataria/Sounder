@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AcornMetrics — Live Sounder Embed Host Demo</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" type="image/svg+xml" href="/static/img/assets/boar.svg">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: {{ '#111419' if override_theme == 'dark' else '#ffffff' }};
+      color: {{ '#e5e7eb' if override_theme == 'dark' else '#111827' }};
+      line-height: 1.55;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 20px 0; border-bottom: 1px solid {{ '#262c36' if override_theme == 'dark' else '#e5e7eb' }};
+      flex-wrap: wrap;
+    }
+    .topbar strong { font-size: 1.15rem; letter-spacing: -0.02em; }
+    .pill-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .chip {
+      display: inline-block; padding: 6px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 700;
+      text-decoration: none;
+      background: {{ '#1e2430' if override_theme == 'dark' else '#f3f4f6' }};
+      color: {{ '#e5e7eb' if override_theme == 'dark' else '#374151' }};
+      border: 1px solid {{ '#323a49' if override_theme == 'dark' else '#e5e7eb' }};
+      cursor: pointer;
+    }
+    .chip:hover { opacity: 0.88; }
+    .hero {
+      padding: 48px 0 64px;
+      display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 32px; align-items: center;
+    }
+    .eyebrow {
+      display: inline-block; padding: 5px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 700;
+      background: {{ 'rgba(217,119,6,0.2)' if override_theme == 'dark' else '#fef3c7' }};
+      color: {{ '#fbbf24' if override_theme == 'dark' else '#b45309' }};
+      margin-bottom: 14px;
+    }
+    h1 { font-size: clamp(1.9rem, 4vw, 2.7rem); line-height: 1.12; margin: 0 0 14px; letter-spacing: -0.03em; }
+    p { opacity: 0.78; margin: 0 0 20px; }
+    .card {
+      padding: 22px; border-radius: 16px;
+      background: {{ '#181d25' if override_theme == 'dark' else '#f9fafb' }};
+      border: 1px solid {{ '#262c36' if override_theme == 'dark' else '#e5e7eb' }};
+    }
+    .stat { font-size: 1.9rem; font-weight: 800; line-height: 1.1; }
+    .lbl { font-size: 0.82rem; opacity: 0.68; margin-bottom: 14px; }
+    @media (max-width: 720px) {
+      .hero { grid-template-columns: 1fr; padding: 28px 0 44px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <strong>{{ widget_key.startup.name if widget_key else 'Partner Demo Site' }}</strong>
+      <div class="pill-row">
+        <a class="chip" href="/demo-host?style=top-bar">Top Bar</a>
+        <a class="chip" href="/demo-host?style=bottom-bar">Bottom Bar</a>
+        <a class="chip" href="/demo-host?style=card">Floating Card</a>
+        <a class="chip" href="/demo-host?theme=dark">Dark Site</a>
+        <button type="button" class="chip" id="reset-dismiss-btn">Reset 24h Dismiss</button>
+        <a class="chip" href="/">Back to Sounder &rarr;</a>
+      </div>
+    </header>
+
+    <main class="hero">
+      <div>
+        <span class="eyebrow">Live Partner Embed Sandbox</span>
+        <h1>Hover the Sounder bar (or tap Explore) to see the Showcase Drawer.</h1>
+        <p>
+          This page embeds the real <code>/widget.js</code> Shadow DOM script for
+          <strong>{{ widget_key.startup.name if widget_key else 'demo host' }}</strong>.
+          Hover over the top bar on desktop — or tap <strong>Explore &blacktriangledown;</strong> on your phone —
+          to browse peer startups' <strong>Products &amp; Services</strong> and <strong>Self-Sold Sponsor / Ad Space</strong>,
+          flip through peers with <strong>&lsaquo; / &rsaquo;</strong>, or dismiss it for 24 hours (cookie-free).
+        </p>
+        <p style="font-size:0.86rem;">
+          Host site itself ({{ widget_key.startup.name if widget_key else '' }}) and same-owner siblings are automatically excluded from rotation.
+        </p>
+      </div>
+      <div class="card">
+        <div class="stat">38px</div>
+        <div class="lbl">Isolated Shadow DOM Bar (42px touch-friendly mobile)</div>
+        <div class="stat">0 Cookies</div>
+        <div class="lbl">24h localStorage dismiss &middot; sendBeacon impressions</div>
+        <div class="stat">HMAC /r/</div>
+        <div class="lbl" style="margin-bottom:0;">Signed redirects + auto UTM tagging</div>
+      </div>
+    </main>
+  </div>
+
+  {% if widget_key %}
+    <script
+      async
+      src="/widget.js?key={{ widget_key.public_key }}"
+      data-key="{{ widget_key.public_key }}"
+      {% if override_style %}data-style="{{ override_style }}"{% endif %}
+      {% if override_theme %}data-theme="{{ override_theme }}"{% endif %}
+    ></script>
+    <script>
+      document.getElementById("reset-dismiss-btn").addEventListener("click", function () {
+        try { localStorage.removeItem("sounder:dismissed_until:{{ widget_key.public_key }}"); } catch (e) {}
+        window.location.reload();
+      });
+    </script>
+  {% endif %}
+</body>
+</html>

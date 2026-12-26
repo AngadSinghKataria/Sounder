@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+{% from "partials/assets.html" import boar_mascot_stage, cartoon_icon, priority_badge, startup_monogram %}
+
+{% block title %}Sounder — Startup Cross-Promotion Network for Indie Founders{% endblock %}
+
+{% block content %}
+<section class="hero">
+  <div class="container hero-grid">
+    <div>
+      <div class="section-kicker">
+        {{ cartoon_icon('seedling', '', 16, 'anim-sway') }}
+        <span>Mutual startup cross-promotion</span>
+      </div>
+      <h1>Forage together. Grow faster with fellow founders.</h1>
+      <p class="hero-lead">
+        Register your startup free in 30 seconds, paste one lightweight Shadow DOM script onto your site,
+        and get showcased across indie founder sites in return — with transparent, cookie-free click analytics.
+      </p>
+      <div class="hero-cta-row">
+        {% if current_user %}
+          <a class="btn btn-primary" href="{{ url_for('dashboard.overview') }}">Open Your Dashboard &rarr;</a>
+          <a class="btn btn-secondary" href="{{ url_for('public.directory') }}">Browse Directory</a>
+        {% else %}
+          <a class="btn btn-primary" href="{{ url_for('auth.register') }}">
+            {{ cartoon_icon('rocket', '', 18, 'cartoon-icon-hover') }}
+            <span>Join the Sounder — Free</span>
+          </a>
+          <a class="btn btn-secondary" href="{{ url_for('public.directory') }}">Explore Live Startups</a>
+        {% endif %}
+      </div>
+      <div class="hero-trust">
+        <span>{{ cartoon_icon('shield', '', 16) }} Zero cookies &amp; Shadow DOM isolated</span>
+        <span>{{ cartoon_icon('link', '', 16) }} Instant live directory listing</span>
+        <span>{{ cartoon_icon('chart', '', 16) }} Inbound &amp; outbound click stats</span>
+      </div>
+    </div>
+
+    <div>
+      {{ boar_mascot_stage(stats) }}
+    </div>
+  </div>
+</section>
+
+<!-- Interactive Widget Simulator -->
+<section class="section section-alt" id="simulator">
+  <div class="container" data-widget-simulator data-initial-style="top-bar" data-initial-theme="auto" data-boar-src="{{ url_for('static', filename='img/assets/boar.svg') }}">
+    <script type="application/json" data-simulator-items>{{ simulator_items | tojson }}</script>
+
+      <div class="section-head">
+      <div>
+        <div class="section-kicker">
+          {{ cartoon_icon('sparkles', '', 16, 'anim-twinkle') }}
+          <span>Interactive Preview</span>
+        </div>
+        <h2 class="mb-0">See how the Sounder bar &amp; hover showcase blend into your site</h2>
+      </div>
+      <div class="flex-row">
+        <p class="muted mb-0 text-sm">Click <strong>Explore &blacktriangledown;</strong> inside the bar to test Products, Services &amp; Sponsor Slots.</p>
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('public.demo_host') }}">Open Live Host Demo &rarr;</a>
+      </div>
+    </div>
+
+    <div class="sim-controls">
+      <div class="flex-row">
+        <span class="text-sm muted"><strong>Layout:</strong></span>
+        <div class="seg-group" role="group" aria-label="Widget layout">
+          <button type="button" class="seg-btn is-active" data-sim-style="top-bar">Top Bar (38px)</button>
+          <button type="button" class="seg-btn" data-sim-style="bottom-bar">Bottom Bar</button>
+          <button type="button" class="seg-btn" data-sim-style="card">Floating Card</button>
+        </div>
+      </div>
+
+      <div class="flex-row">
+        <span class="text-sm muted"><strong>Widget Theme:</strong></span>
+        <div class="seg-group" role="group" aria-label="Widget theme">
+          <button type="button" class="seg-btn is-active" data-sim-theme="auto">Auto</button>
+          <button type="button" class="seg-btn" data-sim-theme="light">Light</button>
+          <button type="button" class="seg-btn" data-sim-theme="dark">Dark</button>
+        </div>
+      </div>
+
+      <div class="flex-row">
+        <span class="text-sm muted"><strong>Host Site:</strong></span>
+        <div class="seg-group" role="group" aria-label="Host background">
+          <button type="button" class="seg-btn is-active" data-sim-host="light">Light Site</button>
+          <button type="button" class="seg-btn" data-sim-host="dark">Dark Site</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sim-browser">
+      <div class="sim-browser-chrome">
+        <span class="sim-dots"><i></i><i></i><i></i></span>
+        <span>https://your-startup.example.com</span>
+      </div>
+      <div class="sim-viewport host-light" data-sim-viewport>
+        <div data-sim-widget-slot></div>
+        <div class="sim-mock-page">
+          <span class="sim-mock-pill">Your Startup Homepage</span>
+          <h4>Ship faster without touching your CSS</h4>
+          <p>
+            Sounder renders inside an open Shadow DOM root, auto-excludes your own startup on your site,
+            and lets visitors dismiss the bar cleanly for the rest of their session.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- How it works -->
+<section class="section">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">{{ cartoon_icon('chestnut', '', 16, 'anim-float') }} <span>3-Step Setup</span></div>
+        <h2 class="mb-0">Root out qualified founder &amp; early-adopter traffic</h2>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card card-hover">
+        <div class="mb-2">{{ cartoon_icon('rocket', 'Register', 36, 'cartoon-icon-hover') }}</div>
+        <h3>1. Register &amp; go live instantly</h3>
+        <p class="muted mb-0">
+          Add your startup name, URL, tagline, and category. Your public listing goes live in the
+          <a href="{{ url_for('public.directory') }}">directory</a> immediately — no manual review queue.
+        </p>
+      </div>
+
+      <div class="card card-hover">
+        <div class="mb-2">{{ cartoon_icon('link', 'Embed script', 36, 'cartoon-icon-hover') }}</div>
+        <h3>2. Paste one async script tag</h3>
+        <p class="muted mb-0">
+          Drop our ~8 KB vanilla JS snippet into any HTML, Flask, Next.js, or Webflow site.
+          Active hosts earn a reciprocity boost across peer widgets.
+        </p>
+      </div>
+
+      <div class="card card-hover">
+        <div class="mb-2">{{ cartoon_icon('chart', 'Analytics', 36, 'cartoon-icon-hover') }}</div>
+        <h3>3. Track every view &amp; click</h3>
+        <p class="muted mb-0">
+          See which peer startups send you traffic, outbound clicks you send to others, referrers,
+          and device/browser breakdowns — plus 1-click CSV export.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Featured Startups -->
+{% if featured_startups %}
+<section class="section section-alt">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">{{ cartoon_icon('herb', '', 16, 'anim-sway') }} <span>In the Sounder</span></div>
+        <h2 class="mb-0">Startups cross-promoting right now</h2>
+      </div>
+      <a class="btn btn-secondary btn-sm" href="{{ url_for('public.directory') }}">View full directory &rarr;</a>
+    </div>
+
+    <div class="grid-3">
+      {% for s in featured_startups %}
+        <article class="card card-hover {{ 'card-priority' if s.is_priority_active }}">
+          <div class="flex-between mb-2">
+            <div class="flex-row" style="gap:10px;">
+              {{ startup_monogram(s) }}
+              <div>
+                <h3 class="mb-0" style="font-size:1.05rem;">
+                  <a href="{{ url_for('public.startup_detail', slug=s.slug) }}">{{ s.name }}</a>
+                </h3>
+                <span class="text-sm muted">{{ s.category }}</span>
+              </div>
+            </div>
+            {% if s.is_priority_active %}
+              {{ priority_badge() }}
+            {% endif %}
+          </div>
+          <p class="muted text-sm mb-3">{{ s.tagline }}</p>
+          <a class="text-sm" style="font-weight:700;" href="{{ url_for('public.startup_detail', slug=s.slug) }}">View profile &rarr;</a>
+        </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- Priority $19/month Callout -->
+<section class="section" id="priority">
+  <div class="container">
+    <div class="card card-priority" style="padding:32px;">
+      <div class="grid-2" style="align-items:center;">
+        <div>
+          <div class="section-kicker">
+            {{ cartoon_icon('crown', '', 18, 'anim-crown') }}
+            <span>Alpha Boar Priority</span>
+          </div>
+          <h2>Skip to Slot 1 for $19/month via PayPal</h2>
+          <p class="muted">
+            Sounder is 100% free forever for fair rotation. Want tusk-level visibility for a launch month?
+            Upgrade to Priority to pin your startup in <strong>Slot 1</strong> across member widgets, unlock a
+            <strong>4&times; weighted rotation boost</strong>, and display an amber Priority badge everywhere.
+          </p>
+          <ul class="muted text-sm" style="padding-left:18px;display:grid;gap:6px;">
+            <li>Slot 1 priority placement balanced fairly across active Priority subscribers</li>
+            <li>4&times; weighted boost across Slots 2–5 and featured top placement in the Directory</li>
+            <li>Cancel anytime in one click directly from your dashboard (billed via PayPal Subscriptions)</li>
+          </ul>
+        </div>
+        <div class="card card-tusk" style="text-align:center;">
+          <div class="mb-2">{{ cartoon_icon('crown', 'Priority crown', 48, 'anim-crown') }}</div>
+          <div style="font-size:2.4rem;font-weight:800;font-family:var(--font-display);">$19<span style="font-size:1rem;font-weight:600;color:var(--ink-muted);">/month</span></div>
+          <p class="muted text-sm mt-1 mb-3">Recurring monthly PayPal subscription. No lock-in.</p>
+          {% if current_user %}
+            <a class="btn btn-amber" href="{{ url_for('dashboard.billing') }}">Manage Priority Billing &rarr;</a>
+          {% else %}
+            <a class="btn btn-amber" href="{{ url_for('auth.register') }}">Start Free, Upgrade Anytime</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="section section-alt" id="faq">
+  <div class="container container-narrow">
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">{{ cartoon_icon('leaf', '', 16, 'anim-sway') }} <span>Frequently Asked Questions</span></div>
+        <h2 class="mb-0">Quick answers for cautious founders</h2>
+      </div>
+    </div>
+    <div class="grid-2">
+      {% for item in faqs %}
+        <article class="card">
+          <h3 style="font-size:1.02rem;">{{ item.q }}</h3>
+          <p class="muted text-sm mb-0">{{ item.a }}</p>
+        </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/preview.js') }}"></script>
+{% endblock %}

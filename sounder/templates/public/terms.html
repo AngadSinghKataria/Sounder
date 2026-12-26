@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "partials/assets.html" import cartoon_icon %}
+
+{% block title %}Terms of Service — Listing Rules &amp; Priority Billing | Sounder{% endblock %}
+{% block meta_description %}Review Sounder's acceptable startup listing rules, fair cross-promotion policy, and $19/month PayPal Priority subscription terms and cancellation policy.{% endblock %}
+
+{% block content %}
+<section class="section-tight">
+  <div class="container container-narrow">
+    <div class="section-kicker">{{ cartoon_icon('shield', '', 16) }} <span>Terms</span></div>
+    <h1>Terms of Service</h1>
+    <div class="card prose">
+      <p><em>Effective December 27, 2026</em></p>
+      <h2>1. Acceptable startup listings</h2>
+      <p>
+        Listings go live immediately upon registration. You agree to list genuine software products, developer
+        tools, or online businesses with valid <code>http://</code> or <code>https://</code> URLs. Spam, malware,
+        phishing, adult content, or deceptive click-farming listings may be suspended without notice.
+      </p>
+      <h2>2. Free network &amp; fair use</h2>
+      <p>
+        Automated click inflation or scripted impression spoofing is prohibited. Sounder filters suspected bot
+        traffic from dashboard metrics and reserves the right to rate-limit abusive traffic.
+      </p>
+      <h2>3. PayPal Priority Subscription ($19/month)</h2>
+      <p>
+        Optional Priority placement is billed monthly at $19.00 USD through PayPal Subscriptions. Priority grants
+        Slot 1 priority rotation (balanced fairly among active Priority subscribers) and a 4&times; weight boost
+        across member widgets. You may cancel anytime from <strong>Dashboard &rarr; Priority Billing</strong> or
+        your PayPal account; your Priority status remains active through the end of your current paid billing period
+        before returning to the Free tier.
+      </p>
+    </div>
+  </div>
+</section>
+{% endblock %}
