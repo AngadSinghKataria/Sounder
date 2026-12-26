@@ -1,4 +1,4 @@
-"""Production WSGI entrypoint for Gunicorn (Render, Koyeb, Railway, VPS)."""
+"""Production WSGI entrypoint for Gunicorn (Render Free, VPS, or container hosts)."""
 
 from sounder import create_app
 

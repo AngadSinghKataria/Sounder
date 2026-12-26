@@ -33,11 +33,20 @@ def _as_bool(value: str | None, default: bool = False) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def _as_non_neg_int(value: str | None, default: int = 0) -> int:
+    if value is None or not value.strip():
+        return default
+    try:
+        return max(0, int(value.strip()))
+    except ValueError:
+        return default
+
+
 class Config:
     """Default configuration driven by environment variables."""
 
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-sounder-change-me-in-production")
-    FLASK_ENV = os.environ.get("FLASK_ENV", "development")
+    FLASK_ENV = os.environ.get("FLASK_ENV", "development").strip().lower()
     APP_BASE_URL = os.environ.get("APP_BASE_URL", "").rstrip("/")
 
     INSTANCE_DIR = BASE_DIR / "instance"
@@ -45,6 +54,15 @@ class Config:
         os.environ.get("DATABASE_URL"), INSTANCE_DIR
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+
+    # Reverse proxy trust hops (1 behind Render; 2 behind Cloudflare + Render; 0 locally)
+    TRUSTED_PROXY_HOPS = _as_non_neg_int(
+        os.environ.get("TRUSTED_PROXY_HOPS"),
+        default=(1 if FLASK_ENV == "production" else 0),
+    )
+
+    # Static asset caching: 7 days in production so Cloudflare Free caches /static/*
+    SEND_FILE_MAX_AGE_DEFAULT = 86400 * 7 if FLASK_ENV != "development" else 0
 
     # Session & CSRF security
     SESSION_COOKIE_HTTPONLY = True
@@ -75,13 +93,14 @@ class Config:
 
     @classmethod
     def engine_options_for_uri(cls, uri: str) -> dict:
-        """Use conservative pooling for free-tier Postgres; default args for SQLite."""
-        if uri.startswith("postgresql"):
+        """Use conservative pooling + 10s connect_timeout for Neon Free Postgres; default args for SQLite."""
+        if uri.startswith("postgres"):
             return {
                 "pool_size": 3,
                 "max_overflow": 2,
                 "pool_pre_ping": True,
                 "pool_recycle": 300,
+                "connect_args": {"connect_timeout": 10},
             }
         if uri == "sqlite:///:memory:":
             from sqlalchemy.pool import StaticPool
@@ -99,8 +118,11 @@ class TestConfig(Config):
     """Isolated configuration for pytest runs."""
 
     TESTING = True
+    FLASK_ENV = "testing"
     SECRET_KEY = "test-secret-key-sounder-hmac"
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+    TRUSTED_PROXY_HOPS = 0
+    SEND_FILE_MAX_AGE_DEFAULT = 0
     SESSION_COOKIE_SECURE = False
     RATELIMIT_ENABLED = False
     WTF_CSRF_ENABLED = True

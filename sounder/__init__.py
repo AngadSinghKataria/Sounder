@@ -6,6 +6,7 @@ import click
 from flask import Flask, render_template
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from sounder.analytics import rollup_analytics
 from sounder.config import Config
@@ -51,6 +52,23 @@ def create_app(config_object: type[Config] | dict | None = None) -> Flask:
 
     uri = app.config["SQLALCHEMY_DATABASE_URI"]
     app.config["SQLALCHEMY_ENGINE_OPTIONS"] = Config.engine_options_for_uri(uri)
+
+    # Ensure 7-day static asset caching in non-debug/production mode unless explicitly set
+    if not app.debug and app.config.get("FLASK_ENV") == "production":
+        if not app.config.get("SEND_FILE_MAX_AGE_DEFAULT"):
+            app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 86400 * 7
+
+    # Trust reverse proxy headers (Render = 1 hop, Cloudflare + Render = 2 hops)
+    proxy_hops = max(0, int(app.config.get("TRUSTED_PROXY_HOPS") or 0))
+    if proxy_hops > 0:
+        app.wsgi_app = ProxyFix(
+            app.wsgi_app,
+            x_for=proxy_hops,
+            x_proto=proxy_hops,
+            x_host=proxy_hops,
+            x_port=proxy_hops,
+            x_prefix=proxy_hops,
+        )
 
     # Extensions
     db.init_app(app)

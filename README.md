@@ -61,22 +61,31 @@ pytest -v                                      # Run automated test suite
 
 ## $0 / Very-Low-Cost Long-Term Production Deployment
 
-### Option A (Recommended $0/month): Render or Koyeb Free + Neon Free PostgreSQL
+### Option A (Recommended $0/month): Render Free Web Service + Neon Free PostgreSQL + Cloudflare Free
 
-1. Create a free PostgreSQL database on [Neon](https://neon.tech) (500 MB free tier, TLS enabled) and copy the connection string (`postgresql://...?sslmode=require`).
-2. Connect the `Sounder` GitHub repository to **Render** (Blueprint via `render.yaml`) or **Koyeb** Free web service (`Procfile` runs `gunicorn wsgi:app --workers 2 --threads 4 --bind 0.0.0.0:$PORT`).
-3. Set environment variables (see `.env.example`):
+This stack runs Sounder at **$0/month** with TLS, custom domain, edge static caching, and unrestricted outbound HTTPS for PayPal Subscriptions API v1:
+
+1. **Database — Neon Free PostgreSQL**: Create a free PostgreSQL database on [Neon](https://neon.tech) (**1 GB/project, never expires**, TLS enabled) and copy its pooled connection string (`postgresql://...?sslmode=require`). Sounder configures conservative SQLAlchemy pooling (`pool_size=3, max_overflow=2, pool_pre_ping=True`) and `connect_timeout=10` so Neon's ~0.5–1.5s scale-to-zero wake never drops cold connections.
+2. **Web Service — Render Free**: Connect the `Sounder` GitHub repository to **Render** via `render.yaml` (or `Procfile`). It runs Gunicorn with `--workers 1 --threads 4 --preload --timeout 60` to fit comfortably within Render Free's 512 MB RAM, keep the in-memory feed TTL cache and `memory://` rate limiter unified in a single process, and avoid multi-worker `db.create_all()` boot races.
+3. **Edge CDN & Bandwidth Protection — Cloudflare Free**: Proxy your custom domain through Cloudflare Free (orange cloud). Sounder serves `/widget.js` with `Cache-Control` + `ETag` and `/static/*` with a 7-day `max-age` (`SEND_FILE_MAX_AGE_DEFAULT = 604800`) in production so Cloudflare absorbs static traffic and preserves Render Free's 5 GB/month egress allowance.
+4. **Environment Variables** (see `.env.example`):
    - `SECRET_KEY` — long random string
-   - `APP_BASE_URL` — your public URL (e.g., `https://sounder.yourdomain.com`)
-   - `DATABASE_URL` — Neon PostgreSQL connection URI (`psycopg` is bundled with conservative free-tier pooling `pool_size=3, max_overflow=2`)
+   - `FLASK_ENV=production`
    - `SESSION_COOKIE_SECURE=true`
+   - `TRUSTED_PROXY_HOPS=2` when proxied behind **Cloudflare + Render** (or `1` on Render alone without Cloudflare) so `ProxyFix` restores the real visitor IP and HTTPS scheme for `Flask-Limiter` and canonical URLs
+   - `APP_BASE_URL` — your public URL (e.g., `https://sounder.yourdomain.com`)
+   - `DATABASE_URL` — Neon Free PostgreSQL connection URI
    - Optional PayPal Subscriptions API v1 credentials: `PAYPAL_MODE` (`sandbox` or `live`), `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_PLAN_ID`, `PAYPAL_WEBHOOK_ID`
-4. Configure your PayPal webhook destination to `https://YOUR_DOMAIN/api/billing/paypal/webhook` for:
+5. **PayPal Webhooks**: Point your PayPal webhook destination to `https://YOUR_DOMAIN/api/billing/paypal/webhook` for:
    - `BILLING.SUBSCRIPTION.ACTIVATED`
    - `PAYMENT.SALE.COMPLETED`
    - `BILLING.SUBSCRIPTION.CANCELLED`
    - `BILLING.SUBSCRIPTION.SUSPENDED`
    - `BILLING.SUBSCRIPTION.EXPIRED`
+
+> **Free-tier caveats to avoid:**
+> - **Do not use Render Free PostgreSQL** for production — Render's free Postgres databases expire and are deleted after **30 days**. Use **Neon Free PostgreSQL** instead.
+> - **Do not use Vercel Hobby** for Sounder — Vercel's Hobby plan terms prohibit commercial sites, which conflicts with Sounder's paid $19/month PayPal Priority tier.
 
 ### Option B: Persistent Disk / VPS (SQLite WAL)
 
