@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "handle": "mudpie-ai",
+  "name": "Mateo Sol",
+  "email": "mateo@mudpie.demo",
+  "role": "Indie Game Dev",
+  "avatar": "party.svg",
+  "tier": "subordinate_hog",
+  "createdAt": "2026-12-09T20:45:00Z",
+  "auth": {
+    "hashAlgo": "PBKDF2-SHA256",
+    "iterations": 100000,
+    "salt": "4243fdab3e1d14367938cdc215afb9ad",
+    "passwordHash": "b8fe5e4a00482998cb78a5cf3d08c27511981a00d0345b7144b391745c450598"
+  },
+  "companies": [
+    {
+      "id": "co_mudpie_sprites",
+      "slug": "mudpie-sprites",
+      "name": "Mudpie Sprites",
+      "url": "https://mudpiesprites.demo",
+      "logo": "party.svg",
+      "category": "Indie Games & Media",
+      "status": "active",
+      "tagline": "Tiny pixel & cartoon sprite sheet packer for HTML5 canvas and Godot indies.",
+      "taglines": [
+        "Tiny pixel & cartoon sprite sheet packer for HTML5 canvas and Godot indies."
+      ],
+      "perk": "",
+      "ctaLabel": "Visit",
+      "badgeText": "",
+      "offerings": [],
+      "adSlot": {
+        "mode": "open",
+        "sponsorName": "",
+        "headline": "",
+        "ctaLabel": "",
+        "url": "",
+        "rate": "",
+        "bookingUrl": ""
+      },
+      "bannerConfig": {
+        "position": "top",
+        "theme": "dark",
+        "accentColor": "#2EC4B6",
+        "bgColor": "#FFF8E7",
+        "fontStyle": "nunito",
+        "excludeCategories": [],
+        "excludeCompanies": [],
+        "hidePaths": [],
+        "delayMs": 0,
+        "scrollPx": 0,
+        "announcement": "",
+        "sponsorBarUrl": ""
+      }
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "handle": "acorn-ops",
+  "name": "Samira Chen",
+  "email": "samira@acornops.demo",
+  "role": "Reliability Engineer",
+  "avatar": "acorn.svg",
+  "tier": "dominant_hog",
+  "createdAt": "2026-11-08T16:40:00Z",
+  "auth": {
+    "hashAlgo": "PBKDF2-SHA256",
+    "iterations": 100000,
+    "salt": "76c82acffbcb893c51927d004832766b",
+    "passwordHash": "a3809f7603d776a061b5c6b155c816e41686b85d734e77d4d713b839660e5374"
+  },
+  "companies": [
+    {
+      "id": "co_acorn_cron",
+      "slug": "acorn-cron",
+      "name": "Acorn Cron",
+      "url": "https://acorncron.demo",
+      "logo": "acorn.svg",
+      "category": "Developer Tools",
+      "status": "active",
+      "tagline": "Dead-man switches & scheduled webhook triggers that never silently fail.",
+      "taglines": [
+        "Dead-man switches & scheduled webhook triggers that never silently fail."
+      ],
+      "perk": "10 monitors free",
+      "ctaLabel": "Monitor Jobs",
+      "badgeText": "DOMINANT HOG",
+      "offerings": [
+        {
+          "title": "Heartbeat Watch",
+          "subtitle": "Alert if a backup skips a beat",
+          "price": "Free tier",
+          "url": "https://acorncron.demo/heartbeat",
+          "tag": "Product"
+        },
+        {
+          "title": "HTTP Cron Scheduler",
+          "subtitle": "Retry-safe webhook dispatch",
+          "price": "$9/mo",
+          "url": "https://acorncron.demo/scheduler",
+          "tag": "Product"
+        },
+        {
+          "title": "Slack On-Call Bot",
+          "subtitle": "Ack & snooze from chat",
+          "price": "$14/mo",
+          "url": "https://acorncron.demo/slack",
+          "tag": "Product"
+        }
+      ],
+      "adSlot": {
+        "mode": "open",
+        "sponsorName": "",
+        "headline": "",
+        "ctaLabel": "",
+        "url": "",
+        "rate": "",
+        "bookingUrl": ""
+      },
+      "bannerConfig": {
+        "position": "top",
+        "theme": "light",
+        "accentColor": "#1F7A4C",
+        "bgColor": "#FFF8E7",
+        "fontStyle": "fredoka",
+        "excludeCategories": [],
+        "excludeCompanies": [],
+        "hidePaths": [],
+        "delayMs": 0,
+        "scrollPx": 0,
+        "announcement": "",
+        "sponsorBarUrl": ""
+      }
+    }
+  ]
+}

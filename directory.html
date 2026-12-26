@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pack Directory — Discover Indie Startups in the Sounder Network</title>
+  <meta name="description" content="Browse active indie startups in the Sounder Wild Boar cross-promotion network. Filter by Matriarchs, Dominant Hogs, Subordinate Hogs, and category, with direct product offerings and open sponsor slots." />
+  <link rel="canonical" href="https://angadsinghkataria.github.io/Sounder/directory.html" />
+  <link rel="icon" type="image/svg+xml" href="./assets/img/favicon.svg" />
+
+  <meta property="og:site_name" content="Sounder" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Sounder Pack Directory — Indie Startups Foraging Together" />
+  <meta property="og:description" content="Explore active indie SaaS, developer tools, creative studios, and open sponsor slots loaded straight from per-user static JSON files." />
+  <meta property="og:url" content="https://angadsinghkataria.github.io/Sounder/directory.html" />
+  <meta property="og:image" content="https://angadsinghkataria.github.io/Sounder/assets/img/og-card.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Sounder Pack Directory" />
+  <meta name="twitter:description" content="Browse active indie startups across Matriarchs, Dominant Hogs, and Subordinate Hogs." />
+  <meta name="twitter:image" content="https://angadsinghkataria.github.io/Sounder/assets/img/og-card.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Bangers&family=Fredoka:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Nunito:wght@600;700;800;900&family=Shantell+Sans:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://angadsinghkataria.github.io/Sounder/" },
+          { "@type": "ListItem", "position": 2, "name": "Pack Directory", "item": "https://angadsinghkataria.github.io/Sounder/directory.html" }
+        ]
+      },
+      {
+        "@type": "CollectionPage",
+        "name": "Sounder Wild Boar Pack Directory",
+        "url": "https://angadsinghkataria.github.io/Sounder/directory.html",
+        "description": "Live directory of indie startups participating in the Sounder cross-promotion pack.",
+        "mainEntity": {
+          "@type": "ItemList",
+          "name": "Featured Sounder Startups",
+          "itemListElement": [
+            { "@type": "ListItem", "position": 1, "name": "Pinecone Mail", "url": "https://pineconemail.demo" },
+            { "@type": "ListItem", "position": 2, "name": "Acorn Ledger", "url": "https://acornledger.demo" },
+            { "@type": "ListItem", "position": 3, "name": "Moss & Pixel", "url": "https://mossandpixel.demo" },
+            { "@type": "ListItem", "position": 4, "name": "Tusker CI", "url": "https://tuskerci.demo" },
+            { "@type": "ListItem", "position": 5, "name": "Acorn Cron", "url": "https://acorncron.demo" },
+            { "@type": "ListItem", "position": 6, "name": "Snout JSON", "url": "https://snoutjson.demo" }
+          ]
+        }
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a class="brand-logo" href="./index.html">
+        <span class="brand-badge"><img src="./assets/img/boar.svg" alt="Sounder Boar" width="32" height="32" /></span>
+        <span>Sounder</span>
+        <span class="brand-tag">$0 STATIC</span>
+      </a>
+      <nav aria-label="Primary navigation">
+        <ul class="nav-links">
+          <li><a href="./index.html">Home</a></li>
+          <li><a class="active" href="./directory.html">Pack Directory</a></li>
+          <li><a href="./pricing.html">Boar Tiers</a></li>
+          <li><a href="./demo-host.html">Live Demo</a></li>
+          <li><a href="./docs.html">Docs</a></li>
+          <li><a href="./about.html">About</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions" id="nav-auth-slot">
+        <a class="btn btn-sm btn-ghost" href="./login.html">Log In</a>
+        <a class="btn btn-sm btn-primary" href="./register.html">Join the Pack</a>
+      </div>
+      <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-expanded="false" aria-controls="mobile-drawer">Menu ☰</button>
+    </div>
+    <div class="mobile-drawer" id="mobile-drawer">
+      <a href="./index.html">Home</a>
+      <a class="active" href="./directory.html">Pack Directory</a>
+      <a href="./pricing.html">Boar Tiers &amp; Pricing</a>
+      <a href="./demo-host.html">Live Host Demo</a>
+      <a href="./docs.html">Docs &amp; JSON Schema</a>
+      <a href="./about.html">About Sounder</a>
+      <div class="drawer-cta" id="mobile-auth-slot">
+        <a class="btn btn-ghost" href="./login.html">Log In</a>
+        <a class="btn btn-primary" href="./register.html">Join the Pack</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <span class="ribbon ribbon-emerald">LOADED FROM DATA/USERS/*.JSON</span>
+          <h1 style="margin-top:12px;">The Sounder Pack Directory</h1>
+          <p>Every active startup below is loaded dynamically from per-user JSON files plus any local edits you make in your dashboard.</p>
+        </div>
+
+        <div class="filter-bar">
+          <input type="search" id="dir-search" placeholder="Search startups, perks, makers, or taglines..." aria-label="Search startups" />
+          <select id="dir-tier" aria-label="Filter by Wild Boar tier">
+            <option value="all">All Boar Tiers</option>
+            <option value="matriarch">Matriarchs (7×)</option>
+            <option value="dominant_hog">Dominant Hogs (3×)</option>
+            <option value="subordinate_hog">Subordinate Hog (1×)</option>
+          </select>
+          <select id="dir-category" aria-label="Filter by category">
+            <option value="all">All Categories</option>
+          </select>
+          <a class="btn btn-gold" href="./register.html">+ List Your Startup</a>
+        </div>
+
+        <p id="dir-count" style="font-weight:800;margin:0 0 18px;color:var(--chestnut);">Loading active startups...</p>
+
+        <div class="grid-3" id="directory-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-bottom" style="border-top:none;padding-top:0;">
+        <span>© 2026 Sounder Wild Boar Static Edition · <a href="./index.html">Home</a> · <a href="./pricing.html">Boar Tiers</a> · <a href="./docs.html">Docs</a></span>
+        <span>Zero Backend · Pure Static HTML/CSS/JS</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./js/store.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

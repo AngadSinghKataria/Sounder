@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Host Website Demo — See Sounder Widget Embedded in Action</title>
+  <meta name="description" content="Interactive demo host website running js/widget.js live inside Shadow DOM. Switch banner position, theme, and Wild Boar tier (Subordinate Hog, Dominant Hogs, Matriarchs) and watch live sounder:interaction CustomEvents." />
+  <link rel="canonical" href="https://angadsinghkataria.github.io/Sounder/demo-host.html" />
+  <link rel="icon" type="image/svg+xml" href="./assets/img/favicon.svg" />
+
+  <meta property="og:site_name" content="Sounder" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Sounder Live Host Website Demo" />
+  <meta property="og:description" content="See Sounder's Shadow DOM cross-promotion banner running live on a sample indie site with real CustomEvent telemetry." />
+  <meta property="og:url" content="https://angadsinghkataria.github.io/Sounder/demo-host.html" />
+  <meta property="og:image" content="https://angadsinghkataria.github.io/Sounder/assets/img/og-card.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Sounder Live Host Website Demo" />
+  <meta name="twitter:description" content="Test top, bottom, and corner Sounder banners plus live sounder:interaction events." />
+  <meta name="twitter:image" content="https://angadsinghkataria.github.io/Sounder/assets/img/og-card.png" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Bangers&family=Fredoka:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Nunito:wght@600;700;800;900&family=Shantell+Sans:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://angadsinghkataria.github.io/Sounder/" },
+          { "@type": "ListItem", "position": 2, "name": "Live Host Demo", "item": "https://angadsinghkataria.github.io/Sounder/demo-host.html" }
+        ]
+      },
+      {
+        "@type": "WebPage",
+        "name": "Sounder Live Host Website Demo",
+        "url": "https://angadsinghkataria.github.io/Sounder/demo-host.html",
+        "description": "Live interactive playground demonstrating Sounder's embeddable Shadow DOM widget."
+      }
+    ]
+  }
+  </script>
+</head>
+<body style="padding-top:76px;">
+  <header class="site-header" style="position:relative;">
+    <div class="container nav-bar">
+      <a class="brand-logo" href="./index.html">
+        <span class="brand-badge"><img src="./assets/img/boar.svg" alt="Sounder Boar" width="32" height="32" /></span>
+        <span>Sounder</span>
+        <span class="brand-tag">HOST DEMO</span>
+      </a>
+      <nav aria-label="Primary navigation">
+        <ul class="nav-links">
+          <li><a href="./index.html">Home</a></li>
+          <li><a href="./directory.html">Pack Directory</a></li>
+          <li><a href="./pricing.html">Boar Tiers</a></li>
+          <li><a class="active" href="./demo-host.html">Live Demo</a></li>
+          <li><a href="./docs.html">Docs</a></li>
+          <li><a href="./about.html">About</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions" id="nav-auth-slot">
+        <a class="btn btn-sm btn-ghost" href="./login.html">Log In</a>
+        <a class="btn btn-sm btn-primary" href="./register.html">Join the Pack</a>
+      </div>
+      <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-expanded="false" aria-controls="mobile-drawer">Menu ☰</button>
+    </div>
+    <div class="mobile-drawer" id="mobile-drawer">
+      <a href="./index.html">Home</a>
+      <a href="./directory.html">Pack Directory</a>
+      <a href="./pricing.html">Boar Tiers &amp; Pricing</a>
+      <a class="active" href="./demo-host.html">Live Host Demo</a>
+      <a href="./docs.html">Docs &amp; JSON Schema</a>
+      <a href="./about.html">About Sounder</a>
+      <div class="drawer-cta" id="mobile-auth-slot">
+        <a class="btn btn-ghost" href="./login.html">Log In</a>
+        <a class="btn btn-primary" href="./register.html">Join the Pack</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="section">
+    <div class="container">
+      <div class="section-header" style="margin-bottom:26px;">
+        <span class="ribbon ribbon-coral">EMBEDDED LIVE AT TOP OF THIS PAGE</span>
+        <h1 style="margin-top:12px;">Sample Indie Host Site Running <code>js/widget.js</code></h1>
+        <p>
+          Look at the fixed Sounder banner mounted live on this page! Use the controls below to switch positions, themes, or Wild Boar tiers — and watch live <code>sounder:interaction</code> CustomEvents stream in real time.
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <div class="comic-card comic-card-gold">
+          <h2>Interactive Host Controls</h2>
+          <p class="form-help" style="margin-bottom:14px;">Remounts the live fixed Shadow DOM banner on this page instantaneously.</p>
+
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="demo-tier">Banner Tier Mode</label>
+              <select id="demo-tier">
+                <option value="">Weighted Random (7 : 3 : 1)</option>
+                <option value="matriarch" selected>Matriarchs (~64px + Ad Space)</option>
+                <option value="dominant_hog">Dominant Hogs (~48px + Offerings)</option>
+                <option value="subordinate_hog">Subordinate Hog (~36px Strip)</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="demo-position">Position</label>
+              <select id="demo-position">
+                <option value="top" selected>Top Fixed Bar</option>
+                <option value="bottom">Bottom Fixed Bar</option>
+                <option value="corner">Compact Corner Card</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="demo-theme">Theme</label>
+              <select id="demo-theme">
+                <option value="woodland" selected>Woodland Comic</option>
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+                <option value="auto">Auto (OS)</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;">
+            <button type="button" class="btn btn-primary" id="btn-remount-demo">Apply &amp; Remount Banner</button>
+            <a class="btn btn-ghost" href="./dashboard.html">View Recorded Stats in Dashboard →</a>
+          </div>
+        </div>
+
+        <div class="comic-card comic-card-teal">
+          <h2>Live <code>sounder:interaction</code> Event Log</h2>
+          <p class="form-help" style="margin-bottom:10px;">
+            Zero write tokens! Every impression, CTA click, offering click, sponsor click &amp; drawer open emits a browser CustomEvent and saves to host-local <code>localStorage</code>.
+          </p>
+          <pre class="code-block" id="demo-event-log" style="min-height:190px;max-height:240px;overflow-y:auto;margin:0;">Waiting for widget interactions...</pre>
+        </div>
+      </div>
+
+      <article class="comic-card" style="margin-top:26px;">
+        <span class="ribbon ribbon-emerald">PRETEND HOST SITE CONTENT</span>
+        <h2 style="margin-top:12px;">Pinecone Mail — Sample Indie SaaS Homepage</h2>
+        <p style="font-weight:700;color:var(--ink-muted);">
+          Notice how the host page's typography, buttons, and layout are 100% isolated from the Sounder banner thanks to <strong>Shadow DOM</strong> encapsulation. Even if a host site uses Bootstrap, Tailwind, or custom resets, Sounder's comic banners never break — and Sounder's styles never leak into the host page.
+        </p>
+        <div class="code-block">&lt;script src="./js/widget.js" data-company="pinecone-mail" data-position="top" data-theme="woodland" defer&gt;&lt;/script&gt;</div>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-bottom" style="border-top:none;padding-top:0;">
+        <span>© 2026 Sounder Live Host Demo · <a href="./index.html">Back to Sounder Home</a></span>
+        <span>Dynamic <code>BASE_URL</code> derived from <code>document.currentScript.src</code></span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./js/store.js"></script>
+  <script src="./js/widget.js" data-company="pinecone-mail" data-position="top" data-theme="woodland" data-force-tier="matriarch"></script>
+  <script src="./js/app.js"></script>
+  <script>
+    (function () {
+      const logEl = document.getElementById('demo-event-log');
+      const lines = [];
+      window.addEventListener('sounder:interaction', (ev) => {
+        const d = ev.detail || {};
+        lines.unshift(`[${new Date().toLocaleTimeString()}] ${d.type} · ${d.companyName} (${d.tier}) · variant=${d.variant || 'A'}${d.target ? ' · target=' + d.target : ''}`);
+        if (logEl) logEl.textContent = lines.slice(0, 14).join('\n');
+      });
+
+      document.getElementById('btn-remount-demo')?.addEventListener('click', () => {
+        const tier = document.getElementById('demo-tier').value;
+        const position = document.getElementById('demo-position').value;
+        const theme = document.getElementById('demo-theme').value;
+        document.body.style.paddingTop = position === 'top' ? '76px' : '0px';
+        document.body.style.paddingBottom = position === 'bottom' ? '82px' : '0px';
+        window.SounderWidget.mountPageBanner({
+          company: 'pinecone-mail',
+          position,
+          theme,
+          forceTier: tier || null
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Maker Dashboard — Multi-Company &amp; Editable JSON | Sounder</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/svg+xml" href="./assets/img/favicon.svg" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Bangers&family=Fredoka:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Nunito:wght@600;700;800;900&family=Shantell+Sans:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a class="brand-logo" href="./index.html">
+        <span class="brand-badge"><img src="./assets/img/boar.svg" alt="Sounder Boar" width="32" height="32" /></span>
+        <span>Sounder</span>
+        <span class="brand-tag">DASHBOARD</span>
+      </a>
+      <nav aria-label="Primary navigation">
+        <ul class="nav-links">
+          <li><a href="./index.html">Home</a></li>
+          <li><a href="./directory.html">Pack Directory</a></li>
+          <li><a href="./pricing.html">Boar Tiers</a></li>
+          <li><a href="./demo-host.html">Live Demo</a></li>
+          <li><a href="./docs.html">Docs</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <button type="button" class="btn btn-sm btn-coral" id="btn-logout">Log Out</button>
+      </div>
+      <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-expanded="false" aria-controls="mobile-drawer">Menu ☰</button>
+    </div>
+    <div class="mobile-drawer" id="mobile-drawer">
+      <a href="./index.html">Home</a>
+      <a href="./directory.html">Pack Directory</a>
+      <a href="./pricing.html">Boar Tiers</a>
+      <a href="./demo-host.html">Live Host Demo</a>
+      <a href="./docs.html">Docs</a>
+    </div>
+  </header>
+
+  <main class="section">
+    <div class="container">
+      <!-- Auth Gate when signed out -->
+      <div id="dash-auth-gate" class="comic-card comic-card-gold" style="max-width:620px;margin:0 auto;text-align:center;" hidden>
+        <img src="./assets/img/crown.svg" alt="Sounder Dashboard" width="60" height="60" />
+        <h1 style="font-size:2rem;margin:8px 0;">Sign In to Your Sounder Pack Dashboard</h1>
+        <p style="font-weight:700;color:var(--ink-muted);">
+          Manage multiple websites, edit your <code>&lt;handle&gt;.json</code> file live, configure Products &amp; Services + Self-Sold Ad Space, and export local-session analytics.
+        </p>
+        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:18px;">
+          <button type="button" class="btn btn-gold" id="btn-quick-demo-login">1-Click Demo Founder Login (3 Companies)</button>
+          <a class="btn btn-primary" href="./login.html">Log In</a>
+          <a class="btn btn-ghost" href="./register.html">Register New Account</a>
+        </div>
+      </div>
+
+      <!-- Main Authenticated Dashboard -->
+      <div id="dash-main" hidden>
+        <div class="comic-card comic-card-gold" style="margin-bottom:22px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;">
+          <div>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:4px;">
+              <h1 id="dash-user-name" style="font-size:1.85rem;margin:0;">Maker Dashboard</h1>
+              <span id="dash-tier-badge" class="pill pill-matriarch">Matriarchs · 7×</span>
+            </div>
+            <p id="dash-user-meta" style="margin:0;font-weight:700;color:var(--ink-muted);font-size:0.93rem;"></p>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;">
+            <button type="button" class="btn btn-primary" id="btn-add-company">+ Add Website / Business</button>
+            <a class="btn btn-ghost" href="./directory.html">View Directory →</a>
+          </div>
+        </div>
+
+        <div id="dash-toast" hidden></div>
+
+        <!-- Tabs -->
+        <div class="tab-bar" role="tablist">
+          <button type="button" class="tab-btn active" data-tab="companies">1. My Websites &amp; Banners</button>
+          <button type="button" class="tab-btn" data-tab="json">2. My Editable JSON File</button>
+          <button type="button" class="tab-btn" data-tab="billing">3. Wild Boar Tiers &amp; PayPal</button>
+          <button type="button" class="tab-btn" data-tab="analytics">4. Local-Session Analytics</button>
+        </div>
+
+        <!-- TAB 1: Multi-Company Manager -->
+        <section class="tab-panel active" data-panel="companies">
+          <div class="company-pills" id="company-pills"></div>
+
+          <div id="company-editor-wrap">
+            <!-- Live Preview & Embed Snippet -->
+            <div class="comic-card" style="margin-bottom:20px;">
+              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+                <h2 style="font-size:1.35rem;margin:0;">Live Shadow DOM Banner Preview</h2>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                  <button type="button" class="btn btn-sm btn-ghost" id="btn-toggle-pause">Pause Listing</button>
+                  <button type="button" class="btn btn-sm btn-coral" id="btn-delete-company">Delete Website</button>
+                </div>
+              </div>
+              <div id="dash-live-preview" style="margin-bottom:14px;"></div>
+              <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+                <strong style="font-size:0.9rem;">One-line Embed Snippet:</strong>
+                <button type="button" class="btn btn-sm btn-teal" id="btn-copy-embed">Copy Embed Script</button>
+              </div>
+              <pre class="code-block" id="dash-embed-code" style="margin-bottom:0;"></pre>
+            </div>
+
+            <!-- Company Editor Form -->
+            <form id="company-edit-form" class="comic-card">
+              <h2 style="font-size:1.45rem;margin-bottom:14px;">Company Profile, A/B/C Taglines &amp; Offerings</h2>
+
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="co-name">Website / Startup Name</label>
+                  <input type="text" id="co-name" required />
+                </div>
+                <div class="form-field">
+                  <label for="co-url">Website URL</label>
+                  <input type="url" id="co-url" required />
+                </div>
+                <div class="form-field">
+                  <label for="co-category">Category</label>
+                  <select id="co-category"></select>
+                </div>
+                <div class="form-field">
+                  <label for="co-logo">Cartoon Icon Badge</label>
+                  <select id="co-logo"></select>
+                </div>
+              </div>
+
+              <div class="form-field">
+                <label for="co-tagline-a">Tagline A (Primary — all tiers)</label>
+                <input type="text" id="co-tagline-a" required />
+              </div>
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="co-tagline-b">Tagline B (Matriarchs A/B/C rotation)</label>
+                  <input type="text" id="co-tagline-b" placeholder="Optional variant B" />
+                </div>
+                <div class="form-field">
+                  <label for="co-tagline-c">Tagline C (Matriarchs A/B/C rotation)</label>
+                  <input type="text" id="co-tagline-c" placeholder="Optional variant C" />
+                </div>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="co-perk">Perk / Deal Pill (Dominant &amp; Matriarch)</label>
+                  <input type="text" id="co-perk" placeholder="e.g. 3 months free · SOUNDER" />
+                </div>
+                <div class="form-field">
+                  <label for="co-cta">Custom CTA Button Label</label>
+                  <input type="text" id="co-cta" placeholder="e.g. Try Pinecone" />
+                </div>
+                <div class="form-field">
+                  <label for="co-badge">Custom Matriarch Badge Text</label>
+                  <input type="text" id="co-badge" placeholder="e.g. PACK LEADER" />
+                </div>
+              </div>
+
+              <hr style="border:none;border-top:2px dashed var(--ink);margin:20px 0;" />
+              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
+                <div>
+                  <h3 style="margin:0;">Products &amp; Services Showcase (up to 4)</h3>
+                  <p class="form-help" id="offerings-tier-hint" style="margin:2px 0 0;"></p>
+                </div>
+                <button type="button" class="btn btn-sm btn-gold" id="btn-add-offering">+ Add Offering</button>
+              </div>
+              <div id="offerings-list"></div>
+
+              <hr style="border:none;border-top:2px dashed var(--ink);margin:20px 0;" />
+              <h3 style="margin-bottom:8px;">Self-Sold Sponsor / Open Ad Space (Matriarchs Drawer — Keep 100%)</h3>
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="ad-mode">Ad Slot Mode</label>
+                  <select id="ad-mode">
+                    <option value="sponsor">Active Self-Sold Sponsor Ad</option>
+                    <option value="open">Open "Advertise Here" Slot</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="ad-sponsor-name">Sponsor Name (when active)</label>
+                  <input type="text" id="ad-sponsor-name" placeholder="e.g. Timber Cloud" />
+                </div>
+                <div class="form-field">
+                  <label for="ad-headline">Sponsor Copy OR Open Ad Pitch</label>
+                  <input type="text" id="ad-headline" placeholder="Short pitch shown inside Showcase Drawer" />
+                </div>
+                <div class="form-field">
+                  <label for="ad-cta">Ad CTA Label</label>
+                  <input type="text" id="ad-cta" placeholder="e.g. Claim $50 or Book This Spot" />
+                </div>
+                <div class="form-field">
+                  <label for="ad-url">Sponsor Destination URL</label>
+                  <input type="url" id="ad-url" placeholder="https://..." />
+                </div>
+                <div class="form-field">
+                  <label for="ad-rate">Ad Rate &amp; Booking URL</label>
+                  <div style="display:grid;grid-template-columns:120px 1fr;gap:8px;">
+                    <input type="text" id="ad-rate" placeholder="$120/mo" />
+                    <input type="url" id="ad-booking-url" placeholder="https://yoursite.com/sponsor" />
+                  </div>
+                </div>
+              </div>
+
+              <hr style="border:none;border-top:2px dashed var(--ink);margin:20px 0;" />
+              <h3 style="margin-bottom:8px;">Host Banner Configuration</h3>
+              <div class="form-grid">
+                <div class="form-field">
+                  <label for="cfg-position">Default Position</label>
+                  <select id="cfg-position">
+                    <option value="top">Top Fixed Bar</option>
+                    <option value="bottom">Bottom Fixed Bar</option>
+                    <option value="corner">Compact Corner Card</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="cfg-theme">Theme</label>
+                  <select id="cfg-theme">
+                    <option value="auto">Auto (OS)</option>
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                    <option value="woodland">Woodland Comic</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="cfg-font">Matriarch Display Font</label>
+                  <select id="cfg-font">
+                    <option value="fredoka">Fredoka (Chunky Cartoon)</option>
+                    <option value="bangers">Bangers (Comic Ribbon)</option>
+                    <option value="nunito">Nunito (Clean Friendly)</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label>Brand Accent &amp; Banner Background</label>
+                  <div style="display:flex;align-items:center;gap:14px;">
+                    <label style="display:flex;align-items:center;gap:6px;margin:0;font-size:0.82rem;">Accent <input type="color" id="cfg-accent" value="#FF5A5F" /></label>
+                    <label style="display:flex;align-items:center;gap:6px;margin:0;font-size:0.82rem;">Bg <input type="color" id="cfg-bg" value="#FFF8E7" /></label>
+                  </div>
+                </div>
+                <div class="form-field">
+                  <label for="cfg-excl-cats">Excluded Categories (comma-separated)</label>
+                  <input type="text" id="cfg-excl-cats" placeholder="e.g. Crypto, Gambling" />
+                </div>
+                <div class="form-field">
+                  <label for="cfg-hide-paths">Wildcard Hidden Paths (comma-separated)</label>
+                  <input type="text" id="cfg-hide-paths" placeholder="/checkout*, /admin*" />
+                </div>
+                <div class="form-field">
+                  <label for="cfg-delay">Show Delay (ms)</label>
+                  <input type="number" id="cfg-delay" min="0" step="100" value="0" />
+                </div>
+                <div class="form-field">
+                  <label for="cfg-scroll">Show After Scroll (px)</label>
+                  <input type="number" id="cfg-scroll" min="0" step="50" value="0" />
+                </div>
+                <div class="form-field">
+                  <label for="cfg-announcement">Host Announcement (Interleaved on Matriarchs)</label>
+                  <input type="text" id="cfg-announcement" placeholder="Optional product launch note" />
+                </div>
+                <div class="form-field">
+                  <label for="cfg-sponsor-bar">"Sponsor this bar" Footer Link</label>
+                  <input type="url" id="cfg-sponsor-bar" placeholder="https://yoursite.com/sponsor" />
+                </div>
+              </div>
+
+              <div style="margin-top:16px;display:flex;flex-wrap:wrap;gap:12px;">
+                <button type="submit" class="btn btn-lg btn-primary">Save Website Changes</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- TAB 2: My Editable JSON File Panel -->
+        <section class="tab-panel" data-panel="json">
+          <div class="comic-card">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;">
+              <div>
+                <span class="ribbon ribbon-teal">ZERO-BACKEND FILE WORKFLOW</span>
+                <h2 style="margin:8px 0 4px;">My Editable JSON File (<code id="json-filename-label">data/users/founder.json</code>)</h2>
+                <p class="form-help" style="margin:0;">Edit directly below with live schema validation, import an existing file, download, or write straight to disk via the File System Access API.</p>
+              </div>
+            </div>
+
+            <div id="json-validation-status" class="alert alert-success">Validating schema...</div>
+
+            <textarea id="editable-json-textarea" class="json-editor-box" spellcheck="false" aria-label="Editable per-user Sounder JSON file"></textarea>
+
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center;">
+              <button type="button" class="btn btn-primary" id="btn-json-apply">Apply JSON to Browser Profile</button>
+              <button type="button" class="btn btn-gold" id="btn-json-download">Download &lt;handle&gt;.json</button>
+              <button type="button" class="btn btn-teal" id="btn-json-save-fs">Save to Local File (FS API)</button>
+              <label class="btn btn-ghost" style="margin:0;cursor:pointer;">
+                Import JSON File
+                <input type="file" id="input-json-import" accept=".json,application/json" style="display:none;" />
+              </label>
+              <button type="button" class="btn btn-sm btn-coral" id="btn-json-reset">Reset to Repo Default</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: Billing & Direct PayPal Links -->
+        <section class="tab-panel" data-panel="billing">
+          <div class="comic-card comic-card-gold" style="margin-bottom:20px;">
+            <h2 style="margin-bottom:6px;">Local Tier Preview Switcher</h2>
+            <p class="form-help" style="margin-bottom:12px;">Test how your banners &amp; editable JSON behave across all 3 Wild Boar tiers right now in your browser, or use the direct PayPal links below to purchase a permanent pack upgrade.</p>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;">
+              <button type="button" class="btn btn-ghost" data-preview-tier="subordinate_hog">Subordinate Hog (1× · ~36px)</button>
+              <button type="button" class="btn btn-ghost" data-preview-tier="dominant_hog">Dominant Hogs (3× · ~48px)</button>
+              <button type="button" class="btn btn-ghost" data-preview-tier="matriarch">Matriarchs (7× · ~64px)</button>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="comic-card comic-card-coral">
+              <span class="ribbon ribbon-coral">3× WEIGHT · ~48PX BANNER</span>
+              <h3 style="margin-top:10px;">Dominant Hogs</h3>
+              <p style="font-weight:700;color:var(--ink-muted);">Medium enhanced banner, perk pill, custom CTA, exclusions &amp; hover Products/Services drawer (up to 3 items).</p>
+              <div class="paypal-btn-group">
+                <a class="btn btn-paypal" id="dash-paypal-dom-sub" href="https://www.paypal.com/webapps/billing/plans/subscribe?plan_id=P-SOUNDER_DOMINANT_HOG_MONTHLY" target="_blank" rel="noopener noreferrer">PayPal Monthly Subscription ($9/mo)</a>
+                <a class="btn btn-paypal-gold" id="dash-paypal-dom-one" href="https://www.paypal.com/ncp/payment/SOUNDER_DOMINANT_HOG_ONETIME" target="_blank" rel="noopener noreferrer">PayPal One-Time Payment ($89)</a>
+              </div>
+            </div>
+
+            <div class="comic-card comic-card-gold">
+              <span class="ribbon">7× WEIGHT · ~64PX CROWN SPOTLIGHT</span>
+              <h3 style="margin-top:10px;">Matriarchs</h3>
+              <p style="font-weight:700;color:var(--ink-muted);">Biggest banner with animated crown, A/B/C taglines, 4 Products &amp; Services + Self-Sold Sponsor / Ad Space (keep 100%).</p>
+              <div class="paypal-btn-group">
+                <a class="btn btn-paypal" id="dash-paypal-mat-sub" href="https://www.paypal.com/webapps/billing/plans/subscribe?plan_id=P-SOUNDER_MATRIARCH_MONTHLY" target="_blank" rel="noopener noreferrer">PayPal Monthly Subscription ($19/mo)</a>
+                <a class="btn btn-paypal-gold" id="dash-paypal-mat-one" href="https://www.paypal.com/ncp/payment/SOUNDER_MATRIARCH_ONETIME" target="_blank" rel="noopener noreferrer">PayPal One-Time Payment ($189)</a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: Honest, Secure Local-Session Analytics -->
+        <section class="tab-panel" data-panel="analytics">
+          <div class="alert alert-info">
+            <strong>Security &amp; Zero-Backend Transparency Note:</strong> Sounder intentionally omits global cross-site write-back to static JSON files because embedding API write tokens in client JavaScript would expose your repository to abuse. Instead, <code>js/widget.js</code> safely records host-local interaction metrics in <code>localStorage</code> and dispatches <code>window.dispatchEvent(new CustomEvent('sounder:interaction', { detail }))</code> so host sites can pipe events into their own private analytics!
+          </div>
+
+          <div class="grid-4" style="margin-bottom:20px;">
+            <div class="stat-card">
+              <div class="stat-value" id="stat-impressions">0</div>
+              <div class="stat-label">Local Impressions</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value" id="stat-clicks">0</div>
+              <div class="stat-label">Banner CTA Clicks</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value" id="stat-offerings">0</div>
+              <div class="stat-label">Offering Clicks</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value" id="stat-sponsors">0</div>
+              <div class="stat-label">Sponsor / Ad Clicks</div>
+            </div>
+          </div>
+
+          <div class="comic-card">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+              <div>
+                <h2 style="font-size:1.35rem;margin:0;">Host-Local Session Breakdown</h2>
+                <p class="form-help" style="margin:4px 0 0;">CTR: <strong id="stat-ctr">0.0%</strong> · A/B/C Variants: <strong id="stat-variants">A: 0 · B: 0 · C: 0</strong></p>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                <button type="button" class="btn btn-sm btn-teal" id="btn-sim-stats">Simulate Local Events</button>
+                <button type="button" class="btn btn-sm btn-gold" id="btn-export-stats-json">Export JSON</button>
+                <button type="button" class="btn btn-sm btn-primary" id="btn-export-stats-csv">Export CSV</button>
+                <button type="button" class="btn btn-sm btn-coral" id="btn-clear-stats">Clear Stats</button>
+              </div>
+            </div>
+
+            <div style="overflow-x:auto;">
+              <table style="width:100%;border-collapse:collapse;font-size:0.9rem;">
+                <thead>
+                  <tr style="background:var(--cream-deep);border-bottom:2.5px solid var(--ink);">
+                    <th style="padding:10px;text-align:left;">Startup</th>
+                    <th style="padding:10px;text-align:left;">Tier</th>
+                    <th style="padding:10px;text-align:right;">Impressions</th>
+                    <th style="padding:10px;text-align:right;">Clicks</th>
+                    <th style="padding:10px;text-align:right;">Offerings / Ads</th>
+                    <th style="padding:10px;text-align:right;">CTR</th>
+                  </tr>
+                </thead>
+                <tbody id="analytics-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script src="./js/store.js"></script>
+  <script src="./js/widget.js" data-auto-mount="false"></script>
+  <script src="./js/app.js"></script>
+  <script src="./js/dashboard.js"></script>
+</body>
+</html>

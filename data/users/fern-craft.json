@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "handle": "fern-craft",
+  "name": "Clara Oak",
+  "email": "clara@ferncraft.demo",
+  "role": "Solo App Developer",
+  "avatar": "pine.svg",
+  "tier": "subordinate_hog",
+  "createdAt": "2026-12-01T18:05:00Z",
+  "auth": {
+    "hashAlgo": "PBKDF2-SHA256",
+    "iterations": 100000,
+    "salt": "a1d94fe1f73deb4513a4fde1f3beab35",
+    "passwordHash": "33f2686533d449e119703e64262b1fcf8fafbacc977668aa00dcb41e4b554e78"
+  },
+  "companies": [
+    {
+      "id": "co_fern_notes",
+      "slug": "fern-notes",
+      "name": "Fern Notes",
+      "url": "https://fernnotes.demo",
+      "logo": "pine.svg",
+      "category": "SaaS & Productivity",
+      "status": "active",
+      "tagline": "Calm local-first Markdown notebook synced via your own folder or Git repo.",
+      "taglines": [
+        "Calm local-first Markdown notebook synced via your own folder or Git repo."
+      ],
+      "perk": "",
+      "ctaLabel": "Visit",
+      "badgeText": "",
+      "offerings": [],
+      "adSlot": {
+        "mode": "open",
+        "sponsorName": "",
+        "headline": "",
+        "ctaLabel": "",
+        "url": "",
+        "rate": "",
+        "bookingUrl": ""
+      },
+      "bannerConfig": {
+        "position": "top",
+        "theme": "light",
+        "accentColor": "#1F7A4C",
+        "bgColor": "#FFF8E7",
+        "fontStyle": "nunito",
+        "excludeCategories": [],
+        "excludeCompanies": [],
+        "hidePaths": [],
+        "delayMs": 0,
+        "scrollPx": 0,
+        "announcement": "",
+        "sponsorBarUrl": ""
+      }
+    }
+  ]
+}

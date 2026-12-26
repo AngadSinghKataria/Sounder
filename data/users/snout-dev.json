@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "handle": "snout-dev",
+  "name": "Dev Patel",
+  "email": "dev@snoutdev.demo",
+  "role": "Browser Tool Maker",
+  "avatar": "paws.svg",
+  "tier": "subordinate_hog",
+  "createdAt": "2026-11-22T12:10:00Z",
+  "auth": {
+    "hashAlgo": "PBKDF2-SHA256",
+    "iterations": 100000,
+    "salt": "e391bec529241f48b88c9237cb29a956",
+    "passwordHash": "1c16d00a9824d04c910ba3f3522e2e2a1b275f46560edfd53ca753521ef05d11"
+  },
+  "companies": [
+    {
+      "id": "co_snout_json",
+      "slug": "snout-json",
+      "name": "Snout JSON",
+      "url": "https://snoutjson.demo",
+      "logo": "paws.svg",
+      "category": "Developer Tools",
+      "status": "active",
+      "tagline": "Offline-first JSON diff, formatter & schema validator right in your browser tab.",
+      "taglines": [
+        "Offline-first JSON diff, formatter & schema validator right in your browser tab."
+      ],
+      "perk": "",
+      "ctaLabel": "Visit",
+      "badgeText": "",
+      "offerings": [],
+      "adSlot": {
+        "mode": "open",
+        "sponsorName": "",
+        "headline": "",
+        "ctaLabel": "",
+        "url": "",
+        "rate": "",
+        "bookingUrl": ""
+      },
+      "bannerConfig": {
+        "position": "top",
+        "theme": "auto",
+        "accentColor": "#1F7A4C",
+        "bgColor": "#FFF8E7",
+        "fontStyle": "nunito",
+        "excludeCategories": [],
+        "excludeCompanies": [],
+        "hidePaths": [],
+        "delayMs": 0,
+        "scrollPx": 0,
+        "announcement": "",
+        "sponsorBarUrl": ""
+      }
+    }
+  ]
+}

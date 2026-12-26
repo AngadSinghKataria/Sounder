@@ -1,0 +1,30 @@
+# Sounder — Wild Boar Cross-Promotion Network (Zero-Backend Static Edition)
+
+> Sounder is a 100% static HTML, CSS, and vanilla JavaScript cross-promotion banner network for indie startups. Named after a pack of wild boars ("a sounder"), it runs at $0/month forever on GitHub Pages, Cloudflare Pages, or Netlify with zero backend servers.
+
+## Core Architecture
+- **100% Static & GitHub Pages Ready**: Root HTML pages + `.nojekyll` + strictly relative asset/data URLs (`./data/...`, `./assets/...`). Works seamlessly under both `/Sounder/` project subpaths and custom domains.
+- **Per-User Editable JSON Storage**: User accounts live in `data/users/<handle>.json` listed in `data/users/index.json`. Passwords use salted Web Crypto PBKDF2-SHA256 hashes (never plaintext).
+- **Multi-Company Accounts**: Every user JSON contains a `companies[]` array supporting unlimited websites/businesses per account, each with A/B/C taglines, perk pill, up to 4 Products & Services (`offerings[]`), a Matriarch Self-Sold Sponsor / Open Ad Space (`adSlot`), and `bannerConfig`.
+- **Secure Host-Local Analytics**: No embedded API write tokens. `js/widget.js` records host-local stats in `localStorage` and emits `window.dispatchEvent(new CustomEvent('sounder:interaction', { detail }))`.
+
+## Three Wild Boar Tiers (Weighted Probability in `js/widget.js`)
+- **Subordinate Hog** (`subordinate_hog`, Free, Weight `1`): ~36px slim compact strip banner with company badge, name, single tagline, standard CTA, and light/dark/auto theme.
+- **Dominant Hogs** (`dominant_hog`, $9/mo or $89 one-time via PayPal, Weight `3`): ~48px medium enhanced banner with boar tusk badge, perk pill, custom CTA, brand accent color, prev/next arrows, exclusions, and hover/tap Products & Services drawer (up to 3 items).
+- **Matriarchs** (`matriarch`, $19/mo or $189 one-time via PayPal, Weight `7`): ~64px crown spotlight banner with animated golden crown, custom colors/fonts/badge, A/B/C taglines, host announcement interleaving, wildcard hidden paths & delay/scroll rules, up to 4 Products & Services, and a Self-Sold Sponsor / Open Ad Space slot (host keeps 100%).
+
+## Public Pages
+- [Home & 3-Tier Simulator](https://angadsinghkataria.github.io/Sounder/)
+- [Pack Directory](https://angadsinghkataria.github.io/Sounder/directory.html)
+- [Wild Boar Tiers & PayPal Pricing](https://angadsinghkataria.github.io/Sounder/pricing.html)
+- [Live Host Website Demo](https://angadsinghkataria.github.io/Sounder/demo-host.html)
+- [Embed, JSON Schema & GitHub Pages Docs](https://angadsinghkataria.github.io/Sounder/docs.html)
+- [About Sounder](https://angadsinghkataria.github.io/Sounder/about.html)
+- [Privacy Policy](https://angadsinghkataria.github.io/Sounder/privacy.html)
+- [Terms of Service](https://angadsinghkataria.github.io/Sounder/terms.html)
+
+## Embed Widget Usage
+```html
+<script src="https://angadsinghkataria.github.io/Sounder/js/widget.js" data-company="pinecone-mail" data-position="top" data-theme="auto" defer></script>
+```
+`js/widget.js` dynamically derives its base URL from `document.currentScript.src` so assets and `data/users/index.json` load cleanly from any GitHub Pages subpath or custom domain.

@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "handle": "bramble-hq",
+  "name": "Jonas Lind",
+  "email": "jonas@bramblehq.demo",
+  "role": "No-Code Builder",
+  "avatar": "mushroom.svg",
+  "tier": "dominant_hog",
+  "createdAt": "2026-11-15T08:20:00Z",
+  "auth": {
+    "hashAlgo": "PBKDF2-SHA256",
+    "iterations": 100000,
+    "salt": "77bcea6e85b5d3e6949c22f8fd67f43f",
+    "passwordHash": "78b62647a71c2cf4dd92570a8ee6bb8dfa9df3386bd5d3bc057761de5396d4b2"
+  },
+  "companies": [
+    {
+      "id": "co_bramble_forms",
+      "slug": "bramble-forms",
+      "name": "Bramble Forms",
+      "url": "https://brambleforms.demo",
+      "logo": "mushroom.svg",
+      "category": "Marketing & Growth",
+      "status": "active",
+      "tagline": "Playful conversational forms & waitlists that boost indie signups by 2.4×.",
+      "taglines": [
+        "Playful conversational forms & waitlists that boost indie signups by 2.4×."
+      ],
+      "perk": "25% off lifetime",
+      "ctaLabel": "Build Forms",
+      "badgeText": "DOMINANT HOG",
+      "offerings": [
+        {
+          "title": "Waitlist Builder",
+          "subtitle": "Referral links built in",
+          "price": "$11/mo",
+          "url": "https://brambleforms.demo/waitlist",
+          "tag": "Product"
+        },
+        {
+          "title": "Static Form Endpoint",
+          "subtitle": "Works with GitHub Pages HTML",
+          "price": "Free tier",
+          "url": "https://brambleforms.demo/static",
+          "tag": "Product"
+        },
+        {
+          "title": "Feedback Popovers",
+          "subtitle": "1-line embed widget",
+          "price": "$15/mo",
+          "url": "https://brambleforms.demo/popovers",
+          "tag": "Product"
+        }
+      ],
+      "adSlot": {
+        "mode": "open",
+        "sponsorName": "",
+        "headline": "",
+        "ctaLabel": "",
+        "url": "",
+        "rate": "",
+        "bookingUrl": ""
+      },
+      "bannerConfig": {
+        "position": "top",
+        "theme": "light",
+        "accentColor": "#7A3E1D",
+        "bgColor": "#FFF8E7",
+        "fontStyle": "fredoka",
+        "excludeCategories": [],
+        "excludeCompanies": [],
+        "hidePaths": [],
+        "delayMs": 0,
+        "scrollPx": 0,
+        "announcement": "",
+        "sponsorBarUrl": ""
+      }
+    }
+  ]
+}

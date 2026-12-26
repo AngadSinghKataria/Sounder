@@ -1,0 +1,104 @@
+{
+  "site": {
+    "name": "Sounder",
+    "tagline": "The wild boar pack that cross-promotes indie startups — $0 backend forever.",
+    "publicBaseUrl": "https://angadsinghkataria.github.io/Sounder/",
+    "contactEmail": "hello@sounder.demo",
+    "repositoryUrl": "https://github.com/AngadSinghKataria/Sounder"
+  },
+  "tierWeights": {
+    "subordinate_hog": 1,
+    "dominant_hog": 3,
+    "matriarch": 7
+  },
+  "tiers": {
+    "subordinate_hog": {
+      "id": "subordinate_hog",
+      "name": "Subordinate Hog",
+      "shortName": "Subordinate Hog",
+      "ribbon": "FREE PACK MEMBER",
+      "weight": 1,
+      "bannerHeightPx": 36,
+      "maxOfferings": 0,
+      "hasDrawer": false,
+      "hasAdSlot": false,
+      "hasAbTaglines": false,
+      "priceMonthly": "$0",
+      "priceOneTime": "Free forever",
+      "accentColor": "#1F7A4C",
+      "badgeIcon": "boar.svg",
+      "summary": "Slim ~36px compact cross-promo strip for bootstrapped makers joining the Sounder for free.",
+      "features": [
+        "Weight 1× in weighted pack rotation",
+        "~36px slim compact strip banner",
+        "Company badge, name, single tagline & standard CTA",
+        "Light / Dark / Auto theme support",
+        "Unlimited websites under one editable JSON file"
+      ],
+      "paypalOneTimeUrl": null,
+      "paypalSubscriptionUrl": null
+    },
+    "dominant_hog": {
+      "id": "dominant_hog",
+      "name": "Dominant Hogs",
+      "shortName": "Dominant Hogs",
+      "ribbon": "3× PACK WEIGHT",
+      "weight": 3,
+      "bannerHeightPx": 48,
+      "maxOfferings": 3,
+      "hasDrawer": true,
+      "hasAdSlot": false,
+      "hasAbTaglines": false,
+      "priceMonthly": "$9/mo",
+      "priceOneTime": "$89 one-time pass",
+      "accentColor": "#FF5A5F",
+      "badgeIcon": "trophy.svg",
+      "summary": "Medium ~48px enhanced banner with 3× exposure weight, perk pill, custom CTA, and hover Products & Services drawer.",
+      "features": [
+        "Weight 3× weighted rotation probability",
+        "~48px richer enhanced banner with custom brand accent",
+        "Wild boar tusk badge, perk/deal pill & custom CTA label",
+        "Prev/Next rotation arrows & competitor/category exclusions",
+        "Hover/tap Products & Services drawer (up to 3 items)"
+      ],
+      "paypalOneTimeUrl": "https://www.paypal.com/ncp/payment/SOUNDER_DOMINANT_HOG_ONETIME",
+      "paypalSubscriptionUrl": "https://www.paypal.com/webapps/billing/plans/subscribe?plan_id=P-SOUNDER_DOMINANT_HOG_MONTHLY"
+    },
+    "matriarch": {
+      "id": "matriarch",
+      "name": "Matriarchs",
+      "shortName": "Matriarchs",
+      "ribbon": "7× LEADER SPOTLIGHT",
+      "weight": 7,
+      "bannerHeightPx": 64,
+      "maxOfferings": 4,
+      "hasDrawer": true,
+      "hasAdSlot": true,
+      "hasAbTaglines": true,
+      "priceMonthly": "$19/mo",
+      "priceOneTime": "$189 one-time pass",
+      "accentColor": "#FFB703",
+      "badgeIcon": "crown.svg",
+      "summary": "Biggest ~64px spotlight banner with 7× weight, animated golden crown, A/B/C taglines, 4 offerings & self-sold Sponsor / Ad Space!",
+      "features": [
+        "Weight 7× highest weighted rotation probability",
+        "~64px bold spotlight banner with animated golden crown & custom fonts/colors",
+        "Full hover/tap Entity Showcase Drawer (up to 4 Products & Services)",
+        "Self-Sold Sponsor Ad OR Open 'Advertise Here' Ad Space slot (keep 100%)",
+        "A/B/C tagline rotation, host announcements, wildcard hidePaths & delay/scroll rules"
+      ],
+      "paypalOneTimeUrl": "https://www.paypal.com/ncp/payment/SOUNDER_MATRIARCH_ONETIME",
+      "paypalSubscriptionUrl": "https://www.paypal.com/webapps/billing/plans/subscribe?plan_id=P-SOUNDER_MATRIARCH_MONTHLY"
+    }
+  },
+  "categories": [
+    "Developer Tools",
+    "SaaS & Productivity",
+    "Design & Creative",
+    "AI & Automation",
+    "Marketing & Growth",
+    "Indie Games & Media",
+    "Commerce & Payments",
+    "Education & Docs"
+  ]
+}

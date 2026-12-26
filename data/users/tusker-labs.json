@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "handle": "tusker-labs",
+  "name": "Priya Rao",
+  "email": "priya@tuskerlabs.demo",
+  "role": "DevOps Toolsmith",
+  "avatar": "trophy.svg",
+  "tier": "dominant_hog",
+  "createdAt": "2026-11-02T11:00:00Z",
+  "auth": {
+    "hashAlgo": "PBKDF2-SHA256",
+    "iterations": 100000,
+    "salt": "373322cbe7179af2825cc62fce276932",
+    "passwordHash": "ff206bab262c441651ee987292a88e46b0d5b81502a8d00ad526e1ff5ca00a54"
+  },
+  "companies": [
+    {
+      "id": "co_tusker_ci",
+      "slug": "tusker-ci",
+      "name": "Tusker CI",
+      "url": "https://tuskerci.demo",
+      "logo": "trophy.svg",
+      "category": "Developer Tools",
+      "status": "active",
+      "tagline": "Blazing-fast ARM build runners that charge half of big-cloud CI minutes.",
+      "taglines": [
+        "Blazing-fast ARM build runners that charge half of big-cloud CI minutes."
+      ],
+      "perk": "1,000 free build mins",
+      "ctaLabel": "Speed Up CI",
+      "badgeText": "DOMINANT HOG",
+      "offerings": [
+        {
+          "title": "ARM64 Runners",
+          "subtitle": "Drop-in GitHub Actions swap",
+          "price": "$0.003/min",
+          "url": "https://tuskerci.demo/arm",
+          "tag": "Product"
+        },
+        {
+          "title": "Shared Cache Vault",
+          "subtitle": "Instant Docker & npm cache",
+          "price": "$15/mo",
+          "url": "https://tuskerci.demo/cache",
+          "tag": "Product"
+        },
+        {
+          "title": "Pipeline Migration",
+          "subtitle": "We halve your CI bill in 1 day",
+          "price": "$199 once",
+          "url": "https://tuskerci.demo/migrate",
+          "tag": "Service"
+        }
+      ],
+      "adSlot": {
+        "mode": "open",
+        "sponsorName": "",
+        "headline": "",
+        "ctaLabel": "",
+        "url": "",
+        "rate": "",
+        "bookingUrl": ""
+      },
+      "bannerConfig": {
+        "position": "top",
+        "theme": "light",
+        "accentColor": "#FF5A5F",
+        "bgColor": "#FFF8E7",
+        "fontStyle": "fredoka",
+        "excludeCategories": [
+          "Crypto"
+        ],
+        "excludeCompanies": [],
+        "hidePaths": [],
+        "delayMs": 0,
+        "scrollPx": 0,
+        "announcement": "",
+        "sponsorBarUrl": ""
+      }
+    },
+    {
+      "id": "co_snout_ping",
+      "slug": "snout-ping",
+      "name": "Snout Ping",
+      "url": "https://snoutping.demo",
+      "logo": "megaphone.svg",
+      "category": "SaaS & Productivity",
+      "status": "active",
+      "tagline": "Cute, loud uptime alerts via SMS, Slack & Discord before your users notice.",
+      "taglines": [
+        "Cute, loud uptime alerts via SMS, Slack & Discord before your users notice."
+      ],
+      "perk": "30% off annual plan",
+      "ctaLabel": "Start Pinging",
+      "badgeText": "DOMINANT HOG",
+      "offerings": [
+        {
+          "title": "30s Global Checks",
+          "subtitle": "18 woodland edge regions",
+          "price": "$7/mo",
+          "url": "https://snoutping.demo/checks",
+          "tag": "Product"
+        },
+        {
+          "title": "Public Status Pages",
+          "subtitle": "Custom domain + RSS feed",
+          "price": "Included",
+          "url": "https://snoutping.demo/status",
+          "tag": "Product"
+        }
+      ],
+      "adSlot": {
+        "mode": "open",
+        "sponsorName": "",
+        "headline": "",
+        "ctaLabel": "",
+        "url": "",
+        "rate": "",
+        "bookingUrl": ""
+      },
+      "bannerConfig": {
+        "position": "top",
+        "theme": "auto",
+        "accentColor": "#2EC4B6",
+        "bgColor": "#FFF8E7",
+        "fontStyle": "fredoka",
+        "excludeCategories": [],
+        "excludeCompanies": [],
+        "hidePaths": [],
+        "delayMs": 0,
+        "scrollPx": 0,
+        "announcement": "",
+        "sponsorBarUrl": ""
+      }
+    }
+  ]
+}
