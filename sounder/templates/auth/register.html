@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% from "partials/assets.html" import cartoon_icon %}
+
+{% block title %}Join Sounder Free — Register Your Startup{% endblock %}
+{% block meta_description %}Register your startup on Sounder for free, get listed immediately in the directory, and grab your embeddable cross-promotion script.{% endblock %}
+{% block meta_robots %}noindex, nofollow{% endblock %}
+
+{% block content %}
+<section class="section-tight">
+  <div class="container">
+    <div class="auth-wrap">
+      <div class="auth-head">
+        <div class="mb-2">{{ cartoon_icon('boar', 'Sounder wild boar mascot', 56, 'anim-boar') }}</div>
+        <h1 style="font-size:1.9rem;margin-bottom:6px;">Join the Sounder — Free</h1>
+        <p class="muted mb-0">Create your founder account and publish your startup live in one step.</p>
+      </div>
+
+      <div class="card" style="padding:28px;">
+        {% if errors %}
+          <div class="alert alert-error mb-3" role="alert">
+            <ul style="margin:0;padding-left:18px;">
+              {% for err in errors %}
+                <li>{{ err }}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('auth.register') }}" class="form-stack">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="display_name">Your Name</label>
+              <input id="display_name" name="display_name" type="text" class="input" required maxlength="80" value="{{ form_data.display_name }}" placeholder="Maya Lin">
+            </div>
+            <div class="form-group">
+              <label for="email">Work Email</label>
+              <input id="email" name="email" type="email" class="input" required maxlength="190" value="{{ form_data.email }}" placeholder="maya@yourstartup.com">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" class="input" required minlength="8" placeholder="At least 8 characters">
+          </div>
+
+          <hr style="border:none;border-top:1px dashed var(--border-strong);margin:4px 0;">
+
+          <div class="grid-2">
+            <div class="form-group">
+              <label for="startup_name">Startup Name</label>
+              <input id="startup_name" name="startup_name" type="text" class="input" required maxlength="80" value="{{ form_data.startup_name }}" placeholder="AcornMetrics">
+            </div>
+            <div class="form-group">
+              <label for="category">Category</label>
+              <select id="category" name="category" class="select">
+                {% for cat in categories %}
+                  <option value="{{ cat }}" {{ 'selected' if form_data.category == cat }}>{{ cat }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="website_url">Startup Website URL</label>
+            <input id="website_url" name="website_url" type="url" class="input" required maxlength="300" value="{{ form_data.website_url }}" placeholder="https://yourstartup.com">
+            <span class="form-hint">Must be an http:// or https:// URL. Your startup goes live in the directory immediately.</span>
+          </div>
+
+          <div class="form-group">
+            <label for="tagline">One-Line Tagline (10–140 chars)</label>
+            <input id="tagline" name="tagline" type="text" class="input" required minlength="10" maxlength="140" value="{{ form_data.tagline }}" placeholder="Cookie-free product funnels and churn alerts built for indie SaaS teams.">
+          </div>
+
+          <button type="submit" class="btn btn-primary" style="width:100%;">
+            Publish Startup &amp; Get Embed Script &rarr;
+          </button>
+        </form>
+
+        <p class="text-sm muted mt-3 mb-0" style="text-align:center;">
+          Already in the Sounder? <a href="{{ url_for('auth.login') }}"><strong>Log in</strong></a>
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

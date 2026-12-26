@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% from "partials/assets.html" import cartoon_icon, priority_badge, startup_monogram %}
+
+{% block title %}{{ startup.name }} — {{ startup.category }} Startup on Sounder{% endblock %}
+{% block meta_description %}{{ startup.name }}: {{ startup.tagline }} Discover {{ startup.name }} on the Sounder startup cross-promotion directory.{% endblock %}
+{% block og_type %}article{% endblock %}
+
+{% block content %}
+<section class="section-tight">
+  <div class="container container-narrow">
+    <nav aria-label="Breadcrumb" class="text-sm muted mb-2">
+      <a href="{{ url_for('public.landing') }}">Home</a> /
+      <a href="{{ url_for('public.directory') }}">Directory</a> /
+      <span>{{ startup.name }}</span>
+    </nav>
+
+    <div class="card {{ 'card-priority' if startup.is_priority_active }}" style="padding:28px;">
+      <div class="flex-between mb-3">
+        <div class="flex-row" style="gap:14px;">
+          {{ startup_monogram(startup, large=True) }}
+          <div>
+            <div class="flex-row" style="gap:8px;">
+              <h1 style="font-size:1.85rem;margin:0;">{{ startup.name }}</h1>
+              {% if startup.is_priority_active %}
+                {{ priority_badge("Priority") }}
+              {% endif %}
+            </div>
+            <div class="muted text-sm mt-1">
+              <span class="badge badge-neutral">{{ startup.category }}</span>
+              &middot; Listed {{ startup.created_at | fmt_date }}
+            </div>
+          </div>
+        </div>
+        <a class="btn btn-primary" href="{{ visit_url }}" target="_blank" rel="noopener noreferrer">
+          Visit Website &rarr;
+        </a>
+      </div>
+
+      <p style="font-size:1.08rem;font-weight:600;margin-bottom:10px;">{{ startup.tagline }}</p>
+      {% if startup.description and startup.description != startup.tagline %}
+        <p class="muted">{{ startup.description }}</p>
+      {% endif %}
+
+      <div class="grid-3 mt-4">
+        <div class="kpi-card">
+          <div class="kpi-label">Network Impressions</div>
+          <div class="kpi-value">{{ totals.impressions | compact_num }}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Tracked Clicks</div>
+          <div class="kpi-value">{{ totals.clicks | compact_num }}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Click-Through Rate</div>
+          <div class="kpi-value">{{ ctr }}%</div>
+        </div>
+      </div>
+    </div>
+
+    {% if peers %}
+      <h2 class="mt-4" style="font-size:1.25rem;">More startups in the Sounder</h2>
+      <div class="grid-3 mt-2">
+        {% for p in peers %}
+          <a class="card card-hover" href="{{ url_for('public.startup_detail', slug=p.slug) }}" style="color:inherit;">
+            <div class="flex-row mb-2" style="gap:8px;">
+              {{ startup_monogram(p) }}
+              <div>
+                <div style="font-weight:700;">{{ p.name }}</div>
+                <div class="text-sm muted">{{ p.category }}</div>
+              </div>
+            </div>
+            <p class="muted text-sm mb-0">{{ p.tagline }}</p>
+          </a>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "partials/assets.html" import cartoon_icon %}
+
+{% block title %}Privacy Policy — Cookie-Free Widget Analytics | Sounder{% endblock %}
+{% block meta_description %}Read Sounder's privacy policy covering zero-cookie Shadow DOM widget tracking, daily-salted session hashing, analytics rollups, and founder account data.{% endblock %}
+
+{% block content %}
+<section class="section-tight">
+  <div class="container container-narrow">
+    <div class="section-kicker">{{ cartoon_icon('shield', '', 16) }} <span>Privacy First</span></div>
+    <h1>Privacy Policy</h1>
+    <div class="card prose">
+      <p><em>Effective December 27, 2026</em></p>
+      <h2>1. Cookie-free embed widget analytics</h2>
+      <p>
+        The Sounder embeddable script (<code>/widget.js</code>) sets <strong>zero cookies</strong> on visitor
+        browsers. To prevent inflated counts from page refreshes, Sounder derives a daily-salted one-way SHA-256
+        session fingerprint in server memory and stores only the truncated 16-character hash along with aggregate
+        device type, browser family, OS, host domain, page path, and referrer host. Raw IP addresses are never
+        persisted to the database.
+      </p>
+      <h2>2. Retention &amp; daily rollups</h2>
+      <p>
+        Granular impression and click rows are periodically aggregated into anonymous daily counts
+        (<code>daily_stats</code>) and aged raw events are pruned automatically.
+      </p>
+      <h2>3. Founder account data</h2>
+      <p>
+        When you register a founder account, we store your name, email address, securely hashed password
+        (<code>scrypt</code>), startup profile fields, and PayPal subscription identifiers required to deliver
+        Priority placement. Payment card details are handled exclusively by PayPal and never touch Sounder servers.
+      </p>
+      <h2>4. Contact</h2>
+      <p>
+        To pause your listing or request account deletion, use your Startup Profile settings or contact the network
+        maintainer via the repository linked in our documentation.
+      </p>
+    </div>
+  </div>
+</section>
+{% endblock %}

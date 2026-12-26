@@ -1,0 +1,57 @@
+{% macro cartoon_icon(name, alt="", size=24, extra_class="") -%}
+  <img
+    src="{{ url_for('static', filename='img/assets/' ~ name ~ '.svg') }}"
+    alt="{{ alt }}"
+    width="{{ size }}"
+    height="{{ size }}"
+    class="cartoon-icon {{ extra_class }}"
+    loading="lazy"
+  >
+{%- endmacro %}
+
+{% macro priority_badge(label="Priority") -%}
+  <span class="badge badge-priority" title="Priority placement subscriber">
+    {{ cartoon_icon('crown', '', 14, 'anim-crown') }}
+    <span>{{ label }}</span>
+  </span>
+{%- endmacro %}
+
+{% macro startup_monogram(startup, large=False) -%}
+  <span class="monogram {{ 'monogram-lg' if large else '' }}" style="background: {{ startup.monogram_bg }};">
+    {% if startup.logo_url %}
+      <img src="{{ startup.logo_url }}" alt="{{ startup.name }} logo" loading="lazy">
+    {% else %}
+      {{ startup.monogram }}
+    {% endif %}
+  </span>
+{%- endmacro %}
+
+{% macro boar_mascot_stage(stats=None) -%}
+  <div class="mascot-stage">
+    <div class="mascot-composition" aria-hidden="true">
+      <img src="{{ url_for('static', filename='img/assets/crown.svg') }}" alt="" class="mascot-prop mascot-prop-crown anim-crown">
+      <img src="{{ url_for('static', filename='img/assets/evergreen.svg') }}" alt="" class="mascot-prop mascot-prop-tree anim-sway">
+      <img src="{{ url_for('static', filename='img/assets/boar.svg') }}" alt="Bramble the Wild Boar mascot" class="mascot-main anim-boar">
+      <img src="{{ url_for('static', filename='img/assets/chestnut.svg') }}" alt="" class="mascot-prop mascot-prop-chestnut anim-float">
+      <img src="{{ url_for('static', filename='img/assets/sparkles.svg') }}" alt="" class="mascot-prop mascot-prop-sparkle anim-twinkle">
+    </div>
+    <h3 class="mb-0" style="font-size:1.1rem;">Meet Bramble &amp; the Sounder</h3>
+    <p class="mascot-caption">One tiny Shadow DOM script. Mutual traffic from fellow indie founders.</p>
+    {% if stats %}
+      <div class="stat-strip">
+        <div>
+          <div class="stat-mini-val">{{ stats.active_startups | compact_num }}</div>
+          <div class="stat-mini-lbl">Live Startups</div>
+        </div>
+        <div>
+          <div class="stat-mini-val">{{ stats.total_impressions | compact_num }}</div>
+          <div class="stat-mini-lbl">Widget Views</div>
+        </div>
+        <div>
+          <div class="stat-mini-val">{{ stats.total_clicks | compact_num }}</div>
+          <div class="stat-mini-lbl">Tracked Clicks</div>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+{%- endmacro %}

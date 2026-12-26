@@ -1,0 +1,159 @@
+"""Sounder Flask Application Factory, extensions, SQLite WAL hook, and CLI commands."""
+
+from __future__ import annotations
+
+import click
+from flask import Flask, render_template
+from sqlalchemy import event
+from sqlalchemy.engine import Engine
+
+from sounder.analytics import rollup_analytics
+from sounder.config import Config
+from sounder.models import db
+from sounder.routes.auth import auth_bp
+from sounder.routes.billing_api import billing_bp
+from sounder.routes.dashboard import dashboard_bp
+from sounder.routes.public import public_bp
+from sounder.routes.widget_api import widget_bp
+from sounder.security import csrf, get_current_user, limiter
+from sounder.seed import seed_demo_data
+
+
+@event.listens_for(Engine, "connect")
+def _set_sqlite_pragmas(dbapi_connection, _connection_record):
+    """Enable SQLite WAL mode, busy timeout, and foreign keys automatically."""
+    module_name = type(dbapi_connection).__module__
+    if "sqlite3" in module_name:
+        cursor = dbapi_connection.cursor()
+        try:
+            cursor.execute("PRAGMA journal_mode=WAL;")
+            cursor.execute("PRAGMA busy_timeout=5000;")
+            cursor.execute("PRAGMA foreign_keys=ON;")
+            cursor.execute("PRAGMA synchronous=NORMAL;")
+        finally:
+            cursor.close()
+
+
+def create_app(config_object: type[Config] | dict | None = None) -> Flask:
+    app = Flask(
+        __name__,
+        template_folder="templates",
+        static_folder="static",
+    )
+
+    if config_object is None:
+        app.config.from_object(Config)
+    elif isinstance(config_object, dict):
+        app.config.from_object(Config)
+        app.config.update(config_object)
+    else:
+        app.config.from_object(config_object)
+
+    uri = app.config["SQLALCHEMY_DATABASE_URI"]
+    app.config["SQLALCHEMY_ENGINE_OPTIONS"] = Config.engine_options_for_uri(uri)
+
+    # Extensions
+    db.init_app(app)
+    csrf.init_app(app)
+    limiter.init_app(app)
+
+    # Blueprints
+    app.register_blueprint(public_bp)
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(dashboard_bp)
+    app.register_blueprint(widget_bp)
+    app.register_blueprint(billing_bp)
+
+    # Ensure tables exist on first boot (safe & idempotent)
+    with app.app_context():
+        db.create_all()
+
+    # Template context & helpers
+    @app.context_processor
+    def inject_globals():
+        from flask import request as flask_request, url_for as flask_url_for
+        from sounder.security import external_base_url
+
+        base_url = external_base_url()
+        canonical_path = flask_request.path or "/"
+        canonical_url = f"{base_url}{canonical_path}"
+        og_image_url = f"{base_url}{flask_url_for('static', filename='img/og-card.png')}"
+        return {
+            "current_user": get_current_user(),
+            "app_name": "Sounder",
+            "site_base_url": base_url,
+            "canonical_url": canonical_url,
+            "og_image_url": og_image_url,
+        }
+
+    @app.template_filter("compact_num")
+    def compact_num_filter(value) -> str:
+        try:
+            num = int(value or 0)
+        except Exception:
+            return "0"
+        if num >= 1_000_000:
+            return f"{num / 1_000_000:.1f}M"
+        if num >= 10_000:
+            return f"{num / 1_000:.1f}k"
+        return f"{num:,}"
+
+    @app.template_filter("fmt_date")
+    def fmt_date_filter(dt) -> str:
+        if dt is None:
+            return "—"
+        return dt.strftime("%b %d, %Y")
+
+    @app.template_filter("fmt_datetime")
+    def fmt_datetime_filter(dt) -> str:
+        if dt is None:
+            return "—"
+        return dt.strftime("%b %d, %Y · %H:%M UTC")
+
+    # Security response headers for HTML pages (excluding cross-origin widget endpoints)
+    @app.after_request
+    def add_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        return response
+
+    # Error handlers
+    @app.errorhandler(404)
+    def not_found(_err):
+        return render_template("errors/404.html"), 404
+
+    @app.errorhandler(500)
+    def server_error(_err):
+        db.session.rollback()
+        return render_template("errors/500.html"), 500
+
+    # CLI commands
+    @app.cli.command("init-db")
+    def init_db_command():
+        """Create all database tables."""
+        db.create_all()
+        click.echo("Initialized Sounder database schema.")
+
+    @app.cli.command("seed-demo")
+    def seed_demo_command():
+        """Idempotently seed demo startups, subscriptions, and 30-day analytics."""
+        db.create_all()
+        res = seed_demo_data()
+        click.echo(
+            f"Demo seed complete: {res['created_startups']} new startups "
+            f"({res['total_startups']} total), "
+            f"{res['created_impressions']} impressions, {res['created_clicks']} clicks."
+        )
+
+    @app.cli.command("rollup-analytics")
+    @click.option("--keep-days", default=None, type=int, help="Days of raw rows to retain.")
+    def rollup_analytics_command(keep_days: int | None):
+        """Aggregate aged raw impressions/clicks into daily_stats and prune old raw rows."""
+        days = keep_days if keep_days is not None else app.config.get("ANALYTICS_KEEP_DAYS", 90)
+        res = rollup_analytics(keep_days=days)
+        click.echo(
+            f"Rollup complete (keep_days={days}): rolled {res['rolled_impressions']} impressions "
+            f"and {res['rolled_clicks']} clicks into {res['daily_rows_upserted']} daily_stats rows."
+        )
+
+    return app

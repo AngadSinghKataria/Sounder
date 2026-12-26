@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "partials/assets.html" import cartoon_icon, priority_badge, startup_monogram %}
+
+{% block title %}Startup Directory — Discover Indie Startups | Sounder{% endblock %}
+{% block meta_description %}Browse {{ stats.active_startups }} live indie startups cross-promoting on Sounder. Search by keyword, filter by category, and discover new developer tools, SaaS, and AI apps.{% endblock %}
+
+{% block content %}
+<section class="section-tight">
+  <div class="container">
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">{{ cartoon_icon('evergreen', '', 16, 'anim-sway') }} <span>Live Network</span></div>
+        <h1 class="mb-0" style="font-size:2rem;">Startup Directory</h1>
+        <p class="muted mt-1 mb-0">
+          Discover {{ stats.active_startups }} indie products cross-promoting across the Sounder network.
+        </p>
+      </div>
+      {% if not current_user %}
+        <a class="btn btn-primary btn-sm" href="{{ url_for('auth.register') }}">List Your Startup Free</a>
+      {% endif %}
+    </div>
+
+    <form method="get" action="{{ url_for('public.directory') }}" class="filter-bar">
+      <input
+        type="search"
+        name="q"
+        value="{{ q }}"
+        class="input"
+        placeholder="Search startups, taglines, or keywords..."
+        aria-label="Search startups"
+      >
+      <select name="category" class="select" aria-label="Filter by category">
+        <option value="">All Categories</option>
+        {% for cat in categories %}
+          <option value="{{ cat }}" {{ 'selected' if selected_category == cat }}>{{ cat }}</option>
+        {% endfor %}
+      </select>
+      <select name="sort" class="select" aria-label="Sort startups">
+        <option value="featured" {{ 'selected' if selected_sort == 'featured' }}>Priority &amp; Featured</option>
+        <option value="clicks" {{ 'selected' if selected_sort == 'clicks' }}>Most Clicks</option>
+        <option value="newest" {{ 'selected' if selected_sort == 'newest' }}>Newest First</option>
+      </select>
+      <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+      {% if q or selected_category %}
+        <a class="btn btn-ghost btn-sm" href="{{ url_for('public.directory') }}">Reset</a>
+      {% endif %}
+    </form>
+
+    {% if startups %}
+      <div class="grid-3">
+        {% for s in startups %}
+          {% set st = totals.get(s.id, {'impressions': 0, 'clicks': 0}) %}
+          <article class="card card-hover {{ 'card-priority' if s.is_priority_active }}" style="display:flex;flex-direction:column;justify-content:space-between;">
+            <div>
+              <div class="flex-between mb-2">
+                <div class="flex-row" style="gap:10px;">
+                  {{ startup_monogram(s) }}
+                  <div>
+                    <h2 style="font-size:1.08rem;margin:0;">
+                      <a href="{{ url_for('public.startup_detail', slug=s.slug) }}">{{ s.name }}</a>
+                    </h2>
+                    <span class="text-sm muted">{{ s.category }}</span>
+                  </div>
+                </div>
+                {% if s.is_priority_active %}
+                  {{ priority_badge() }}
+                {% endif %}
+              </div>
+              <p class="muted text-sm mb-3">{{ s.tagline }}</p>
+            </div>
+
+            <div>
+              <div class="flex-between text-sm muted mb-2" style="padding-top:10px;border-top:1px solid var(--border);">
+                <span><strong>{{ st.impressions | compact_num }}</strong> views</span>
+                <span><strong>{{ st.clicks | compact_num }}</strong> clicks</span>
+              </div>
+              <div class="flex-between">
+                <a class="btn btn-secondary btn-sm" href="{{ url_for('public.startup_detail', slug=s.slug) }}">Details</a>
+                <a class="btn btn-primary btn-sm" href="{{ visit_links[s.id] }}" target="_blank" rel="noopener noreferrer">Visit &rarr;</a>
+              </div>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card" style="text-align:center;padding:42px 24px;">
+        <div class="mb-2">{{ cartoon_icon('boar', 'No results', 56, 'anim-boar') }}</div>
+        <h3>No startups matched that trail</h3>
+        <p class="muted">Try clearing your search filter or be the first in this category!</p>
+        <div class="mt-3">
+          <a class="btn btn-secondary btn-sm" href="{{ url_for('public.directory') }}">Show all startups</a>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "partials/assets.html" import cartoon_icon %}
+
+{% block title %}Embed Widget Install Guide — HTML, Flask, Next.js &amp; WordPress | Sounder{% endblock %}
+{% block meta_description %}Step-by-step instructions to embed Sounder's ~8 KB Shadow DOM cross-promotion widget on HTML, Flask, Django, Next.js, React, WordPress, Webflow, or Shopify in 60 seconds.{% endblock %}
+
+{% block content %}
+<section class="section-tight">
+  <div class="container container-narrow">
+    <nav aria-label="Breadcrumb" class="text-sm muted mb-2">
+      <a href="{{ url_for('public.landing') }}">Home</a> /
+      <span>Install Guide</span>
+    </nav>
+    <div class="section-kicker">{{ cartoon_icon('link', '', 16) }} <span>Installation Docs</span></div>
+    <h1>Install Sounder in 60 seconds</h1>
+    <p class="hero-lead">
+      Paste one asynchronous <code>&lt;script&gt;</code> tag before <code>&lt;/body&gt;</code>. Your layout
+      (<code>top-bar</code>, <code>bottom-bar</code>, or <code>card</code>) and theme (<code>auto</code>,
+      <code>light</code>, or <code>dark</code>) are controlled remotely from your dashboard.
+    </p>
+
+    <div class="card prose">
+      <h2>Universal Snippet (Plain HTML, Flask, Django, Rails, Webflow, Shopify)</h2>
+      <p>Replace <code>YOUR_PUBLIC_KEY</code> with the key shown in <a href="{{ url_for('dashboard.embed') }}">Dashboard &rarr; Embed Script</a>:</p>
+      <div class="code-box">
+<pre>&lt;script async src="{{ base_url }}/widget.js?key=YOUR_PUBLIC_KEY" data-key="YOUR_PUBLIC_KEY"&gt;&lt;/script&gt;</pre>
+      </div>
+
+      <h2>Next.js / React</h2>
+      <p>Add to your root layout using Next.js <code>Script</code> with <code>strategy="afterInteractive"</code>:</p>
+      <div class="code-box">
+<pre>&lt;Script
+  src="{{ base_url }}/widget.js?key=YOUR_PUBLIC_KEY"
+  data-key="YOUR_PUBLIC_KEY"
+  strategy="afterInteractive"
+/&gt;</pre>
+      </div>
+
+      <h2>WordPress</h2>
+      <p>
+        Paste the universal snippet into your theme's <code>footer.php</code> right before <code>&lt;/body&gt;</code>,
+        or use a lightweight Header/Footer Scripts plugin.
+      </p>
+
+      <h2>Troubleshooting</h2>
+      <ul>
+        <li><strong>Widget didn't appear?</strong> Check if you previously clicked the dismiss <code>&times;</code> button — dismissal is stored in <code>sessionStorage</code> for the current browser tab session.</li>
+        <li><strong>Allowed Domains configured?</strong> If you restricted allowed domains in Dashboard &rarr; Embed Script, make sure your current hostname matches (e.g., <code>example.com</code> allows <code>app.example.com</code>).</li>
+        <li><strong>Self-exclusion:</strong> If your startup is the only active startup in a local empty database, run <code>flask seed-demo</code> so there are peer startups to display.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+{% endblock %}

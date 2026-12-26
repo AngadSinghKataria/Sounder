@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+{% from "partials/assets.html" import cartoon_icon, priority_badge, startup_monogram %}
+
+{% block title %}Dashboard — {{ startup.name }} | Sounder{% endblock %}
+{% block meta_robots %}noindex, nofollow{% endblock %}
+
+{% block content %}
+{% include "partials/dashboard_nav.html" %}
+
+<section class="section-tight">
+  <div class="container">
+    <div class="flex-between mb-3">
+      <div>
+        <h2 class="mb-0" style="font-size:1.3rem;">
+          {% if scope == 'all' %}
+            Combined Account Performance ({{ user_startups | length }} Websites &middot; {{ days }} days)
+          {% else %}
+            {{ startup.name }} Performance ({{ days }} days)
+          {% endif %}
+        </h2>
+        <p class="muted text-sm mb-0">Live inbound discovery across peer sites and outbound referrals sent by your widget.</p>
+      </div>
+      <div class="flex-row">
+        {% if user_startups | length > 1 %}
+          <div class="seg-group" role="group" aria-label="Analytics scope">
+            <a class="seg-btn {{ 'is-active' if scope == 'single' }}" href="{{ url_for('dashboard.overview', startup_id=startup.id, days=days, scope='single') }}">This Website</a>
+            <a class="seg-btn {{ 'is-active' if scope == 'all' }}" href="{{ url_for('dashboard.overview', startup_id=startup.id, days=days, scope='all') }}">All Websites ({{ user_startups | length }})</a>
+          </div>
+        {% endif %}
+        <div class="seg-group" role="group" aria-label="Time range">
+          <a class="seg-btn {{ 'is-active' if days == 7 }}" href="{{ url_for('dashboard.overview', startup_id=startup.id, days=7, scope=scope) }}">7 Days</a>
+          <a class="seg-btn {{ 'is-active' if days == 30 }}" href="{{ url_for('dashboard.overview', startup_id=startup.id, days=30, scope=scope) }}">30 Days</a>
+        </div>
+        <a class="btn btn-secondary btn-sm" href="{{ url_for('dashboard.analytics_csv', startup_id=startup.id, days=days, scope=scope) }}">Export CSV</a>
+      </div>
+    </div>
+
+    <div class="grid-4">
+      <div class="kpi-card">
+        <div class="kpi-label">
+          <span>Inbound Impressions</span>
+          {{ cartoon_icon('sparkles', '', 18) }}
+        </div>
+        <div class="kpi-value">{{ analytics.kpis.impressions | compact_num }}</div>
+        <div class="kpi-sub">Views across peer founder widgets</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">
+          <span>Inbound Clicks</span>
+          {{ cartoon_icon('rocket', '', 18) }}
+        </div>
+        <div class="kpi-value">{{ analytics.kpis.clicks | compact_num }}</div>
+        <div class="kpi-sub">Verified human clicks to your site{% if scope == 'all' %}s{% endif %}</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">
+          <span>Click-Through Rate</span>
+          {{ cartoon_icon('chart', '', 18) }}
+        </div>
+        <div class="kpi-value">{{ analytics.kpis.ctr }}%</div>
+        <div class="kpi-sub">Unique sessions: {{ analytics.kpis.unique_visitors | compact_num }}</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">
+          <span>Active Host Sites</span>
+          {{ cartoon_icon('evergreen', '', 18) }}
+        </div>
+        <div class="kpi-value">{{ analytics.kpis.active_host_sites }}</div>
+        <div class="kpi-sub">Outbound clicks sent: {{ analytics.kpis.outbound_clicks | compact_num }}</div>
+      </div>
+    </div>
+
+    <div class="card mt-3">
+      <div class="flex-between mb-2">
+        <div>
+          <h3 class="mb-0" style="font-size:1.1rem;">Daily Impressions &amp; Clicks</h3>
+          <span class="text-sm muted">Hover any point for exact daily totals</span>
+        </div>
+        <div class="chart-legend">
+          <span><i class="legend-dot" style="background:#5C3A21;"></i>Impressions</span>
+          <span><i class="legend-dot" style="background:#D97706;"></i>Clicks</span>
+        </div>
+      </div>
+      <div class="chart-container" data-trend-chart data-series='{{ analytics.daily_series | tojson }}'></div>
+    </div>
+
+    <!-- All Websites / Businesses Management Card -->
+    <div class="card mt-3">
+      <div class="flex-between mb-2">
+        <div>
+          <h3 class="mb-0" style="font-size:1.1rem;">Your Websites &amp; Businesses ({{ user_startups | length }})</h3>
+          <span class="text-sm muted">Manage all of your registered products from one account — add as many as you like for free.</span>
+        </div>
+        <a class="btn btn-primary btn-sm" href="{{ url_for('dashboard.add_startup') }}">+ Add Website / Business</a>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Website / Business</th>
+              <th>Tier</th>
+              <th>Status</th>
+              <th>Widget Key</th>
+              <th>Quick Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in user_startups %}
+              <tr style="{{ 'background:#fcf9f3;' if item.id == startup.id }}">
+                <td>
+                  <div class="flex-row" style="gap:10px;">
+                    {{ startup_monogram(item) }}
+                    <div>
+                      <strong>{{ item.name }}</strong>
+                      {% if item.id == startup.id %}
+                        <span class="badge badge-neutral" style="margin-left:4px;">Selected</span>
+                      {% endif %}
+                      <div class="text-sm muted">{{ item.website_url }}</div>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  {% if item.is_priority_active %}
+                    {{ priority_badge("Priority") }}
+                  {% else %}
+                    <span class="badge badge-neutral">Free</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if item.status == 'active' %}
+                    <span class="badge badge-moss">Live</span>
+                  {% elif item.status == 'paused' %}
+                    <span class="badge badge-neutral">Paused</span>
+                  {% else %}
+                    <span class="badge badge-danger">Suspended</span>
+                  {% endif %}
+                </td>
+                <td class="text-sm muted">
+                  {% if item.widget_key %}
+                    <code>{{ item.widget_key.public_key }}</code>
+                  {% endif %}
+                </td>
+                <td>
+                  <div class="flex-row" style="gap:6px;">
+                    <a class="btn btn-secondary btn-sm" href="{{ url_for('dashboard.analytics_view', startup_id=item.id) }}">Analytics</a>
+                    <a class="btn btn-secondary btn-sm" href="{{ url_for('dashboard.embed', startup_id=item.id) }}">Embed</a>
+                    <a class="btn btn-secondary btn-sm" href="{{ url_for('dashboard.profile', startup_id=item.id) }}">Profile</a>
+                    <a class="btn btn-secondary btn-sm" href="{{ url_for('dashboard.billing', startup_id=item.id) }}">Billing</a>
+                    <form method="post" action="{{ url_for('dashboard.toggle_startup_status', startup_id=item.id) }}" style="margin:0;">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-ghost btn-sm">{{ 'Pause' if item.status == 'active' else 'Resume' }}</button>
+                    </form>
+                    <form method="post" action="{{ url_for('dashboard.delete_startup', startup_id=item.id) }}" data-confirm="Remove {{ item.name }} and its embed key from your account?" style="margin:0;">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid-2 mt-3">
+      <div class="card">
+        <div class="flex-between mb-2">
+          <h3 class="mb-0" style="font-size:1.05rem;">Top Source Client Startups</h3>
+          <a class="text-sm" href="{{ url_for('dashboard.analytics_view', startup_id=startup.id, days=days, scope=scope) }}">Full report &rarr;</a>
+        </div>
+        {% if analytics.inbound_by_source %}
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Source Site</th>
+                  <th>Views</th>
+                  <th>Clicks</th>
+                  <th>CTR</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in analytics.inbound_by_source[:6] %}
+                  <tr>
+                    <td>
+                      {% if row.slug %}
+                        <a href="{{ url_for('public.startup_detail', slug=row.slug) }}"><strong>{{ row.name }}</strong></a>
+                      {% else %}
+                        <strong>{{ row.name }}</strong>
+                      {% endif %}
+                    </td>
+                    <td>{{ row.impressions | compact_num }}</td>
+                    <td><strong>{{ row.clicks | compact_num }}</strong></td>
+                    <td>{{ row.ctr }}%</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="muted text-sm mb-0">No inbound peer impressions recorded yet in this period.</p>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <div class="flex-between mb-2">
+          <h3 class="mb-0" style="font-size:1.05rem;">Outbound Clicks You Sent</h3>
+          <a class="text-sm" href="{{ url_for('dashboard.embed', startup_id=startup.id) }}">Configure widget &rarr;</a>
+        </div>
+        {% if analytics.outbound_by_dest %}
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Destination Startup</th>
+                  <th>Views</th>
+                  <th>Clicks</th>
+                  <th>CTR</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in analytics.outbound_by_dest[:6] %}
+                  <tr>
+                    <td>
+                      {% if row.slug %}
+                        <a href="{{ url_for('public.startup_detail', slug=row.slug) }}"><strong>{{ row.name }}</strong></a>
+                      {% else %}
+                        <strong>{{ row.name }}</strong>
+                      {% endif %}
+                    </td>
+                    <td>{{ row.impressions | compact_num }}</td>
+                    <td><strong>{{ row.clicks | compact_num }}</strong></td>
+                    <td>{{ row.ctr }}%</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="muted text-sm mb-0">Install your embed snippet to send reciprocity clicks to peer startups.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card mt-3">
+      <div class="flex-between mb-2">
+        <h3 class="mb-0" style="font-size:1.05rem;">Recent Click Activity</h3>
+        <a class="text-sm" href="{{ url_for('dashboard.analytics_view', startup_id=startup.id, days=days, scope=scope) }}">See all events &rarr;</a>
+      </div>
+      {% if analytics.recent_clicks %}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Time (UTC)</th>
+                <th>Direction</th>
+                <th>Source &rarr; Destination</th>
+                <th>Host Domain</th>
+                <th>Device / Browser</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in analytics.recent_clicks[:8] %}
+                <tr>
+                  <td class="text-sm muted">{{ c.created_at | fmt_datetime }}</td>
+                  <td>
+                    <span class="badge {{ 'badge-moss' if c.direction == 'Inbound' else 'badge-neutral' }}">{{ c.direction }}</span>
+                  </td>
+                  <td>{{ c.source_name }} &rarr; <strong>{{ c.dest_name }}</strong></td>
+                  <td class="text-sm muted">{{ c.host_domain }}</td>
+                  <td class="text-sm muted">{{ c.device_type | title }} &middot; {{ c.browser }} / {{ c.os }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted text-sm mb-0">Click events will appear here as visitors click through Sounder widgets.</p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}
