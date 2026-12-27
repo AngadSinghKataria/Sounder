@@ -10,8 +10,8 @@
 
 ## Three Wild Boar Tiers (Weighted Probability in `js/widget.js`)
 - **Subordinate Hog** (`subordinate_hog`, Free, Weight `1`): ~36px slim compact strip banner with company badge, name, single tagline, standard CTA, and light/dark/auto theme.
-- **Dominant Hogs** (`dominant_hog`, $9/mo or $89 one-time via PayPal, Weight `3`): ~48px medium enhanced banner with boar tusk badge, perk pill, custom CTA, brand accent color, prev/next arrows, exclusions, and hover/tap Products & Services drawer (up to 3 items).
-- **Matriarchs** (`matriarch`, $19/mo or $189 one-time via PayPal, Weight `7`): ~64px crown spotlight banner with animated golden crown, custom colors/fonts/badge, A/B/C taglines, host announcement interleaving, wildcard hidden paths & delay/scroll rules, up to 4 Products & Services, and a Self-Sold Sponsor / Open Ad Space slot (host keeps 100%).
+- **Dominant Hogs** (`dominant_hog`, $9/mo or $89 one-time via PayPal, Weight `1.2`): ~48px medium enhanced banner with boar tusk badge, perk pill, custom CTA, brand accent color, prev/next arrows, exclusions, and hover/tap Products & Services drawer (up to 3 items).
+- **Matriarchs** (`matriarch`, $19/mo or $189 one-time via PayPal, Weight `1.3`): ~64px crown spotlight banner with animated golden crown, custom colors/fonts/badge, A/B/C taglines, host announcement interleaving, wildcard hidden paths & delay/scroll rules, up to 4 Products & Services, and a Self-Sold Sponsor / Open Ad Space slot (host keeps 100%).
 
 ## Public Pages
 - [Home & 3-Tier Simulator](https://angadsinghkataria.github.io/Sounder/)

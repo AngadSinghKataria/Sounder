@@ -16,8 +16,8 @@
   }
 
   function tierLabel(tier) {
-    if (tier === 'matriarch') return 'Matriarchs (7×)';
-    if (tier === 'dominant_hog') return 'Dominant Hogs (3×)';
+    if (tier === 'matriarch') return 'Matriarchs (1.3×)';
+    if (tier === 'dominant_hog') return 'Dominant Hogs (1.2×)';
     return 'Subordinate Hog (1×)';
   }
 
@@ -62,7 +62,7 @@
     const mascot = document.getElementById('boar-mascot-trigger');
     if (!bubble) return;
     const lines = [
-      'Oink! Matriarchs get 7× weight & self-sold sponsor slots!',
+      'Oink! Matriarchs get 1.3× weight & self-sold sponsor slots!',
       '$0 server cost forever — just pure HTML, CSS, JS & editable JSON!',
       'Hover any Dominant or Matriarch bar to open its Products Showcase!',
       'One Sounder account = unlimited indie websites in one JSON file!',
@@ -90,7 +90,7 @@
       if (!companies.length) return;
       const itemsHtml = companies.map(co => {
         const bg = co.tier === 'matriarch' ? '#FFB703' : (co.tier === 'dominant_hog' ? '#FF5A5F;color:#fff' : '#D9F5E5');
-        const tag = co.tier === 'matriarch' ? '7× MATRIARCH' : (co.tier === 'dominant_hog' ? '3× DOMINANT' : '1× HOG');
+        const tag = co.tier === 'matriarch' ? '1.3× MATRIARCH' : (co.tier === 'dominant_hog' ? '1.2× DOMINANT' : '1× HOG');
         return `
           <a class="marquee-chip" href="./directory.html#${esc(co.slug)}">
             <img src="./assets/img/${esc(co.logo || 'boar.svg')}" alt="" width="20" height="20" />
@@ -193,7 +193,7 @@
       });
 
       if (simSummary) {
-        simSummary.textContent = `Completed ${spins.toLocaleString()} weighted draws using TIER_WEIGHTS { subordinate_hog: 1, dominant_hog: 3, matriarch: 7 } — Matriarchs (${counts.matriarch}) > Dominant Hogs (${counts.dominant_hog}) > Subordinate Hog (${counts.subordinate_hog}).`;
+        simSummary.textContent = `Completed ${spins.toLocaleString()} weighted draws using TIER_WEIGHTS { subordinate_hog: 1, dominant_hog: 1.2, matriarch: 1.3 } — Matriarchs (${counts.matriarch}) · Dominant Hogs (${counts.dominant_hog}) · Subordinate Hog (${counts.subordinate_hog}).`;
       }
 
       if (simLog) {

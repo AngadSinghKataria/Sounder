@@ -462,13 +462,13 @@
         tbody.innerHTML = entries.map(([slug, r]) => {
           const rowCtr = r.impressions > 0 ? `${((r.clicks / r.impressions) * 100).toFixed(1)}%` : '0.0%';
           return `
-            <tr style="border-bottom:1.5px solid var(--ink);">
-              <td style="padding:9px;font-weight:800;">${esc(r.name)} <small style="color:var(--ink-muted);">(${esc(slug)})</small></td>
-              <td style="padding:9px;">${esc(r.tier)}</td>
-              <td style="padding:9px;text-align:right;font-weight:800;">${r.impressions}</td>
-              <td style="padding:9px;text-align:right;font-weight:800;">${r.clicks}</td>
-              <td style="padding:9px;text-align:right;">${r.offeringClicks} / ${r.sponsorClicks}</td>
-              <td style="padding:9px;text-align:right;font-weight:800;">${rowCtr}</td>
+            <tr>
+              <td data-label="Startup" style="font-weight:800;">${esc(r.name)} <small style="color:var(--ink-muted);">(${esc(slug)})</small></td>
+              <td data-label="Tier">${esc(r.tier)}</td>
+              <td data-label="Impressions" style="font-weight:800;">${r.impressions}</td>
+              <td data-label="Clicks" style="font-weight:800;">${r.clicks}</td>
+              <td data-label="Offerings / Ads">${r.offeringClicks} / ${r.sponsorClicks}</td>
+              <td data-label="CTR" style="font-weight:800;">${rowCtr}</td>
             </tr>
           `;
         }).join('');

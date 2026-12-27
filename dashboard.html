@@ -65,7 +65,7 @@
           <div>
             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:4px;">
               <h1 id="dash-user-name" style="font-size:1.85rem;margin:0;">Maker Dashboard</h1>
-              <span id="dash-tier-badge" class="pill pill-matriarch">Matriarchs · 7×</span>
+              <span id="dash-tier-badge" class="pill pill-matriarch">Matriarchs · 1.3×</span>
             </div>
             <p id="dash-user-meta" style="margin:0;font-weight:700;color:var(--ink-muted);font-size:0.93rem;"></p>
           </div>
@@ -198,7 +198,7 @@
                 </div>
                 <div class="form-field">
                   <label for="ad-rate">Ad Rate &amp; Booking URL</label>
-                  <div style="display:grid;grid-template-columns:120px 1fr;gap:8px;">
+                  <div class="rate-booking-grid">
                     <input type="text" id="ad-rate" placeholder="$120/mo" />
                     <input type="url" id="ad-booking-url" placeholder="https://yoursite.com/sponsor" />
                   </div>
@@ -308,14 +308,14 @@
             <p class="form-help" style="margin-bottom:12px;">Test how your banners &amp; editable JSON behave across all 3 Wild Boar tiers right now in your browser, or use the direct PayPal links below to purchase a permanent pack upgrade.</p>
             <div style="display:flex;flex-wrap:wrap;gap:10px;">
               <button type="button" class="btn btn-ghost" data-preview-tier="subordinate_hog">Subordinate Hog (1× · ~36px)</button>
-              <button type="button" class="btn btn-ghost" data-preview-tier="dominant_hog">Dominant Hogs (3× · ~48px)</button>
-              <button type="button" class="btn btn-ghost" data-preview-tier="matriarch">Matriarchs (7× · ~64px)</button>
+              <button type="button" class="btn btn-ghost" data-preview-tier="dominant_hog">Dominant Hogs (1.2× · ~48px)</button>
+              <button type="button" class="btn btn-ghost" data-preview-tier="matriarch">Matriarchs (1.3× · ~64px)</button>
             </div>
           </div>
 
           <div class="grid-2">
             <div class="comic-card comic-card-coral">
-              <span class="ribbon ribbon-coral">3× WEIGHT · ~48PX BANNER</span>
+              <span class="ribbon ribbon-coral">1.2× WEIGHT · ~48PX BANNER</span>
               <h3 style="margin-top:10px;">Dominant Hogs</h3>
               <p style="font-weight:700;color:var(--ink-muted);">Medium enhanced banner, perk pill, custom CTA, exclusions &amp; hover Products/Services drawer (up to 3 items).</p>
               <div class="paypal-btn-group">
@@ -325,7 +325,7 @@
             </div>
 
             <div class="comic-card comic-card-gold">
-              <span class="ribbon">7× WEIGHT · ~64PX CROWN SPOTLIGHT</span>
+              <span class="ribbon">1.3× WEIGHT · ~64PX CROWN SPOTLIGHT</span>
               <h3 style="margin-top:10px;">Matriarchs</h3>
               <p style="font-weight:700;color:var(--ink-muted);">Biggest banner with animated crown, A/B/C taglines, 4 Products &amp; Services + Self-Sold Sponsor / Ad Space (keep 100%).</p>
               <div class="paypal-btn-group">
@@ -375,8 +375,8 @@
               </div>
             </div>
 
-            <div style="overflow-x:auto;">
-              <table style="width:100%;border-collapse:collapse;font-size:0.9rem;">
+            <div class="analytics-table-wrap">
+              <table class="analytics-table">
                 <thead>
                   <tr style="background:var(--cream-deep);border-bottom:2.5px solid var(--ink);">
                     <th style="padding:10px;text-align:left;">Startup</th>

@@ -6,8 +6,8 @@ A vibrant, animated, cartoon wild-boar themed cross-promotion network for indie 
 
 - **3 Wild Boar Weighted Tiers** (`TIER_WEIGHTS` programmed directly in `js/widget.js`):
   - **Subordinate Hog** (`subordinate_hog`, Free, **Weight `1`**): Slim `~36px` compact strip with badge, name, single tagline, standard CTA, and light/dark/auto theme.
-  - **Dominant Hogs** (`dominant_hog`, `$9/mo` or `$89` one-time, **Weight `3`**): Medium `~48px` enhanced banner with custom accent color, perk pill, custom CTA, prev/next arrows, exclusions, and hover/tap **Products & Services** drawer (up to 3 items).
-  - **Matriarchs** (`matriarch`, `$19/mo` or `$189` one-time, **Weight `7`**): Biggest `~64px` spotlight banner with animated golden crown, custom colors/fonts/badge, A/B/C taglines, host announcement interleaving, wildcard `hidePaths` + delay/scroll rules, up to **4 Products & Services**, and a **Self-Sold Sponsor / Open Ad Space** slot (keep 100%).
+  - **Dominant Hogs** (`dominant_hog`, `$9/mo` or `$89` one-time, **Weight `1.2`**): Medium `~48px` enhanced banner with custom accent color, perk pill, custom CTA, prev/next arrows, exclusions, and hover/tap **Products & Services** drawer (up to 3 items).
+  - **Matriarchs** (`matriarch`, `$19/mo` or `$189` one-time, **Weight `1.3`**): Biggest `~64px` spotlight banner with animated golden crown, custom colors/fonts/badge, A/B/C taglines, host announcement interleaving, wildcard `hidePaths` + delay/scroll rules, up to **4 Products & Services**, and a **Self-Sold Sponsor / Open Ad Space** slot (keep 100%).
 - **Editable Per-User JSON Storage** (`data/users/<handle>.json` + `data/users/index.json`):
   - Seeded with 8 lively demo makers across all 3 tiers — including demo founder **`founder@sounder.demo`** / **`sounder-demo-pass`** owning 3 startups.
   - Stores **salted Web Crypto PBKDF2-SHA256** password hashes (`salt`, `passwordHash`) — never plaintext passwords.

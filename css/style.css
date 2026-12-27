@@ -109,6 +109,36 @@ code, pre, .font-mono {
   font-family: var(--font-mono);
 }
 
+code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  max-width: 100%;
+}
+
+h1, h2, h3, h4, p, li, summary, .faq-body, .alert, .form-help {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.grid-2 > *,
+.grid-3 > *,
+.grid-4 > *,
+.form-grid > *,
+.hero-grid > *,
+.footer-grid > * {
+  min-width: 0;
+}
+
+.comic-card,
+.tier-demo-row,
+.pricing-card,
+.sim-panel,
+.stat-card,
+.faq-item {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .font-comic {
   font-family: var(--font-comic);
   letter-spacing: 0.05em;
@@ -142,7 +172,7 @@ code, pre, .font-mono {
    ========================================================================== */
 .site-header {
   position: sticky;
-  top: 0;
+  top: var(--sounder-bar-height, 0px);
   z-index: 900;
   background: rgba(255, 248, 231, 0.96);
   backdrop-filter: blur(8px);
@@ -373,6 +403,15 @@ code, pre, .font-mono {
   color: var(--ink);
 }
 
+.hero-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  max-width: 100%;
+}
+
 .ribbon {
   display: inline-flex;
   align-items: center;
@@ -387,6 +426,7 @@ code, pre, .font-mono {
   background: var(--gold);
   color: var(--ink);
   transform: rotate(-1.5deg);
+  max-width: 100%;
 }
 
 .ribbon-emerald { background: var(--emerald); color: var(--white); }
@@ -624,6 +664,7 @@ code, pre, .font-mono {
   flex-direction: column;
   align-items: center;
   cursor: pointer;
+  padding: 0 12px;
 }
 
 .boar-crown {
@@ -1256,9 +1297,83 @@ input[type="color"] {
   border-radius: 14px;
   padding: 16px;
   overflow-x: auto;
+  max-width: 100%;
   box-shadow: var(--shadow);
   margin: 12px 0;
   line-height: 1.5;
+}
+
+.rate-booking-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 115px) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.analytics-table-wrap {
+  width: 100%;
+  max-width: 100%;
+}
+
+.analytics-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.analytics-table td {
+  padding: 9px;
+}
+
+.analytics-table tbody tr {
+  border-bottom: 1.5px solid var(--ink);
+}
+
+.analytics-table td:nth-child(n+3) {
+  text-align: right;
+}
+
+@media (max-width: 640px) {
+  .analytics-table thead {
+    display: none;
+  }
+
+  .analytics-table,
+  .analytics-table tbody,
+  .analytics-table tr,
+  .analytics-table td {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .analytics-table tr {
+    background: var(--cream);
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+  }
+
+  .analytics-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+    text-align: right !important;
+    border-bottom: 1px dashed rgba(38, 21, 12, 0.2);
+  }
+
+  .analytics-table td:last-child {
+    border-bottom: none;
+  }
+
+  .analytics-table td[data-label]::before {
+    content: attr(data-label);
+    font-weight: 800;
+    color: var(--ink-muted);
+    text-align: left;
+  }
 }
 
 /* Stat Cards */
@@ -1474,11 +1589,11 @@ input[type="color"] {
    ========================================================================== */
 @media (max-width: 960px) {
   .hero-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .grid-3 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .grid-4 {
@@ -1508,15 +1623,15 @@ input[type="color"] {
 
   .grid-2,
   .form-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .footer-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .section {
-    padding: 38px 0;
+    padding: 36px 0;
   }
 
   .comic-card {
@@ -1535,6 +1650,15 @@ input[type="color"] {
   .tier-demo-row {
     padding: 14px;
   }
+
+  .sim-panel {
+    padding: 16px;
+  }
+
+  .sim-controls select {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
 }
 
 @media (max-width: 440px) {
@@ -1543,11 +1667,22 @@ input[type="color"] {
   }
 
   .grid-4 {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .rate-booking-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .btn-lg {
     width: 100%;
+  }
+
+  .ribbon {
+    font-size: 0.84rem;
+    padding: 4px 11px;
+    transform: none;
   }
 
   .brand-logo {

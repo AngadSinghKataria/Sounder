@@ -3,6 +3,9 @@
  * - Dynamically derives BASE_URL from document.currentScript.src so it works
  *   effortlessly on GitHub Pages subpaths (/Sounder/) AND custom domains.
  * - Weighted rotation directly governed by TIER_WEIGHTS.
+ * - Top placement occupies real space in normal document flow (prepended first in
+ *   document.body with position: sticky; top: 0) and exposes --sounder-bar-height
+ *   via ResizeObserver so host headers/widgets are NEVER covered or overlapped.
  * - 3 distinct tier banner sizes & styles (~36px, ~48px, ~64px) + Hover/Tap Showcase Drawer.
  * - Host-local stats in localStorage + CustomEvent('sounder:interaction') hook.
  */
@@ -11,8 +14,8 @@
 
   const TIER_WEIGHTS = Object.freeze({
     subordinate_hog: 1,
-    dominant_hog: 3,
-    matriarch: 7
+    dominant_hog: 1.2,
+    matriarch: 1.3
   });
 
   const LOCAL_STATS_KEY = 'sounder_local_stats_v1';
@@ -25,7 +28,6 @@
     try {
       const rawSrc = scriptEl && scriptEl.src ? scriptEl.src : global.location.href;
       const u = new URL(rawSrc, global.location.href);
-      // Strip trailing /js/widget.js (or /widget.js) to get site root (preserving /Sounder/ subpath!)
       u.pathname = u.pathname.replace(/\/js\/widget\.js$/i, '/').replace(/\/widget\.js$/i, '/');
       u.search = '';
       u.hash = '';
@@ -166,7 +168,6 @@
       })
     )).filter(Boolean);
 
-    // Merge browser-local user overrides if running on same origin
     const byHandle = new Map();
     for (const u of users) byHandle.set(String(u.handle || '').toLowerCase(), u);
     try {
@@ -196,11 +197,61 @@
     return companies;
   }
 
+  /* ================= Top Flow Height & Host Fixed/Sticky Offset Manager ================= */
+  let _activeResizeObserver = null;
+  let _offsetFixedEls = [];
+
+  function restoreHostOffsets() {
+    if (_activeResizeObserver) {
+      _activeResizeObserver.disconnect();
+      _activeResizeObserver = null;
+    }
+    document.documentElement.style.setProperty('--sounder-bar-height', '0px');
+    for (const item of _offsetFixedEls) {
+      if (item.el && item.el.isConnected) {
+        if (item.prevInlineTop) item.el.style.top = item.prevInlineTop;
+        else item.el.style.removeProperty('top');
+      }
+    }
+    _offsetFixedEls = [];
+  }
+
+  function syncTopBarHeight(wrapper) {
+    if (!wrapper || !wrapper.isConnected) {
+      restoreHostOffsets();
+      return;
+    }
+    const barEl = wrapper.querySelector('.sounder-widget-host')?.shadowRoot?.querySelector('.sw-bar');
+    const measured = Math.ceil((barEl || wrapper).getBoundingClientRect().height);
+    const heightPx = `${Math.max(0, measured)}px`;
+    document.documentElement.style.setProperty('--sounder-bar-height', heightPx);
+
+    // Offset any host elements that are genuinely `position: fixed` pinned near `top: 0`
+    if (_offsetFixedEls.length === 0) {
+      const candidates = document.querySelectorAll('header, nav, [role="banner"], .navbar, .topbar, .site-header');
+      candidates.forEach(el => {
+        if (el === wrapper || wrapper.contains(el)) return;
+        const st = global.getComputedStyle(el);
+        const topVal = parseFloat(st.top);
+        if (st.position === 'fixed' && !Number.isNaN(topVal) && topVal >= 0 && topVal <= 8) {
+          _offsetFixedEls.push({ el, baseTop: topVal, prevInlineTop: el.style.top });
+        }
+      });
+    }
+    for (const item of _offsetFixedEls) {
+      if (item.el && item.el.isConnected) {
+        item.el.style.top = `calc(${item.baseTop}px + ${heightPx})`;
+      }
+    }
+  }
+
   function buildShadowStyles() {
     return `
       :host {
         all: initial;
         display: block;
+        width: 100%;
+        max-width: 100%;
         font-family: 'Nunito', system-ui, -apple-system, sans-serif;
         color: #26150C;
         box-sizing: border-box;
@@ -210,6 +261,7 @@
       .sw-shell {
         position: relative;
         width: 100%;
+        max-width: 100%;
         font-family: 'Nunito', system-ui, -apple-system, sans-serif;
         --sw-accent: #1F7A4C;
         --sw-bg: #FFF8E7;
@@ -236,28 +288,36 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 10px;
+        gap: 8px 10px;
         width: 100%;
+        max-width: 100%;
         background: var(--sw-bg);
         color: var(--sw-fg);
         border: 2.5px solid var(--sw-border);
         border-radius: 14px;
         box-shadow: 4px 4px 0 #26150C;
-        padding: 0 12px;
+        padding: 4px 12px;
         position: relative;
         transition: transform 0.16s ease, box-shadow 0.16s ease;
       }
 
-      .sw-shell.sw-fixed .sw-bar {
+      .sw-shell.sw-edge .sw-bar {
         border-radius: 0;
         border-left: none;
         border-right: none;
-        box-shadow: 0 4px 0 #26150C;
+        box-shadow: 0 3px 0 #26150C;
+      }
+      .sw-shell.sw-edge.sw-pos-top .sw-bar {
+        border-top: none;
+      }
+      .sw-shell.sw-edge.sw-pos-bottom .sw-bar {
+        border-bottom: none;
+        box-shadow: 0 -3px 0 #26150C;
       }
 
       .sw-shell.sw-corner .sw-bar {
         border-radius: 18px;
-        max-width: 400px;
+        max-width: min(400px, calc(100vw - 24px));
         flex-wrap: wrap;
         padding: 10px 14px;
       }
@@ -265,28 +325,27 @@
       /* ===== TIER 1: SUBORDINATE HOG (~36px slim compact strip) ===== */
       .sw-tier-subordinate_hog .sw-bar {
         min-height: 36px;
-        height: auto;
         padding: 4px 12px;
         font-size: 13px;
         border-width: 2px;
         box-shadow: 3px 3px 0 #26150C;
       }
+      .sw-shell.sw-edge.sw-tier-subordinate_hog .sw-bar {
+        box-shadow: 0 2px 0 #26150C;
+      }
       .sw-tier-subordinate_hog .sw-logo {
         width: 20px;
         height: 20px;
+        flex-shrink: 0;
       }
       .sw-tier-subordinate_hog .sw-name {
         font-family: 'Fredoka', 'Nunito', sans-serif;
         font-weight: 700;
         font-size: 13px;
-        white-space: nowrap;
       }
       .sw-tier-subordinate_hog .sw-tagline {
         font-size: 12.5px;
         color: var(--sw-muted);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
       }
       .sw-tier-subordinate_hog .sw-cta {
         padding: 3px 10px;
@@ -302,21 +361,21 @@
         border-left: 7px solid var(--sw-accent);
       }
       .sw-tier-dominant_hog .sw-logo {
-        width: 28px;
-        height: 28px;
+        width: 26px;
+        height: 26px;
+        flex-shrink: 0;
       }
       .sw-tier-dominant_hog .sw-name {
         font-family: 'Fredoka', 'Nunito', sans-serif;
         font-weight: 700;
         font-size: 15px;
-        white-space: nowrap;
       }
       .sw-tier-dominant_hog .sw-tagline {
         font-size: 13.5px;
         color: var(--sw-muted);
       }
       .sw-tier-dominant_hog .sw-cta {
-        padding: 5px 14px;
+        padding: 5px 13px;
         font-size: 13px;
         border-radius: 999px;
       }
@@ -324,12 +383,16 @@
       /* ===== TIER 3: MATRIARCHS (~64px spotlight showcase banner) ===== */
       .sw-tier-matriarch .sw-bar {
         min-height: 64px;
-        padding: 8px 16px;
+        padding: 8px 14px;
         font-size: 15px;
         background: linear-gradient(90deg, var(--sw-bg) 0%, #FFF0BF 65%, var(--sw-bg) 100%);
         border: 3px solid var(--sw-border);
         border-left: 9px solid var(--sw-accent);
         box-shadow: 5px 5px 0 #26150C;
+      }
+      .sw-shell.sw-edge.sw-tier-matriarch .sw-bar {
+        border-right: none;
+        box-shadow: 0 3px 0 #26150C;
       }
       .sw-shell.sw-theme-dark.sw-tier-matriarch .sw-bar {
         background: linear-gradient(90deg, #1F1510 0%, #3A2614 65%, #1F1510 100%);
@@ -347,49 +410,57 @@
         box-shadow: 2px 2px 0 #26150C;
       }
       .sw-tier-matriarch .sw-logo {
-        width: 28px;
-        height: 28px;
+        width: 26px;
+        height: 26px;
       }
       .sw-crown-badge {
         position: absolute;
-        top: -11px;
-        right: -8px;
-        width: 22px;
-        height: 22px;
+        top: -6px;
+        right: 0;
+        width: 18px;
+        height: 18px;
         animation: swCrownWiggle 2.4s ease-in-out infinite;
         filter: drop-shadow(1px 1px 0 #26150C);
+        pointer-events: none;
       }
       .sw-tier-matriarch .sw-name {
         font-family: var(--sw-font, 'Fredoka', sans-serif);
         font-weight: 700;
-        font-size: 17px;
-        white-space: nowrap;
+        font-size: 16.5px;
       }
       .sw-tier-matriarch .sw-tagline {
-        font-size: 14px;
+        font-size: 13.5px;
         font-weight: 700;
         color: var(--sw-muted);
       }
       .sw-tier-matriarch .sw-cta {
-        padding: 7px 16px;
-        font-size: 14px;
+        padding: 6px 14px;
+        font-size: 13.5px;
         border-radius: 999px;
       }
 
       .sw-left {
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 9px;
         min-width: 0;
-        flex: 1 1 auto;
+        flex: 1 1 220px;
       }
 
       .sw-text-col {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 6px 10px;
+        gap: 4px 8px;
         min-width: 0;
+        max-width: 100%;
+      }
+
+      .sw-name,
+      .sw-tagline {
+        overflow-wrap: anywhere;
+        word-break: break-word;
+        max-width: 100%;
       }
 
       .sw-tier-pill {
@@ -397,12 +468,12 @@
         align-items: center;
         gap: 4px;
         font-family: 'Bangers', 'Fredoka', cursive;
-        letter-spacing: 0.06em;
-        font-size: 11.5px;
-        padding: 2px 8px;
+        letter-spacing: 0.05em;
+        font-size: 11px;
+        padding: 2px 7px;
         border-radius: 999px;
         border: 1.5px solid #26150C;
-        white-space: nowrap;
+        max-width: 100%;
       }
       .sw-tier-pill.sub { background: #D9F5E5; color: #145333; }
       .sw-tier-pill.dom { background: #FF5A5F; color: #FFFFFF; }
@@ -416,23 +487,25 @@
         color: #0D4B45;
         border: 1.5px solid #26150C;
         border-radius: 999px;
-        padding: 2px 9px;
-        font-size: 11.5px;
+        padding: 2px 8px;
+        font-size: 11px;
         font-weight: 800;
-        white-space: nowrap;
+        max-width: 100%;
       }
 
       .sw-right {
         display: flex;
         align-items: center;
-        gap: 6px;
+        flex-wrap: wrap;
+        gap: 5px;
         flex-shrink: 0;
+        max-width: 100%;
       }
 
       .sw-cta {
         display: inline-flex;
         align-items: center;
-        gap: 5px;
+        gap: 4px;
         background: var(--sw-accent);
         color: #FFFFFF;
         text-decoration: none;
@@ -458,10 +531,11 @@
         display: grid;
         place-items: center;
         font-weight: 900;
-        font-size: 12px;
+        font-size: 11.5px;
         cursor: pointer;
         padding: 0;
         line-height: 1;
+        flex-shrink: 0;
       }
       .sw-icon-btn:hover { background: #FFB703; }
 
@@ -470,10 +544,10 @@
         color: #26150C;
         border: 2px solid #26150C;
         border-radius: 999px;
-        padding: 4px 10px;
+        padding: 4px 9px;
         font-family: 'Fredoka', sans-serif;
         font-weight: 700;
-        font-size: 12px;
+        font-size: 11.5px;
         cursor: pointer;
         white-space: nowrap;
       }
@@ -485,9 +559,9 @@
       .sw-announce-pill {
         background: #26150C;
         color: #FFB703;
-        font-size: 11px;
+        font-size: 10.5px;
         font-weight: 800;
-        padding: 2px 8px;
+        padding: 2px 7px;
         border-radius: 999px;
       }
 
@@ -500,17 +574,18 @@
         border: 3px solid #26150C;
         border-radius: 18px;
         box-shadow: 6px 6px 0 #26150C;
-        padding: 16px;
+        padding: 14px;
         z-index: 20;
+        max-width: 100%;
       }
-      .sw-shell.sw-fixed .sw-drawer {
+      .sw-shell.sw-edge .sw-drawer {
         position: absolute;
-        left: 16px;
-        right: 16px;
-        max-width: 980px;
-        margin: 8px auto 0;
+        left: 10px;
+        right: 10px;
+        max-width: min(980px, calc(100vw - 20px));
+        margin: 6px auto 0;
       }
-      .sw-shell.sw-pos-bottom.sw-fixed .sw-drawer {
+      .sw-shell.sw-pos-bottom.sw-edge .sw-drawer {
         bottom: calc(100% + 8px);
         margin-top: 0;
       }
@@ -524,36 +599,40 @@
         flex-wrap: wrap;
         justify-content: space-between;
         align-items: center;
-        gap: 8px;
-        margin-bottom: 12px;
+        gap: 6px 10px;
+        margin-bottom: 10px;
         padding-bottom: 8px;
         border-bottom: 2px dashed #26150C;
       }
       .sw-drawer-title {
         font-family: 'Fredoka', sans-serif;
         font-weight: 700;
-        font-size: 15px;
+        font-size: 14.5px;
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 7px;
+        min-width: 0;
+        overflow-wrap: anywhere;
       }
       .sw-drawer-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
         gap: 10px;
       }
       .sw-offering-card {
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        gap: 6px;
+        gap: 5px;
         text-decoration: none;
         color: #26150C;
         background: #FFF8E7;
         border: 2px solid #26150C;
         border-radius: 12px;
-        padding: 10px 12px;
+        padding: 10px 11px;
         box-shadow: 2.5px 2.5px 0 #26150C;
+        min-width: 0;
+        overflow-wrap: anywhere;
         transition: transform 0.12s ease, background 0.12s ease;
       }
       .sw-offering-card:hover {
@@ -562,6 +641,7 @@
       }
       .sw-off-top {
         display: flex;
+        flex-wrap: wrap;
         justify-content: space-between;
         align-items: center;
         gap: 6px;
@@ -591,15 +671,16 @@
       }
 
       .sw-ad-box {
-        margin-top: 12px;
-        padding: 12px 14px;
+        margin-top: 10px;
+        padding: 11px 12px;
         border-radius: 14px;
         border: 2.5px solid #26150C;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 10px;
+        gap: 8px 10px;
+        max-width: 100%;
       }
       .sw-ad-box.sponsor {
         background: linear-gradient(90deg, #E2FAEC 0%, #FFF6D6 100%);
@@ -610,8 +691,8 @@
       }
       .sw-ad-kicker {
         font-family: 'Bangers', 'Fredoka', cursive;
-        letter-spacing: 0.06em;
-        font-size: 12px;
+        letter-spacing: 0.05em;
+        font-size: 11.5px;
         background: #26150C;
         color: #FFB703;
         padding: 2px 8px;
@@ -620,18 +701,19 @@
         margin-bottom: 4px;
       }
       .sw-ad-headline {
-        font-size: 13px;
+        font-size: 12.5px;
         font-weight: 800;
         color: #26150C;
+        overflow-wrap: anywhere;
       }
 
       .sw-drawer-foot {
-        margin-top: 10px;
+        margin-top: 9px;
         display: flex;
         flex-wrap: wrap;
         justify-content: space-between;
         align-items: center;
-        gap: 8px;
+        gap: 6px 10px;
         font-size: 11.5px;
         color: #5A3E2D;
         font-weight: 700;
@@ -642,8 +724,8 @@
       }
 
       @keyframes swCrownWiggle {
-        0%, 100% { transform: rotate(-10deg); }
-        50% { transform: rotate(10deg) translateY(-2px); }
+        0%, 100% { transform: rotate(-6deg); }
+        50% { transform: rotate(6deg) translateY(-1px); }
       }
       @keyframes swSlideIn {
         from { opacity: 0; transform: translateY(-4px); }
@@ -652,10 +734,70 @@
       @media (prefers-reduced-motion: reduce) {
         .sw-crown-badge, .sw-drawer { animation: none !important; }
       }
+
+      /* Compact, crisp mobile layout (360px - 640px) */
       @media (max-width: 640px) {
-        .sw-bar { flex-wrap: wrap; padding: 6px 10px; }
-        .sw-tier-subordinate_hog .sw-tagline { white-space: normal; }
-        .sw-right { width: 100%; justify-content: flex-end; }
+        .sw-bar {
+          flex-wrap: wrap;
+          padding: 6px 10px;
+          gap: 6px 8px;
+        }
+        .sw-tier-matriarch .sw-bar {
+          min-height: 54px;
+          padding: 6px 10px;
+          border-left-width: 6px;
+        }
+        .sw-tier-dominant_hog .sw-bar {
+          min-height: 44px;
+          padding: 5px 10px;
+          border-left-width: 5px;
+        }
+        .sw-tier-matriarch .sw-logo-wrap {
+          width: 34px;
+          height: 34px;
+          border-radius: 10px;
+        }
+        .sw-tier-matriarch .sw-logo {
+          width: 22px;
+          height: 22px;
+        }
+        .sw-crown-badge {
+          width: 15px;
+          height: 15px;
+          top: -5px;
+        }
+        .sw-tier-matriarch .sw-name {
+          font-size: 14.5px;
+        }
+        .sw-tier-dominant_hog .sw-name {
+          font-size: 13.5px;
+        }
+        .sw-tagline {
+          font-size: 12px !important;
+          line-height: 1.3;
+        }
+        .sw-left {
+          flex: 1 1 100%;
+          align-items: flex-start;
+        }
+        .sw-right {
+          width: 100%;
+          justify-content: flex-end;
+        }
+        .sw-cta {
+          padding: 4px 10px !important;
+          font-size: 12px !important;
+        }
+        .sw-drawer {
+          padding: 11px;
+        }
+        .sw-shell.sw-edge .sw-drawer {
+          left: 6px;
+          right: 6px;
+          max-width: calc(100vw - 12px);
+          max-height: 68vh;
+          overflow-y: auto;
+        }
       }
     `;
   }
@@ -713,7 +855,7 @@
       const cfg = co.bannerConfig || {};
       const accent = tier === 'subordinate_hog'
         ? '#1F7A4C'
-        : (cfg.accentColor || (tier === 'matriarch' ? '#FF5A5F' : '#FF5A5F'));
+        : (cfg.accentColor || '#FF5A5F');
       const bg = tier === 'matriarch' && cfg.bgColor && theme !== 'dark' ? cfg.bgColor : null;
       const fontMap = {
         fredoka: "'Fredoka', 'Nunito', sans-serif",
@@ -726,9 +868,9 @@
       const hasAnnouncement = tier === 'matriarch' && cfg.announcement && showingAnnouncement;
       const displayCopy = hasAnnouncement ? cfg.announcement : taglineObj.text;
 
-      const isFixed = Boolean(options.fixed);
+      const isEdge = Boolean(options.edge);
       const pos = options.position || cfg.position || 'top';
-      shell.className = `sw-shell sw-tier-${tier} sw-theme-${theme} ${isFixed ? 'sw-fixed' : ''} sw-pos-${pos} ${pos === 'corner' ? 'sw-corner' : ''}`;
+      shell.className = `sw-shell sw-tier-${tier} sw-theme-${theme} ${isEdge ? 'sw-edge' : ''} sw-pos-${pos} ${pos === 'corner' ? 'sw-corner' : ''}`;
       shell.style.setProperty('--sw-accent', accent);
       shell.style.setProperty('--sw-font', fontChoice);
       if (bg) shell.style.setProperty('--sw-bg', bg);
@@ -743,9 +885,9 @@
       const boarSrc = assetUrl('assets/img/boar.svg');
 
       const tierPillHtml = tier === 'matriarch'
-        ? `<span class="sw-tier-pill mat">MATRIARCH · ${escapeHtml(co.badgeText || '7× SPOTLIGHT')}</span>`
+        ? `<span class="sw-tier-pill mat">MATRIARCH · ${escapeHtml(co.badgeText || '1.3× SPOTLIGHT')}</span>`
         : tier === 'dominant_hog'
-          ? `<span class="sw-tier-pill dom">DOMINANT HOG · 3×</span>`
+          ? `<span class="sw-tier-pill dom">DOMINANT HOG · 1.2×</span>`
           : `<span class="sw-tier-pill sub">SOUNDER · 1×</span>`;
 
       const perkHtml = (tier === 'dominant_hog' || tier === 'matriarch') && co.perk
@@ -789,7 +931,7 @@
           if (adSlot.mode === 'sponsor' && (adSlot.sponsorName || adSlot.headline)) {
             adHtml = `
               <div class="sw-ad-box sponsor">
-                <div>
+                <div style="min-width:0;flex:1 1 200px;">
                   <span class="sw-ad-kicker">SELF-SOLD SPONSOR · ${escapeHtml(adSlot.sponsorName || 'PARTNER')}</span>
                   <div class="sw-ad-headline">${escapeHtml(adSlot.headline || 'Featured partner')}</div>
                 </div>
@@ -799,7 +941,7 @@
           } else {
             adHtml = `
               <div class="sw-ad-box open">
-                <div>
+                <div style="min-width:0;flex:1 1 200px;">
                   <span class="sw-ad-kicker">OPEN AD SPACE · ${escapeHtml(adSlot.rate || '$99/mo')}</span>
                   <div class="sw-ad-headline">${escapeHtml(adSlot.headline || `Advertise here inside ${co.name}'s Matriarch showcase drawer — host keeps 100%.`)}</div>
                 </div>
@@ -856,7 +998,6 @@
         ${drawerHtml}
       `;
 
-      // Record impression
       if (!options.silentStats) {
         recordInteraction({
           type: 'impression',
@@ -867,8 +1008,6 @@
         });
       }
 
-      // Wire controls
-      const bar = shell.querySelector('.sw-bar');
       const drawer = shell.querySelector('.sw-drawer');
       const toggleBtn = shell.querySelector('.sw-drawer-toggle');
 
@@ -953,6 +1092,7 @@
           currentIdx = (currentIdx - 1 + pool.length) % pool.length;
           showingAnnouncement = false;
           render();
+          if (typeof options.onLayoutChange === 'function') options.onLayoutChange();
         });
       }
 
@@ -966,6 +1106,7 @@
             currentIdx = (currentIdx + 1) % pool.length;
           }
           render();
+          if (typeof options.onLayoutChange === 'function') options.onLayoutChange();
         });
       }
 
@@ -999,6 +1140,7 @@
   async function mountPageBanner(opts = {}) {
     const existing = document.getElementById('sounder-fixed-banner-root');
     if (existing) existing.remove();
+    restoreHostOffsets();
 
     const pool = await fetchActivePool();
     if (!pool.length) return null;
@@ -1007,13 +1149,11 @@
     const hostCompany = pool.find(c => (c.slug || '').toLowerCase() === hostCompanySlug) || null;
     const hostCfg = hostCompany?.bannerConfig || {};
 
-    // Respect wildcard hidePaths from host company config
     const hidePaths = Array.isArray(opts.hidePaths) ? opts.hidePaths : (hostCfg.hidePaths || []);
     if (hidePaths.some(pat => matchWildcardPath(pat, global.location.pathname))) {
       return null;
     }
 
-    // Apply competitor & category exclusions
     const exclCats = new Set((opts.excludeCategories || hostCfg.excludeCategories || []).map(s => s.toLowerCase()));
     const exclCos = new Set((opts.excludeCompanies || hostCfg.excludeCompanies || []).map(s => s.toLowerCase()));
 
@@ -1026,7 +1166,6 @@
     });
     if (!filtered.length) filtered = pool;
 
-    // Order with weighted leader first
     const chosen = pickWeighted(filtered);
     const ordered = [chosen, ...filtered.filter(c => c !== chosen)];
 
@@ -1037,29 +1176,57 @@
     const doMount = () => {
       const wrapper = document.createElement('div');
       wrapper.id = 'sounder-fixed-banner-root';
-      wrapper.style.position = 'fixed';
+      wrapper.setAttribute('data-sounder-position', pos);
       wrapper.style.zIndex = '2147483000';
-      if (pos === 'bottom') {
+
+      if (pos === 'top') {
+        // Prepend as FIRST element of document.body in real document flow (sticky top: 0)
+        // so host website headers & top widgets ALWAYS render below with zero overlap!
+        wrapper.style.position = 'sticky';
+        wrapper.style.top = '0';
+        wrapper.style.left = '0';
+        wrapper.style.right = '0';
+        wrapper.style.width = '100%';
+        wrapper.style.display = 'block';
+        document.body.insertBefore(wrapper, document.body.firstChild);
+      } else if (pos === 'bottom') {
+        wrapper.style.position = 'fixed';
         wrapper.style.left = '0';
         wrapper.style.right = '0';
         wrapper.style.bottom = '0';
-      } else if (pos === 'corner') {
-        wrapper.style.right = '16px';
-        wrapper.style.bottom = '16px';
-        wrapper.style.maxWidth = 'calc(100vw - 32px)';
+        wrapper.style.width = '100%';
+        document.body.appendChild(wrapper);
       } else {
-        wrapper.style.left = '0';
-        wrapper.style.right = '0';
-        wrapper.style.top = '0';
+        wrapper.style.position = 'fixed';
+        wrapper.style.right = '12px';
+        wrapper.style.bottom = '12px';
+        wrapper.style.maxWidth = 'calc(100vw - 24px)';
+        document.body.appendChild(wrapper);
       }
-      document.body.appendChild(wrapper);
-      return renderInto(wrapper, ordered, {
-        fixed: pos !== 'corner',
+
+      const inst = renderInto(wrapper, ordered, {
+        edge: pos !== 'corner',
         position: pos,
         theme: opts.theme || hostCfg.theme || 'auto',
         forceTier: opts.forceTier || null,
-        closable: true
+        closable: true,
+        onLayoutChange() {
+          if (pos === 'top') syncTopBarHeight(wrapper);
+        },
+        onClose() {
+          wrapper.remove();
+          restoreHostOffsets();
+        }
       });
+
+      if (pos === 'top') {
+        syncTopBarHeight(wrapper);
+        if (typeof global.ResizeObserver === 'function') {
+          _activeResizeObserver = new global.ResizeObserver(() => syncTopBarHeight(wrapper));
+          _activeResizeObserver.observe(wrapper);
+        }
+      }
+      return inst;
     };
 
     const scheduleMount = () => {
@@ -1084,7 +1251,6 @@
     return true;
   }
 
-  // Expose API globally
   global.SounderWidget = {
     BASE_URL,
     TIER_WEIGHTS,
@@ -1098,7 +1264,6 @@
     }
   };
 
-  // Auto-mount when embedded via <script src=".../js/widget.js" data-company="...">
   if (currentScriptEl && currentScriptEl.getAttribute('data-auto-mount') !== 'false') {
     const autoOpts = {
       company: currentScriptEl.getAttribute('data-company') || '',

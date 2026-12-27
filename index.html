@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sounder — Wild Boar Cross-Promo Network for Indie Startups ($0 Static)</title>
-  <meta name="description" content="Join Sounder, the animated wild boar cross-promotion network for indie startups. Zero-backend static HTML/CSS/JS with weighted tiers (Subordinate Hog 1x, Dominant Hogs 3x, Matriarchs 7x), hover product drawers, and editable per-user JSON files." />
+  <meta name="description" content="Join Sounder, the animated wild boar cross-promotion network for indie startups. Zero-backend static HTML/CSS/JS with weighted tiers (Subordinate Hog 1x, Dominant Hogs 1.2x, Matriarchs 1.3x), hover product drawers, and editable per-user JSON files." />
   <link rel="canonical" href="https://angadsinghkataria.github.io/Sounder/" />
   <link rel="icon" type="image/svg+xml" href="./assets/img/favicon.svg" />
 
@@ -52,7 +52,7 @@
           "highPrice": "19",
           "priceCurrency": "USD"
         },
-        "description": "Standalone Shadow DOM JavaScript banner widget with weighted tier rotation (1x, 3x, 7x), hover Products & Services showcase drawers, and self-sold sponsor ad slots."
+        "description": "Standalone Shadow DOM JavaScript banner widget with weighted tier rotation (1x, 1.2x, 1.3x), hover Products & Services showcase drawers, and self-sold sponsor ad slots."
       },
       {
         "@type": "FAQPage",
@@ -70,7 +70,7 @@
             "name": "How do the three Wild Boar tiers and weighted probabilities work?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Sounder assigns explicit rotation weights inside js/widget.js: Subordinate Hog (Free, weight 1, ~36px compact strip), Dominant Hogs (weight 3, ~48px enhanced banner with Products & Services drawer), and Matriarchs (weight 7, ~64px spotlight banner with animated crown, 4 offerings, A/B/C taglines, and a self-sold Sponsor / Ad Space slot)."
+              "text": "Sounder assigns explicit rotation weights inside js/widget.js: Subordinate Hog (Free, weight 1, ~36px compact strip), Dominant Hogs (weight 1.2, ~48px enhanced banner with Products & Services drawer), and Matriarchs (weight 1.3, ~64px spotlight banner with animated crown, 4 offerings, A/B/C taglines, and a self-sold Sponsor / Ad Space slot)."
             }
           },
           {
@@ -146,7 +146,7 @@
             Grow Your Indie Startup With a <span class="highlight-gold">Wild Boar</span> <span class="highlight-coral">Sounder!</span>
           </h1>
           <p class="hero-subtitle">
-            Drop one lightweight Shadow DOM banner on your site, rotate fellow indie startups by weighted Wild Boar tiers (<strong>1×</strong>, <strong>3×</strong>, <strong>7×</strong>), showcase products on hover, and even sell your own sponsor ad slot — hosted for <strong>$0 forever</strong> in pure HTML, CSS, JS &amp; editable JSON.
+            Drop one lightweight Shadow DOM banner on your site, rotate fellow indie startups by weighted Wild Boar tiers (<strong>1×</strong>, <strong>1.2×</strong>, <strong>1.3×</strong>), showcase products on hover, and even sell your own sponsor ad slot — hosted for <strong>$0 forever</strong> in pure HTML, CSS, JS &amp; editable JSON.
           </p>
           <div class="hero-actions">
             <a class="btn btn-lg btn-primary" href="./register.html">
@@ -178,7 +178,7 @@
           <img class="stage-mushroom" src="./assets/img/mushroom.svg" alt="" aria-hidden="true" />
 
           <div class="speech-bubble" id="boar-speech" role="status" aria-live="polite">
-            Oink! Matriarchs get 7× weight &amp; self-sold sponsor slots!
+            Oink! Matriarchs get 1.3× weight &amp; self-sold sponsor slots!
           </div>
 
           <div class="boar-hero-wrap" id="boar-mascot-trigger" title="Click the Matriarch Boar for another tip!">
@@ -232,7 +232,7 @@
                 <span>2. Dominant Hogs — Medium ~48px Enhanced Banner</span>
               </div>
               <div class="tier-demo-meta">
-                <span class="pill pill-dominant">Weight 3×</span>
+                <span class="pill pill-dominant">Weight 1.2×</span>
                 <span class="pill">Perk Pill + Custom CTA</span>
                 <span class="pill pill-teal">Hover: Up to 3 Offerings</span>
               </div>
@@ -247,7 +247,7 @@
                 <span>3. Matriarchs — Biggest ~64px Crown Spotlight Banner</span>
               </div>
               <div class="tier-demo-meta">
-                <span class="pill pill-matriarch">Weight 7×</span>
+                <span class="pill pill-matriarch">Weight 1.3×</span>
                 <span class="pill">A/B/C Taglines + Custom Font</span>
                 <span class="pill pill-teal">4 Offerings + Self-Sold Ad Slot</span>
                 <button type="button" class="btn btn-sm btn-gold" id="btn-toggle-matriarch-drawer">Open Matriarch Showcase Drawer</button>
@@ -264,12 +264,12 @@
               <span class="ribbon ribbon-emerald">REAL JS/WIDGET.JS ENGINE</span>
               <h3 style="margin:8px 0 4px;">Interactive Weighted Probability Simulator</h3>
               <p style="margin:0;color:var(--ink-muted);font-weight:700;font-size:0.94rem;">
-                Runs <code>SounderWidget.pickWeighted()</code> with <code>TIER_WEIGHTS = { subordinate_hog: 1, dominant_hog: 3, matriarch: 7 }</code>.
+                Runs <code>SounderWidget.pickWeighted()</code> with <code>TIER_WEIGHTS = { subordinate_hog: 1, dominant_hog: 1.2, matriarch: 1.3 }</code>.
               </p>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
               <select id="sim-mode" aria-label="Simulation cohort" style="width:auto;min-width:210px;">
-                <option value="equal-cohort">1 Startup per Tier (7 : 3 : 1)</option>
+                <option value="equal-cohort">1 Startup per Tier (1.3 : 1.2 : 1)</option>
                 <option value="full-pack">Full Seeded Pack (12 Startups)</option>
               </select>
               <button type="button" class="btn btn-coral" id="btn-sim-100">Run 100 Spins</button>
@@ -280,21 +280,21 @@
           <div class="sim-bars">
             <div class="sim-bar-row">
               <div class="sim-bar-labels">
-                <span>Matriarchs (Weight 7)</span>
+                <span>Matriarchs (Weight 1.3×)</span>
                 <span id="sim-val-matriarch">—</span>
               </div>
               <div class="sim-bar-track"><div class="sim-bar-fill matriarch" id="sim-bar-matriarch"></div></div>
             </div>
             <div class="sim-bar-row">
               <div class="sim-bar-labels">
-                <span>Dominant Hogs (Weight 3)</span>
+                <span>Dominant Hogs (Weight 1.2×)</span>
                 <span id="sim-val-dominant_hog">—</span>
               </div>
               <div class="sim-bar-track"><div class="sim-bar-fill dominant_hog" id="sim-bar-dominant_hog"></div></div>
             </div>
             <div class="sim-bar-row">
               <div class="sim-bar-labels">
-                <span>Subordinate Hog (Weight 1)</span>
+                <span>Subordinate Hog (Weight 1×)</span>
                 <span id="sim-val-subordinate_hog">—</span>
               </div>
               <div class="sim-bar-track"><div class="sim-bar-fill subordinate_hog" id="sim-bar-subordinate_hog"></div></div>
@@ -369,7 +369,7 @@
           <details class="faq-item">
             <summary>How do the 3 Wild Boar tiers differ in probability and banner size?</summary>
             <div class="faq-body">
-              <strong>Subordinate Hog (Free, Weight 1)</strong> displays a slim ~36px compact strip. <strong>Dominant Hogs (Weight 3)</strong> renders a medium ~48px enhanced banner with a perk pill, custom CTA, and a hover drawer showing up to 3 Products &amp; Services. <strong>Matriarchs (Weight 7)</strong> gets the biggest ~64px spotlight banner with an animated crown, A/B/C taglines, 4 offerings, and a Self-Sold Sponsor / Ad Space slot where you keep 100% of sponsor revenue.
+              <strong>Subordinate Hog (Free, Weight 1×)</strong> displays a slim ~36px compact strip. <strong>Dominant Hogs (Weight 1.2×)</strong> renders a medium ~48px enhanced banner with a perk pill, custom CTA, and a hover drawer showing up to 3 Products &amp; Services. <strong>Matriarchs (Weight 1.3×)</strong> gets the biggest ~64px spotlight banner with an animated crown, A/B/C taglines, 4 offerings, and a Self-Sold Sponsor / Ad Space slot where you keep 100% of sponsor revenue.
             </div>
           </details>
           <details class="faq-item">
