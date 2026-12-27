@@ -197,9 +197,26 @@ h1, h2, h3, h4, p, li, summary, .faq-body, .alert, .form-help {
   color: var(--ink);
   font-family: var(--font-display);
   font-weight: 600;
-  font-size: 1.55rem;
+  font-size: 1.5rem;
   letter-spacing: -0.025em;
   flex-shrink: 0;
+  line-height: 1.05;
+}
+
+.brand-wordmark {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.brand-byline {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-weight: 500;
+  font-size: 0.7rem;
+  letter-spacing: 0.01em;
+  color: var(--terracotta);
+  line-height: 1.1;
 }
 
 .brand-logo:hover {
@@ -1974,6 +1991,7 @@ input[type="color"] {
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .rate-booking-grid { grid-template-columns: minmax(0, 1fr); }
   .btn-lg { width: 100%; }
-  .brand-logo { font-size: 1.35rem; }
+  .brand-logo { font-size: 1.3rem; gap: 9px; }
+  .brand-byline { font-size: 0.64rem; }
   .brand-tag { display: none; }
 }

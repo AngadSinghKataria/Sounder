@@ -551,6 +551,8 @@ async function runBrowserChecks() {
         await assertCleanVisibleCopy(page, `${label} ${p}`);
         const footerText = await page.evaluate(() => document.querySelector('footer.site-footer')?.innerText || '');
         assert.ok(footerText.includes('A project of the Frolicking Piggy Team'), `Missing rendered Frolicking Piggy Team footer on ${label} ${p}`);
+        const headerText = await page.evaluate(() => document.querySelector('header.site-header')?.innerText || '');
+        assert.ok(headerText.includes('by the Frolicking Piggy Team'), `Missing rendered Frolicking Piggy Team header byline on ${label} ${p}`);
       }
       await page.goto(base + 'demo-host.html', { waitUntil: 'networkidle' });
       assert.equal(await page.evaluate(() => window.SounderWidget?.BASE_URL), base);
@@ -568,7 +570,7 @@ async function runBrowserChecks() {
     await page.waitForTimeout(400);
 
     fs.mkdirSync(MEDIA_DIR, { recursive: true });
-    await page.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v5-landing-3d-buttons.png'), fullPage: false });
+    await page.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v10-navbar-credit.png'), fullPage: false });
 
     const simResult = await page.evaluate(() => {
       const weights = window.SounderWidget.TIER_WEIGHTS;
