@@ -318,12 +318,180 @@
     renderGrid();
   }
 
+  /* ================= Hosted Checkout & Verification Modal (Shared across Pricing & Dashboard) ================= */
+  function ensureModalRoot() {
+    let backdrop = document.getElementById('sounder-checkout-modal-backdrop');
+    if (!backdrop) {
+      backdrop = document.createElement('div');
+      backdrop.id = 'sounder-checkout-modal-backdrop';
+      backdrop.className = 'sounder-modal-backdrop';
+      backdrop.setAttribute('role', 'dialog');
+      backdrop.setAttribute('aria-modal', 'true');
+      backdrop.hidden = true;
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) closeModal();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !backdrop.hidden) closeModal();
+      });
+      document.body.appendChild(backdrop);
+    }
+    return backdrop;
+  }
+
+  function closeModal() {
+    const backdrop = document.getElementById('sounder-checkout-modal-backdrop');
+    if (backdrop) {
+      backdrop.hidden = true;
+      backdrop.innerHTML = '';
+    }
+  }
+
+  function openUpgradeModal({ tier, user, liveCheckoutUrl, onPreviewConfirmed }) {
+    const backdrop = ensureModalRoot();
+    const isMatriarch = tier === 'matriarch';
+    const title = isMatriarch ? 'Matriarchs · 3× Share' : 'Dominant Hogs · 2× Share';
+    const summary = isMatriarch
+      ? 'Largest Espresso & Brass spotlight banner (~64px), crown emblem, 4 product cards, rotating headlines, and your own Sponsor Plate.'
+      : 'Medium Deep Forest Pine banner (~48px), Terracotta button, deal pill, and hover showcase for up to 3 products.';
+    const handle = user?.handle || 'guest';
+    const email = user?.email || '';
+
+    backdrop.innerHTML = `
+      <div class="sounder-modal" id="sounder-checkout-modal">
+        <div class="sounder-modal-head">
+          <div>
+            <span class="kicker">${liveCheckoutUrl ? 'VERIFIED HOSTED CHECKOUT' : 'CHECKOUT PREVIEW MODE'}</span>
+            <h2 style="font-size:1.55rem;margin:8px 0 4px;">Upgrade to ${esc(title)}</h2>
+            <p class="form-help" style="margin:0;">${esc(summary)}</p>
+          </div>
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-modal-close" aria-label="Close modal">✕</button>
+        </div>
+
+        <div class="alert alert-info" style="margin-bottom:14px;">
+          <strong>Account attached automatically:</strong> @${esc(handle)}${email ? ` (${esc(email)})` : ''}<br />
+          <span style="font-size:0.84rem;color:var(--ink-muted);">${liveCheckoutUrl ? 'You will complete payment on our secure hosted checkout page.' : 'Live checkout links aren’t connected yet for this demo. Walk through the verified confirmation flow below, or connect your store checkout links when ready.'}</span>
+        </div>
+
+        <strong style="font-size:0.84rem;letter-spacing:0.08em;text-transform:uppercase;color:var(--pine);">How Payment Verification Works</strong>
+        <div class="verify-steps" id="modal-verify-steps">
+          <div class="verify-step active" data-step="1">
+            <span class="verify-step-badge">1</span>
+            <div><strong>Complete hosted checkout</strong><br /><span class="form-help">Your account handle is attached automatically so we know exactly who upgraded.</span></div>
+          </div>
+          <div class="verify-step" data-step="2">
+            <span class="verify-step-badge">2</span>
+            <div><strong>Payment receipt confirmed automatically</strong><br /><span class="form-help">Upgrades are confirmed behind the scenes — skipping checkout or editing the page address never unlocks a paid rank.</span></div>
+          </div>
+          <div class="verify-step" data-step="3">
+            <span class="verify-step-badge">3</span>
+            <div><strong>Verified pack rank goes live</strong><br /><span class="form-help">Your upgraded banner size and rotation share activate across every partner website automatically.</span></div>
+          </div>
+        </div>
+
+        <div id="modal-sim-result" class="alert alert-success" hidden></div>
+
+        <div class="sounder-modal-actions">
+          ${liveCheckoutUrl
+            ? `<a class="btn btn-primary" id="btn-modal-open-live" href="${esc(liveCheckoutUrl)}" target="_blank" rel="noopener noreferrer">Continue to Hosted Checkout →</a>`
+            : `<button type="button" class="btn ${isMatriarch ? 'btn-gold' : 'btn-coral'}" id="btn-modal-sim-confirm">Simulate Confirmed Checkout (Demo Preview)</button>`
+          }
+          <button type="button" class="btn btn-ghost" id="btn-modal-cancel">Cancel</button>
+        </div>
+      </div>
+    `;
+
+    backdrop.hidden = false;
+    backdrop.querySelector('#btn-modal-close')?.addEventListener('click', closeModal);
+    backdrop.querySelector('#btn-modal-cancel')?.addEventListener('click', closeModal);
+
+    const simBtn = backdrop.querySelector('#btn-modal-sim-confirm');
+    if (simBtn) {
+      simBtn.addEventListener('click', () => {
+        simBtn.disabled = true;
+        simBtn.textContent = 'Confirming demo preview...';
+        const steps = backdrop.querySelectorAll('.verify-step');
+        steps.forEach((stepEl, idx) => {
+          setTimeout(() => {
+            stepEl.classList.remove('active');
+            stepEl.classList.add('done');
+            const badge = stepEl.querySelector('.verify-step-badge');
+            if (badge) badge.textContent = '✓';
+            if (idx === steps.length - 1) {
+              const resEl = backdrop.querySelector('#modal-sim-result');
+              if (resEl) {
+                resEl.innerHTML = `<strong>Demo Preview Confirmed!</strong> You can now preview how <strong>${esc(title)}</strong> looks locally. Your real verified rank across partner websites stays protected until live checkout payment is confirmed.`;
+                resEl.hidden = false;
+              }
+              simBtn.textContent = 'Preview Active ✓';
+              if (typeof onPreviewConfirmed === 'function') onPreviewConfirmed(tier);
+            }
+          }, (idx + 1) * 140);
+        });
+      });
+    }
+  }
+
+  function openPortalModal({ user, verifiedTierName }) {
+    const backdrop = ensureModalRoot();
+    backdrop.innerHTML = `
+      <div class="sounder-modal" id="sounder-portal-modal">
+        <div class="sounder-modal-head">
+          <div>
+            <span class="kicker">SUBSCRIPTION MANAGEMENT</span>
+            <h2 style="font-size:1.5rem;margin:8px 0 4px;">Manage Your Pack Membership</h2>
+          </div>
+          <button type="button" class="btn btn-sm btn-ghost" id="btn-modal-close" aria-label="Close modal">✕</button>
+        </div>
+        <p style="color:var(--ink-muted);margin-top:0;">
+          Account <strong>@${esc(user?.handle || 'member')}</strong> currently has verified status: <strong>${esc(verifiedTierName || 'Subordinate Hog (1× Share)')}</strong>.
+        </p>
+        <div class="alert alert-info">
+          <strong>Customer Portal Preview:</strong> Once your store’s customer portal link is connected, clicking <strong>Manage Subscription</strong> opens your hosted billing portal directly so subscribers can download receipts, update cards, or cancel anytime — with automatic rank sync on cancellation.
+        </div>
+        <div class="sounder-modal-actions">
+          <button type="button" class="btn btn-primary" id="btn-modal-cancel">Got It</button>
+        </div>
+      </div>
+    `;
+    backdrop.hidden = false;
+    backdrop.querySelector('#btn-modal-close')?.addEventListener('click', closeModal);
+    backdrop.querySelector('#btn-modal-cancel')?.addEventListener('click', closeModal);
+  }
+
+  global.SounderCheckoutModal = {
+    openUpgradeModal,
+    openPortalModal,
+    closeModal
+  };
+
+  function safeLocalNextPath(raw) {
+    const s = String(raw || '').trim();
+    if (!s || /^https?:\/\//i.test(s) || s.startsWith('//') || s.includes('javascript:')) return '';
+    return /^[a-z0-9._/-]+(\?[a-z0-9=&_%+-]*)?(#[a-z0-9_-]*)?$/i.test(s) ? s : '';
+  }
+
   function initLoginPage() {
     const form = document.getElementById('login-form');
     if (!form || !global.SounderStore) return;
 
     const msg = document.getElementById('login-msg');
+    const intentBanner = document.getElementById('login-intent-banner');
     const demoBtn = document.getElementById('btn-fill-demo');
+
+    const params = new URLSearchParams(global.location.search);
+    const nextTarget = safeLocalNextPath(params.get('next'));
+    if (intentBanner && nextTarget) {
+      const targetTier = nextTarget.includes('upgrade=matriarch')
+        ? 'Matriarchs (3× Share)'
+        : nextTarget.includes('upgrade=dominant_hog')
+          ? 'Dominant Hogs (2× Share)'
+          : null;
+      if (targetTier) {
+        intentBanner.innerHTML = `<strong>Continue to ${esc(targetTier)}:</strong> Sign in below (or click <strong>Fill Demo Account</strong>) to open your verified upgrade flow right away.`;
+        intentBanner.hidden = false;
+      }
+    }
 
     if (demoBtn) {
       demoBtn.addEventListener('click', () => {
@@ -356,7 +524,7 @@
         msg.className = 'alert alert-success';
         msg.textContent = `Welcome back, ${res.user.name}! Opening your Sounder dashboard...`;
       }
-      global.location.href = './dashboard.html';
+      global.location.href = nextTarget ? `./${nextTarget}` : './dashboard.html';
     });
   }
 
@@ -418,24 +586,44 @@
     if (!domBtn && !matBtn) return;
 
     const config = await global.SounderStore.loadConfig();
-    if (!global.SounderStore.isLiveBillingConfigured(config)) return;
-
     const sess = global.SounderStore.getSession();
     const billing = config.billing || {};
-    if (domBtn && billing.dominantCheckoutUrl) {
-      domBtn.href = sess
-        ? global.SounderStore.buildCheckoutUrl(billing.dominantCheckoutUrl, { handle: sess.handle, email: sess.email })
-        : './dashboard.html';
-      domBtn.textContent = 'Upgrade to Dominant Hogs →';
-      if (sess) { domBtn.target = '_blank'; domBtn.rel = 'noopener noreferrer'; }
-    }
-    if (matBtn && billing.matriarchCheckoutUrl) {
-      matBtn.href = sess
-        ? global.SounderStore.buildCheckoutUrl(billing.matriarchCheckoutUrl, { handle: sess.handle, email: sess.email })
-        : './dashboard.html';
-      matBtn.textContent = 'Upgrade to Matriarchs →';
-      if (sess) { matBtn.target = '_blank'; matBtn.rel = 'noopener noreferrer'; }
-    }
+
+    const wireBtn = (btn, tierKey, rawCheckoutUrl) => {
+      if (!btn) return;
+      const liveUrl = sess
+        ? global.SounderStore.buildCheckoutUrl(rawCheckoutUrl, { handle: sess.handle, email: sess.email })
+        : '';
+
+      if (sess && liveUrl) {
+        btn.href = liveUrl;
+        btn.target = '_blank';
+        btn.rel = 'noopener noreferrer';
+      } else if (sess) {
+        btn.href = `./dashboard.html?tab=tiers&upgrade=${tierKey}`;
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          openUpgradeModal({
+            tier: tierKey,
+            user: sess,
+            liveCheckoutUrl: '',
+            onPreviewConfirmed: async (previewTier) => {
+              const userDoc = await global.SounderStore.getCurrentUser();
+              if (userDoc) {
+                userDoc.tier = previewTier;
+                global.SounderStore.saveUserOverride(userDoc);
+              }
+            }
+          });
+        });
+      } else {
+        const nextUrl = encodeURIComponent(`dashboard.html?tab=tiers&upgrade=${tierKey}`);
+        btn.href = `./login.html?next=${nextUrl}`;
+      }
+    };
+
+    wireBtn(domBtn, 'dominant_hog', billing.dominantCheckoutUrl);
+    wireBtn(matBtn, 'matriarch', billing.matriarchCheckoutUrl);
   }
 
   document.addEventListener('DOMContentLoaded', () => {

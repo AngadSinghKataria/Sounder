@@ -930,31 +930,92 @@ async function runBrowserChecks() {
     await regCtx.close();
     console.log('   PASS: Existing & newly signed-up multi-business product isolation verified across Dashboard, Drawer & Directory!');
 
-    // 5d) Tamper-proof Verified Pack Membership + Hosted Checkout URL construction + v8 screenshot
-    console.log('5d) Verifying ?paid=true URL tamper-resistance, checkout URL parameters & capturing v8 Verified Billing screenshot...');
+    // 5d) Real Out-of-the-Box Payment UX (blank checkout URLs): pricing.html intent preservation,
+    //     always-visible Upgrade/Portal buttons, Checkout & Verification Modal, tamper-resistance & v9 screenshots!
+    console.log('5d) Verifying out-of-the-box payment UX, pricing->login->dashboard intent flow, Checkout Modal & v9 screenshots...');
     const billCtx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
     const billPage = await billCtx.newPage();
-    await billPage.goto(rootBase + 'login.html', { waitUntil: 'networkidle' });
+
+    // A) Signed-out click on pricing.html preserves tier intent through login -> lands on 2. Pack Tiers with modal open!
+    await billPage.goto(rootBase + 'pricing.html', { waitUntil: 'networkidle' });
+    await Promise.all([
+      billPage.waitForURL('**/login.html*'),
+      billPage.click('[data-tier-cta="dominant_hog"]')
+    ]);
+    await billPage.waitForSelector('#login-intent-banner:not([hidden])');
+    const intentText = await billPage.locator('#login-intent-banner').textContent();
+    assert.ok(intentText.includes('Dominant Hogs'), `Expected intent banner for Dominant Hogs, got: ${intentText}`);
+
     await billPage.fill('#login-email', 'dev@snoutdev.demo');
     await billPage.fill('#login-password', 'snout-demo-password-2026');
-    await Promise.all([billPage.waitForURL('**/dashboard.html'), billPage.click('#login-form button[type="submit"]')]);
+    await Promise.all([
+      billPage.waitForURL('**/dashboard.html*'),
+      billPage.click('#login-form button[type="submit"]')
+    ]);
     await billPage.waitForSelector('#dash-main:not([hidden])');
+    await billPage.waitForSelector('#sounder-checkout-modal');
+    await assertCleanVisibleCopy(billPage, 'dashboard.html [checkout modal from pricing]');
+    await billPage.click('#btn-modal-close');
 
-    // Attempt URL spoofing ?paid=true&tier=matriarch -> verified membership MUST remain Subordinate Hog!
+    // B) Signed-in click on pricing.html opens Checkout Modal directly right on pricing.html (no confusing redirect!)
+    await billPage.goto(rootBase + 'pricing.html', { waitUntil: 'networkidle' });
+    await billPage.click('[data-tier-cta="matriarch"]');
+    await billPage.waitForSelector('#sounder-checkout-modal');
+    assert.ok(billPage.url().includes('pricing.html'), 'Signed-in Upgrade click on pricing.html must open modal in place');
+    await billPage.click('#btn-modal-close');
+
+    // C) Attempt URL spoofing ?paid=true&tier=matriarch on REAL default config (no mocks!)
     await billPage.goto(rootBase + 'dashboard.html?paid=true&tier=matriarch', { waitUntil: 'networkidle' });
     await billPage.waitForSelector('#dash-main:not([hidden])');
     await billPage.click('.tab-btn[data-tab="billing"]');
-    await billPage.waitForTimeout(200);
+    await billPage.waitForTimeout(250);
     const verifiedHeading = await billPage.locator('#verified-membership-heading').textContent();
     assert.ok(verifiedHeading.includes('Subordinate Hog'), `URL spoofing must NOT grant paid status; got: ${verifiedHeading}`);
 
-    // Verify checkout URL builder appends reference_id & customer_email cleanly
+    // Assert Upgrade & Manage Subscription buttons are ALWAYS VISIBLE out of the box (even with blank config!)
+    const defaultVisibility = await billPage.evaluate(() => ({
+      domHidden: document.getElementById('btn-checkout-dominant')?.hidden,
+      matHidden: document.getElementById('btn-checkout-matriarch')?.hidden,
+      portalHidden: document.getElementById('btn-manage-subscription')?.hidden
+    }));
+    assert.equal(defaultVisibility.domHidden, false, 'Upgrade to Dominant Hogs button must be visible out of the box');
+    assert.equal(defaultVisibility.matHidden, false, 'Upgrade to Matriarchs button must be visible out of the box');
+    assert.equal(defaultVisibility.portalHidden, false, 'Manage Subscription button must be visible out of the box');
+
+    // Capture v9 Screenshot #1: REAL default 2. Pack Tiers (no mocked config!)
+    await billPage.evaluate(() => {
+      const el = document.querySelector('[data-panel="billing"]');
+      if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 76, behavior: 'instant' });
+    });
+    await billPage.waitForTimeout(150);
+    await billPage.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v9-pack-tiers-live.png'), fullPage: false });
+
+    // Click Manage Subscription -> opens friendly portal modal
+    await billPage.click('#btn-manage-subscription');
+    await billPage.waitForSelector('#sounder-portal-modal');
+    await assertCleanVisibleCopy(billPage, 'dashboard.html [portal modal]');
+    await billPage.click('#btn-modal-close');
+
+    // Click Upgrade to Matriarchs -> opens Checkout & Verification Modal -> capture v9 Screenshot #2 -> walk through simulation
+    await billPage.click('#btn-checkout-matriarch');
+    await billPage.waitForSelector('#sounder-checkout-modal');
+    await billPage.waitForTimeout(150);
+    await billPage.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v9-checkout-modal.png'), fullPage: false });
+
+    await billPage.click('#btn-modal-sim-confirm');
+    await billPage.waitForTimeout(600);
+    const simResultText = await billPage.locator('#modal-sim-result').textContent();
+    assert.ok(simResultText.includes('Demo Preview Confirmed'), `Expected demo confirmation message, got: ${simResultText}`);
+    await billPage.click('#btn-modal-close');
+    // Committed verified rank MUST STILL remain Subordinate Hog!
+    assert.ok((await billPage.locator('#verified-membership-heading').textContent()).includes('Subordinate Hog'));
+
+    // D) Verify live configured checkout URLs append reference_id & customer_email cleanly
     const builtCheckout = await billPage.evaluate(() =>
       window.SounderStore.buildCheckoutUrl('https://buy.polar.sh/polar_cl_dom?src=pack', { handle: 'snout-dev', email: 'dev@snoutdev.demo' })
     );
     assert.ok(builtCheckout.includes('src=pack') && builtCheckout.includes('reference_id=snout-dev') && builtCheckout.includes('customer_email=dev%40snoutdev.demo'));
 
-    // Intercept data/config.json with live hosted Polar checkout links to verify rendered Upgrade buttons & capture v8 screenshot
     await billPage.route('**/data/config.json', async (route) => {
       const real = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/config.json'), 'utf8'));
       real.billing = {
@@ -968,31 +1029,19 @@ async function runBrowserChecks() {
     await billPage.reload({ waitUntil: 'networkidle' });
     await billPage.waitForSelector('#dash-main:not([hidden])');
     await billPage.click('.tab-btn[data-tab="billing"]');
-    await billPage.waitForTimeout(250);
+    await billPage.waitForTimeout(200);
     await assertCleanVisibleCopy(billPage, 'dashboard.html [tab=billing live checkout]');
 
     const renderedBilling = await billPage.evaluate(() => ({
       domHref: document.getElementById('btn-checkout-dominant')?.getAttribute('href') || '',
-      domHidden: document.getElementById('btn-checkout-dominant')?.hidden,
       matHref: document.getElementById('btn-checkout-matriarch')?.getAttribute('href') || '',
-      matHidden: document.getElementById('btn-checkout-matriarch')?.hidden,
-      portalHref: document.getElementById('btn-manage-subscription')?.getAttribute('href') || '',
-      portalHidden: document.getElementById('btn-manage-subscription')?.hidden
+      portalHref: document.getElementById('btn-manage-subscription')?.getAttribute('href') || ''
     }));
-    assert.equal(renderedBilling.domHidden, false);
-    assert.equal(renderedBilling.matHidden, false);
-    assert.equal(renderedBilling.portalHidden, false);
     assert.ok(renderedBilling.domHref.includes('reference_id=snout-dev') && renderedBilling.domHref.includes('customer_email=dev%40snoutdev.demo'));
     assert.ok(renderedBilling.matHref.includes('reference_id=snout-dev') && renderedBilling.matHref.includes('customer_email=dev%40snoutdev.demo'));
-
-    await billPage.evaluate(() => {
-      const el = document.querySelector('[data-panel="billing"]');
-      if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 76, behavior: 'instant' });
-    });
-    await billPage.waitForTimeout(150);
-    await billPage.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v8-verified-billing.png'), fullPage: false });
+    assert.equal(renderedBilling.portalHref, 'https://polar.sh/sounder/portal');
     await billCtx.close();
-    console.log('   PASS: ?paid=true tamper-resistance, hosted checkout links & v8 verified billing screenshot passed!');
+    console.log('   PASS: Out-of-the-box payment UX, intent flow, Checkout Modal, tamper-resistance & live URLs verified!');
 
     // 6) Strict Mobile Overflow & Top-Banner Audit across 360x800, 375x812, 390x844
     console.log('6) Auditing ALL 11 pages + 3 dashboard tabs across 360x800, 375x812 & 390x844 mobile viewports...');
@@ -1024,6 +1073,15 @@ async function runBrowserChecks() {
             await mPage.click(`.tab-btn[data-tab="${tab}"]`);
             await mPage.waitForTimeout(150);
             await assertNoLayoutOverflow(mPage, `${tag} [tab=${tab}]`);
+          }
+          // Also verify Checkout Modal has zero overflow on narrow 360px mobile!
+          if (vp.width === 360) {
+            await mPage.click('.tab-btn[data-tab="billing"]');
+            await mPage.click('#btn-checkout-matriarch');
+            await mPage.waitForSelector('#sounder-checkout-modal');
+            await mPage.waitForTimeout(150);
+            await assertNoLayoutOverflow(mPage, `${tag} [checkout modal]`);
+            await mPage.click('#btn-modal-close');
           }
         }
       }

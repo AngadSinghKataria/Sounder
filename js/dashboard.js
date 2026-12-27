@@ -543,10 +543,15 @@
       const portalUrl = String(billingCfg.customerPortalUrl || '').trim();
       if (portalUrl && /^https?:\/\//i.test(portalUrl)) {
         portalBtn.href = portalUrl;
-        portalBtn.hidden = false;
+        portalBtn.target = '_blank';
+        portalBtn.rel = 'noopener noreferrer';
+        portalBtn.dataset.liveUrl = portalUrl;
       } else {
-        portalBtn.hidden = true;
+        portalBtn.href = '#manage-subscription';
+        portalBtn.removeAttribute('target');
+        portalBtn.dataset.liveUrl = '';
       }
+      portalBtn.hidden = false;
     }
 
     const domUrl = Store.buildCheckoutUrl(billingCfg.dominantCheckoutUrl, { handle: currentUser.handle, email: currentUser.email });
@@ -555,26 +560,36 @@
     if (domCheckoutBtn) {
       if (domUrl) {
         domCheckoutBtn.href = domUrl;
-        domCheckoutBtn.hidden = false;
+        domCheckoutBtn.target = '_blank';
+        domCheckoutBtn.rel = 'noopener noreferrer';
+        domCheckoutBtn.dataset.liveUrl = domUrl;
       } else {
-        domCheckoutBtn.hidden = true;
+        domCheckoutBtn.href = '#upgrade-dominant';
+        domCheckoutBtn.removeAttribute('target');
+        domCheckoutBtn.dataset.liveUrl = '';
       }
+      domCheckoutBtn.hidden = false;
     }
 
     if (matCheckoutBtn) {
       if (matUrl) {
         matCheckoutBtn.href = matUrl;
-        matCheckoutBtn.hidden = false;
+        matCheckoutBtn.target = '_blank';
+        matCheckoutBtn.rel = 'noopener noreferrer';
+        matCheckoutBtn.dataset.liveUrl = matUrl;
       } else {
-        matCheckoutBtn.hidden = true;
+        matCheckoutBtn.href = '#upgrade-matriarch';
+        matCheckoutBtn.removeAttribute('target');
+        matCheckoutBtn.dataset.liveUrl = '';
       }
+      matCheckoutBtn.hidden = false;
     }
 
     if (noticeEl) {
       if (liveBilling) {
         noticeEl.innerHTML = '<strong>Automatic Membership Confirmation:</strong> Choose an upgrade button below to complete hosted checkout. Your upgraded pack rank activates automatically across all partner websites as soon as payment is confirmed.';
       } else {
-        noticeEl.innerHTML = '<strong>Interactive Banner Preview:</strong> Live checkout is currently paused in demo mode. Use the preview buttons below to test how each banner size looks on your website — verified pack ranks update automatically once live checkout links are connected.';
+        noticeEl.innerHTML = '<strong>Checkout Preview Mode:</strong> Live checkout links aren’t connected yet. Click any Upgrade button to walk through the verified checkout flow, or add your store links when ready to accept real payments.';
       }
     }
 
@@ -1018,7 +1033,67 @@
       global.location.href = './login.html';
     });
 
+    // Wire Upgrade & Manage Subscription interactive modals when live checkout URLs are not yet connected
+    const wireUpgradeModalTrigger = (btnId, tierKey) => {
+      document.getElementById(btnId)?.addEventListener('click', (e) => {
+        const btn = e.currentTarget;
+        if (btn.dataset.liveUrl) return; // Real hosted checkout link opens directly
+        e.preventDefault();
+        if (global.SounderCheckoutModal) {
+          global.SounderCheckoutModal.openUpgradeModal({
+            tier: tierKey,
+            user: currentUser,
+            liveCheckoutUrl: '',
+            onPreviewConfirmed: async (previewTier) => {
+              currentUser.tier = previewTier;
+              await persistUser(`Previewing ${tierDisplayName(previewTier)} locally (your verified rank stays protected until live payment confirms).`);
+            }
+          });
+        }
+      });
+    };
+    wireUpgradeModalTrigger('btn-checkout-dominant', 'dominant_hog');
+    wireUpgradeModalTrigger('btn-checkout-matriarch', 'matriarch');
+
+    document.getElementById('btn-manage-subscription')?.addEventListener('click', (e) => {
+      const btn = e.currentTarget;
+      if (btn.dataset.liveUrl) return;
+      e.preventDefault();
+      if (global.SounderCheckoutModal) {
+        const verifiedTier = verifiedUserRecord ? (verifiedUserRecord.tier || 'subordinate_hog') : 'subordinate_hog';
+        global.SounderCheckoutModal.openPortalModal({
+          user: currentUser,
+          verifiedTierName: tierDisplayName(verifiedTier)
+        });
+      }
+    });
+
     syncAllViews();
+
+    // Support deep-links from pricing.html (?tab=tiers&upgrade=dominant_hog or #tiers)
+    // NOTE: Never trusts ?paid=true or ?tier=... to modify verified membership!
+    const urlParams = new URLSearchParams(global.location.search);
+    const reqTab = urlParams.get('tab') || (global.location.hash === '#tiers' ? 'tiers' : '');
+    const reqUpgrade = urlParams.get('upgrade');
+    if (reqTab === 'tiers' || reqTab === 'billing' || reqUpgrade) {
+      document.querySelector('.tab-btn[data-tab="billing"]')?.click();
+    }
+    if (reqUpgrade === 'dominant_hog' || reqUpgrade === 'matriarch') {
+      const liveUrl = reqUpgrade === 'matriarch'
+        ? Store.buildCheckoutUrl(configData?.billing?.matriarchCheckoutUrl, { handle: currentUser.handle, email: currentUser.email })
+        : Store.buildCheckoutUrl(configData?.billing?.dominantCheckoutUrl, { handle: currentUser.handle, email: currentUser.email });
+      if (global.SounderCheckoutModal) {
+        global.SounderCheckoutModal.openUpgradeModal({
+          tier: reqUpgrade,
+          user: currentUser,
+          liveCheckoutUrl: liveUrl,
+          onPreviewConfirmed: async (previewTier) => {
+            currentUser.tier = previewTier;
+            await persistUser(`Previewing ${tierDisplayName(previewTier)} locally.`);
+          }
+        });
+      }
+    }
   }
 
   document.addEventListener('DOMContentLoaded', init);

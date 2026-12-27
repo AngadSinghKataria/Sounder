@@ -1652,6 +1652,98 @@ input[type="color"] {
   min-height: 1.3em;
 }
 
+/* Editorial Checkout & Verification Modal */
+.sounder-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483500;
+  background: rgba(31, 27, 22, 0.56);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.sounder-modal-backdrop[hidden] {
+  display: none;
+}
+
+.sounder-modal {
+  width: min(540px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--ivory);
+  border: 2.5px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 6px 6px 0 var(--ink);
+  padding: 24px;
+  color: var(--ink);
+}
+
+.sounder-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: var(--rule);
+}
+
+.verify-steps {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+}
+
+.verify-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: var(--linen);
+  border: var(--rule);
+  font-size: 0.9rem;
+}
+
+.verify-step.active {
+  border-color: var(--brass);
+  background: var(--brass-soft);
+}
+
+.verify-step.done {
+  border-color: var(--pine);
+  background: var(--pine-soft);
+}
+
+.verify-step-badge {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--ivory);
+  border: 2px solid var(--ink);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 0.78rem;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.verify-step.done .verify-step-badge {
+  background: var(--pine);
+  color: var(--ivory);
+}
+
+.sounder-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 18px;
+}
+
 /* Tactile 3D Category Selector Chips */
 .category-chip-grid {
   display: flex;
