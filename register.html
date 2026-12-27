@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Register — Join the Sounder Wild Boar Pack</title>
+  <title>Join Free — Create Your Sounder Pack Account</title>
   <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" type="image/svg+xml" href="./assets/img/favicon.svg" />
 
@@ -18,7 +18,7 @@
       <a class="brand-logo" href="./index.html">
         <span class="brand-badge"><img src="./assets/img/boar.svg" alt="Sounder Boar" width="32" height="32" /></span>
         <span>Sounder</span>
-        <span class="brand-tag">$0 STATIC</span>
+        <span class="brand-tag">WILD PACK</span>
       </a>
       <nav aria-label="Primary navigation">
         <ul class="nav-links">
@@ -26,7 +26,7 @@
           <li><a href="./directory.html">Pack Directory</a></li>
           <li><a href="./pricing.html">Boar Tiers</a></li>
           <li><a href="./demo-host.html">Live Demo</a></li>
-          <li><a href="./docs.html">Docs</a></li>
+          <li><a href="./docs.html">Setup Guide</a></li>
         </ul>
       </nav>
       <div class="nav-actions">
@@ -47,8 +47,8 @@
       <div class="comic-card comic-card-emerald">
         <div style="text-align:center;margin-bottom:18px;">
           <img src="./assets/img/party.svg" alt="Join Sounder" width="60" height="60" />
-          <h1 style="font-size:2rem;margin:8px 0 4px;">Create Your Wild Boar Pack Account</h1>
-          <p class="form-help">Creates your own salted PBKDF2-SHA256 editable JSON file instantly in your browser — add unlimited startups!</p>
+          <h1 style="font-size:2rem;margin:8px 0 4px;">Join the Wild Boar Pack Free!</h1>
+          <p class="form-help">Create your account in under a minute and promote all your websites and shops from one easy dashboard.</p>
         </div>
 
         <div id="register-msg" hidden></div>
@@ -60,67 +60,64 @@
               <input type="text" id="reg-name" required placeholder="e.g. Arya Pines" />
             </div>
             <div class="form-field">
-              <label for="reg-handle">JSON File Handle (<code>&lt;handle&gt;.json</code>)</label>
+              <label for="reg-handle">Account Username</label>
               <input type="text" id="reg-handle" required placeholder="e.g. arya-pines" />
             </div>
             <div class="form-field">
               <label for="reg-email">Email Address</label>
-              <input type="email" id="reg-email" required placeholder="you@indieapp.dev" />
+              <input type="email" id="reg-email" required placeholder="you@mybusiness.com" />
             </div>
             <div class="form-field">
-              <label for="reg-password">Password (hashed via PBKDF2-SHA256)</label>
+              <label for="reg-password">Create a Password</label>
               <input type="password" id="reg-password" required minlength="6" placeholder="At least 6 characters" />
             </div>
           </div>
 
           <div class="form-field">
-            <label for="reg-tier">Starting Wild Boar Tier</label>
+            <label for="reg-tier">Choose Your Starting Tier</label>
             <select id="reg-tier">
-              <option value="subordinate_hog" selected>Subordinate Hog — Free Forever (1× weight, ~36px strip)</option>
-              <option value="dominant_hog">Dominant Hogs — Preview / PayPal ($9/mo or $89 once, 1.2× weight, ~48px + Offerings)</option>
-              <option value="matriarch">Matriarchs — Preview / PayPal ($19/mo or $189 once, 1.3× weight, ~64px + Ad Space)</option>
+              <option value="subordinate_hog" selected>Subordinate Hog — Free Forever (1× share, slim strip)</option>
+              <option value="dominant_hog">Dominant Hogs — Preview / PayPal ($9/mo or $89 once, 1.2× share + Products)</option>
+              <option value="matriarch">Matriarchs — Preview / PayPal ($19/mo or $189 once, 1.3× share + Sponsor Spot)</option>
             </select>
           </div>
 
-          <hr style="border:none;border-top:2px dashed var(--ink);margin:18px 0;" />
-          <h3 style="margin-bottom:10px;">Your First Website / Startup (Add More Anytime in Dashboard!)</h3>
+          <hr style="border:none;border-top:1.5px dashed rgba(139,92,246,0.22);margin:18px 0;" />
+          <h3 style="margin-bottom:10px;">Your First Website or Business (Add More Anytime!)</h3>
 
           <div class="form-grid">
             <div class="form-field">
-              <label for="reg-co-name">Startup Name</label>
-              <input type="text" id="reg-co-name" required placeholder="e.g. OakDB Studio" />
+              <label for="reg-co-name">Business Name</label>
+              <input type="text" id="reg-co-name" required placeholder="e.g. Sunny Bakery Studio" />
             </div>
             <div class="form-field">
-              <label for="reg-co-url">Website URL</label>
-              <input type="url" id="reg-co-url" required placeholder="https://oakdb.demo" />
+              <label for="reg-co-url">Website Link</label>
+              <input type="url" id="reg-co-url" required placeholder="https://sunnybakery.demo" />
             </div>
           </div>
 
           <div class="form-grid">
             <div class="form-field">
-              <label for="reg-co-cat">Category</label>
+              <label for="reg-co-cat">Business Category</label>
               <select id="reg-co-cat">
-                <option value="Developer Tools">Developer Tools</option>
-                <option value="SaaS & Productivity">SaaS &amp; Productivity</option>
+                <option value="Business & Productivity">Business &amp; Productivity</option>
                 <option value="Design & Creative">Design &amp; Creative</option>
-                <option value="AI & Automation">AI &amp; Automation</option>
                 <option value="Marketing & Growth">Marketing &amp; Growth</option>
-                <option value="Indie Games & Media">Indie Games &amp; Media</option>
-                <option value="Commerce & Payments">Commerce &amp; Payments</option>
-                <option value="Education & Docs">Education &amp; Docs</option>
+                <option value="Payments & Finance">Payments &amp; Finance</option>
+                <option value="Developer Tools">Developer Tools</option>
               </select>
             </div>
             <div class="form-field">
-              <label for="reg-co-tagline">Punchy Tagline</label>
-              <input type="text" id="reg-co-tagline" required placeholder="Lightning-fast browser SQLite explorer for indies." />
+              <label for="reg-co-tagline">Short Catchy Headline</label>
+              <input type="text" id="reg-co-tagline" required placeholder="Fresh handmade sourdough boxes shipped every Friday." />
             </div>
           </div>
 
-          <button type="submit" class="btn btn-lg btn-primary" style="width:100%;margin-top:10px;">Create Account &amp; Open Dashboard →</button>
+          <button type="submit" class="btn btn-lg btn-primary" style="width:100%;margin-top:10px;">Create Free Account &amp; Open Dashboard →</button>
         </form>
 
         <p style="text-align:center;margin:16px 0 0;font-weight:700;">
-          Already in the Sounder? <a href="./login.html">Log in here</a>
+          Already have an account? <a href="./login.html">Log in here</a>
         </p>
       </div>
     </div>

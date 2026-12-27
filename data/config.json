@@ -1,7 +1,7 @@
 {
   "site": {
     "name": "Sounder",
-    "tagline": "The wild boar pack that cross-promotes indie startups — $0 backend forever.",
+    "tagline": "The wild boar cross-promotion pack that helps small businesses and creators grow together.",
     "publicBaseUrl": "https://angadsinghkataria.github.io/Sounder/",
     "contactEmail": "hello@sounder.demo",
     "repositoryUrl": "https://github.com/AngadSinghKataria/Sounder"
@@ -11,6 +11,7 @@
     "dominant_hog": 1.2,
     "matriarch": 1.3
   },
+  "defaultRotateIntervalSec": 7,
   "tiers": {
     "subordinate_hog": {
       "id": "subordinate_hog",
@@ -27,13 +28,13 @@
       "priceOneTime": "Free forever",
       "accentColor": "#1F7A4C",
       "badgeIcon": "boar.svg",
-      "summary": "Slim ~36px compact cross-promo strip for bootstrapped makers joining the Sounder for free.",
+      "summary": "A neat, slim banner strip for small businesses and creators joining the Sounder pack for free.",
       "features": [
-        "Weight 1× in weighted pack rotation",
-        "~36px slim compact strip banner",
-        "Company badge, name, single tagline & standard CTA",
-        "Light / Dark / Auto theme support",
-        "Unlimited websites under one editable JSON file"
+        "1× rotation share across partner websites",
+        "Slim, lightweight top or bottom banner strip",
+        "Your business icon, name, tagline & link button",
+        "Light, dark, or automatic color matching",
+        "Add multiple websites under one account"
       ],
       "paypalOneTimeUrl": null,
       "paypalSubscriptionUrl": null
@@ -53,12 +54,12 @@
       "priceOneTime": "$89 one-time pass",
       "accentColor": "#FF5A5F",
       "badgeIcon": "trophy.svg",
-      "summary": "Medium ~48px enhanced banner with 1.2× exposure weight, perk pill, custom CTA, and hover Products & Services drawer.",
+      "summary": "A taller, colorful medium banner with 1.2× visibility, a special offer badge, custom button label, and a hover showcase for up to 3 products or services.",
       "features": [
-        "Weight 1.2× weighted rotation probability",
-        "~48px richer enhanced banner with custom brand accent",
-        "Wild boar tusk badge, perk/deal pill & custom CTA label",
-        "Prev/Next rotation arrows & competitor/category exclusions",
+        "1.2× boosted rotation share across the pack",
+        "Medium banner with your own brand accent color",
+        "Special deal badge & custom call-to-action button",
+        "Next/Previous arrows & category targeting controls",
         "Hover/tap Products & Services drawer (up to 3 items)"
       ],
       "paypalOneTimeUrl": "https://www.paypal.com/ncp/payment/SOUNDER_DOMINANT_HOG_ONETIME",
@@ -79,13 +80,13 @@
       "priceOneTime": "$189 one-time pass",
       "accentColor": "#FFB703",
       "badgeIcon": "crown.svg",
-      "summary": "Biggest ~64px spotlight banner with 1.3× weight, animated golden crown, A/B/C taglines, 4 offerings & self-sold Sponsor / Ad Space!",
+      "summary": "Our largest spotlight banner with 1.3× top visibility, animated crown badge, rotating headlines, 4 product cards, and your own sponsor ad spot where you keep 100%.",
       "features": [
-        "Weight 1.3× highest weighted rotation probability",
-        "~64px bold spotlight banner with animated golden crown & custom fonts/colors",
-        "Full hover/tap Entity Showcase Drawer (up to 4 Products & Services)",
-        "Self-Sold Sponsor Ad OR Open 'Advertise Here' Ad Space slot (keep 100%)",
-        "A/B/C tagline rotation, host announcements, wildcard hidePaths & delay/scroll rules"
+        "1.3× highest rotation share across the pack",
+        "Largest spotlight banner with animated golden crown & custom style",
+        "Hover/tap Showcase Drawer for up to 4 Products & Services",
+        "Your own Sponsor Ad Spot or 'Advertise Here' box (keep 100%)",
+        "Rotate up to 3 headlines, share announcements & hide on checkout pages"
       ],
       "paypalOneTimeUrl": "https://www.paypal.com/ncp/payment/SOUNDER_MATRIARCH_ONETIME",
       "paypalSubscriptionUrl": "https://www.paypal.com/webapps/billing/plans/subscribe?plan_id=P-SOUNDER_MATRIARCH_MONTHLY"
@@ -93,12 +94,9 @@
   },
   "categories": [
     "Developer Tools",
-    "SaaS & Productivity",
+    "Business & Productivity",
     "Design & Creative",
-    "AI & Automation",
     "Marketing & Growth",
-    "Indie Games & Media",
-    "Commerce & Payments",
-    "Education & Docs"
+    "Payments & Finance"
   ]
 }

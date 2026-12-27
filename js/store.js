@@ -1,5 +1,5 @@
 /**
- * SounderStore — Zero-Backend Static Data, Web Crypto Auth & Editable Per-User JSON Layer
+ * SounderStore — Client-side data, auth & local activity layer.
  * Uses strictly relative paths (./data/...) so the site works seamlessly at root `/`
  * AND under GitHub Pages project subpaths like `/Sounder/`.
  */
@@ -49,8 +49,9 @@
       _configCache = {
         site: { name: 'Sounder', publicBaseUrl: 'https://angadsinghkataria.github.io/Sounder/' },
         tierWeights: { subordinate_hog: 1, dominant_hog: 1.2, matriarch: 1.3 },
+        defaultRotateIntervalSec: 7,
         tiers: DEFAULT_TIERS,
-        categories: ['Developer Tools', 'SaaS & Productivity', 'Design & Creative', 'Marketing & Growth']
+        categories: ['Developer Tools', 'Business & Productivity', 'Design & Creative', 'Marketing & Growth', 'Payments & Finance']
       };
     }
     return _configCache;
@@ -124,7 +125,7 @@
     return list;
   }
 
-  /* ================= Web Crypto PBKDF2-SHA256 Auth ================= */
+  /* ================= Client-Side Salted Password Verification ================= */
   function generateSaltHex(byteLen = 16) {
     const bytes = new Uint8Array(byteLen);
     global.crypto.getRandomValues(bytes);
@@ -199,11 +200,11 @@
     const users = await loadAllUsers();
     const user = users.find(u => String(u.email || '').trim().toLowerCase() === normalized);
     if (!user) {
-      return { ok: false, error: 'No Sounder account matches that email. Try founder@sounder.demo or register a new pack account.' };
+      return { ok: false, error: 'We could not find an account with that email. Try the demo account or create a free account.' };
     }
     const valid = await verifyPassword(String(password || ''), user.auth);
     if (!valid) {
-      return { ok: false, error: 'Incorrect password. Demo founder password is sounder-demo-pass.' };
+      return { ok: false, error: 'That password did not match. For the demo account, use sounder-demo-pass.' };
     }
     setSession(user);
     return { ok: true, user };
@@ -225,14 +226,14 @@
 
     if (!cleanName || cleanName.length < 2) return { ok: false, error: 'Please enter your name (at least 2 characters).' };
     if (!cleanEmail || !cleanEmail.includes('@')) return { ok: false, error: 'Please enter a valid email address.' };
-    if (!password || password.length < 6) return { ok: false, error: 'Password must be at least 6 characters.' };
+    if (!password || password.length < 6) return { ok: false, error: 'Please pick a password with at least 6 characters.' };
 
     const users = await loadAllUsers();
     if (users.some(u => u.email.toLowerCase() === cleanEmail)) {
       return { ok: false, error: 'An account with this email already exists. Try logging in instead.' };
     }
     if (users.some(u => u.handle.toLowerCase() === cleanHandle)) {
-      return { ok: false, error: `The handle "${cleanHandle}" is already taken. Pick another handle.` };
+      return { ok: false, error: `That username "${cleanHandle}" is already taken. Try adding a number or word.` };
     }
 
     const salt = generateSaltHex(16);
@@ -245,7 +246,7 @@
         slug: slugify(firstCompany.name),
         name: firstCompany.name.trim(),
         url: firstCompany.url.trim(),
-        category: firstCompany.category || 'SaaS & Productivity',
+        category: firstCompany.category || 'Business & Productivity',
         tagline: firstCompany.tagline || `${firstCompany.name.trim()} — proud member of the Sounder pack.`,
         taglines: [firstCompany.tagline || `${firstCompany.name.trim()} — proud member of the Sounder pack.`],
         logo: firstCompany.logo || 'boar.svg',
@@ -259,7 +260,7 @@
       handle: cleanHandle,
       name: cleanName,
       email: cleanEmail,
-      role: 'Indie Maker',
+      role: 'Business Owner',
       avatar: 'boar.svg',
       tier: chosenTier,
       createdAt: new Date().toISOString(),
@@ -281,15 +282,18 @@
     const tagline = String(co.tagline || (Array.isArray(co.taglines) && co.taglines[0]) || '').trim();
     const taglines = Array.isArray(co.taglines) && co.taglines.length
       ? co.taglines.map(t => String(t || '').trim()).filter(Boolean).slice(0, 3)
-      : (tagline ? [tagline] : ['Built by an indie maker in the Sounder pack.']);
+      : (tagline ? [tagline] : ['Proud member of the Sounder cross-promotion pack.']);
+
+    const rot = Number(co.bannerConfig?.rotateIntervalSec);
+    const rotateIntervalSec = Number.isFinite(rot) && rot >= 1 && rot <= 60 ? rot : 7;
 
     return {
       id: co.id || `co_${Date.now().toString(36)}`,
       slug: slugify(co.slug || co.name || 'company'),
-      name: String(co.name || 'Untitled Startup').trim(),
+      name: String(co.name || 'Untitled Business').trim(),
       url: String(co.url || 'https://example.com').trim(),
       logo: ALLOWED_LOGOS.includes(co.logo) ? co.logo : 'boar.svg',
-      category: String(co.category || 'Developer Tools'),
+      category: String(co.category || 'Business & Productivity'),
       status: co.status === 'paused' ? 'paused' : 'active',
       tagline: taglines[0],
       taglines,
@@ -320,6 +324,8 @@
         accentColor: /^#[0-9a-fA-F]{6}$/.test(co.bannerConfig?.accentColor || '') ? co.bannerConfig.accentColor : '#FF5A5F',
         bgColor: /^#[0-9a-fA-F]{6}$/.test(co.bannerConfig?.bgColor || '') ? co.bannerConfig.bgColor : '#FFF8E7',
         fontStyle: ['fredoka', 'bangers', 'nunito'].includes(co.bannerConfig?.fontStyle) ? co.bannerConfig.fontStyle : 'fredoka',
+        selectedCategories: Array.isArray(co.bannerConfig?.selectedCategories) ? co.bannerConfig.selectedCategories.filter(Boolean) : [],
+        rotateIntervalSec,
         excludeCategories: Array.isArray(co.bannerConfig?.excludeCategories) ? co.bannerConfig.excludeCategories.filter(Boolean) : [],
         excludeCompanies: Array.isArray(co.bannerConfig?.excludeCompanies) ? co.bannerConfig.excludeCompanies.filter(Boolean) : [],
         hidePaths: Array.isArray(co.bannerConfig?.hidePaths) ? co.bannerConfig.hidePaths.filter(Boolean) : [],
@@ -331,57 +337,9 @@
     };
   }
 
-  function validateUserSchema(doc) {
-    const errors = [];
-    if (!doc || typeof doc !== 'object' || Array.isArray(doc)) {
-      return { valid: false, errors: ['Root JSON value must be an object.'] };
-    }
-    if (!doc.handle || typeof doc.handle !== 'string' || !/^[a-z0-9-]+$/i.test(doc.handle)) {
-      errors.push('"handle" must be a non-empty alphanumeric/hyphen string.');
-    }
-    if (!doc.name || typeof doc.name !== 'string') {
-      errors.push('"name" must be a non-empty string.');
-    }
-    if (!doc.email || typeof doc.email !== 'string' || !doc.email.includes('@')) {
-      errors.push('"email" must be a valid email address.');
-    }
-    if (!VALID_TIERS.includes(doc.tier)) {
-      errors.push(`"tier" must be one of: ${VALID_TIERS.join(', ')}.`);
-    }
-    if ('password' in doc) {
-      errors.push('Plaintext "password" field is forbidden! Only salted PBKDF2-SHA256 "auth" hash objects are permitted.');
-    }
-    if (!doc.auth || typeof doc.auth !== 'object' || !doc.auth.salt || !doc.auth.passwordHash) {
-      errors.push('"auth" must include "salt" and "passwordHash" (PBKDF2-SHA256).');
-    }
-    if (!Array.isArray(doc.companies)) {
-      errors.push('"companies" must be an array.');
-    } else {
-      doc.companies.forEach((co, idx) => {
-        if (!co || typeof co !== 'object') {
-          errors.push(`companies[${idx}] must be an object.`);
-          return;
-        }
-        if (!co.name) errors.push(`companies[${idx}].name is required.`);
-        if (!co.url || !/^https?:\/\//i.test(co.url)) {
-          errors.push(`companies[${idx}].url must start with http:// or https://.`);
-        }
-        if (co.offerings && (!Array.isArray(co.offerings) || co.offerings.length > 4)) {
-          errors.push(`companies[${idx}].offerings must be an array of at most 4 items.`);
-        }
-      });
-    }
-    return { valid: errors.length === 0, errors };
-  }
-
-  function cleanUserForExport(doc) {
-    const copy = structuredClone(doc);
-    delete copy._sourceFile;
-    return copy;
-  }
-
   function saveUserOverride(userDoc) {
-    const clean = cleanUserForExport(userDoc);
+    const clean = structuredClone(userDoc);
+    delete clean._sourceFile;
     const overlay = getUsersOverlay();
     overlay[clean.handle.toLowerCase()] = clean;
     saveUsersOverlay(overlay);
@@ -392,58 +350,7 @@
     return clean;
   }
 
-  async function resetUserOverride(handle) {
-    const overlay = getUsersOverlay();
-    delete overlay[handle.toLowerCase()];
-    saveUsersOverlay(overlay);
-    const users = await loadAllUsers();
-    const restored = users.find(u => u.handle.toLowerCase() === handle.toLowerCase()) || null;
-    if (restored) setSession(restored);
-    return restored;
-  }
-
-  /* ================= Editable Local File Workflow ================= */
-  function downloadJsonFile(userDoc) {
-    const clean = cleanUserForExport(userDoc);
-    const filename = `${clean.handle}.json`;
-    const content = JSON.stringify(clean, null, 2) + '\n';
-    const blob = new Blob([content], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    return { method: 'download', filename };
-  }
-
-  async function saveToLocalFile(userDoc) {
-    const clean = cleanUserForExport(userDoc);
-    const filename = `${clean.handle}.json`;
-    const content = JSON.stringify(clean, null, 2) + '\n';
-
-    if (typeof global.showSaveFilePicker === 'function') {
-      try {
-        const handle = await global.showSaveFilePicker({
-          suggestedName: filename,
-          types: [{ description: 'Sounder User JSON', accept: { 'application/json': ['.json'] } }]
-        });
-        const writable = await handle.createWritable();
-        await writable.write(content);
-        await writable.close();
-        return { method: 'fs-api', filename };
-      } catch (err) {
-        if (err && err.name === 'AbortError') {
-          return { method: 'cancelled', filename };
-        }
-      }
-    }
-    return downloadJsonFile(clean);
-  }
-
-  /* ================= Host-Local Interaction Analytics ================= */
+  /* ================= Local Session Activity ================= */
   function getLocalStats() {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.LOCAL_STATS);
@@ -512,23 +419,10 @@
     return getLocalStats();
   }
 
-  function exportLocalStatsJson() {
-    const stats = getLocalStats();
-    const blob = new Blob([JSON.stringify(stats, null, 2) + '\n'], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'sounder-local-analytics.json';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
   function exportLocalStatsCsv() {
     const stats = getLocalStats();
     const rows = [
-      ['company_slug', 'company_name', 'tier', 'impressions', 'clicks', 'offering_clicks', 'sponsor_clicks', 'drawer_opens', 'ctr_pct']
+      ['business_slug', 'business_name', 'tier', 'views', 'clicks', 'offering_clicks', 'sponsor_clicks', 'drawer_opens', 'click_rate_pct']
     ];
     for (const [slug, r] of Object.entries(stats.byCompany)) {
       const ctr = r.impressions > 0 ? ((r.clicks / r.impressions) * 100).toFixed(2) : '0.00';
@@ -549,7 +443,7 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'sounder-local-analytics.csv';
+    a.download = 'sounder-banner-activity.csv';
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -573,16 +467,10 @@
     login,
     register,
     normalizeCompany,
-    validateUserSchema,
-    cleanUserForExport,
     saveUserOverride,
-    resetUserOverride,
-    downloadJsonFile,
-    saveToLocalFile,
     getLocalStats,
     recordLocalEvent,
     clearLocalStats,
-    exportLocalStatsJson,
     exportLocalStatsCsv,
     slugify
   };

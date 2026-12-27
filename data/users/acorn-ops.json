@@ -3,15 +3,15 @@
   "handle": "acorn-ops",
   "name": "Samira Chen",
   "email": "samira@acornops.demo",
-  "role": "Reliability Engineer",
+  "role": "Automation Founder",
   "avatar": "acorn.svg",
   "tier": "dominant_hog",
   "createdAt": "2026-11-08T16:40:00Z",
   "auth": {
     "hashAlgo": "PBKDF2-SHA256",
     "iterations": 100000,
-    "salt": "76c82acffbcb893c51927d004832766b",
-    "passwordHash": "a3809f7603d776a061b5c6b155c816e41686b85d734e77d4d713b839660e5374"
+    "salt": "964b05e6af0ccefe37ff88a83eb66b7f",
+    "passwordHash": "55ce78530f3c796bfff508c1935e27a37985d6d2039ee7ee14918489c09c6079"
   },
   "companies": [
     {
@@ -22,31 +22,31 @@
       "logo": "acorn.svg",
       "category": "Developer Tools",
       "status": "active",
-      "tagline": "Dead-man switches & scheduled webhook triggers that never silently fail.",
+      "tagline": "Automated task monitors & scheduled reminders that never silently miss a beat.",
       "taglines": [
-        "Dead-man switches & scheduled webhook triggers that never silently fail."
+        "Automated task monitors & scheduled reminders that never silently miss a beat."
       ],
       "perk": "10 monitors free",
-      "ctaLabel": "Monitor Jobs",
+      "ctaLabel": "Monitor Tasks",
       "badgeText": "DOMINANT HOG",
       "offerings": [
         {
-          "title": "Heartbeat Watch",
-          "subtitle": "Alert if a backup skips a beat",
+          "title": "Backup Watchdog",
+          "subtitle": "Alert if a nightly backup slips",
           "price": "Free tier",
           "url": "https://acorncron.demo/heartbeat",
           "tag": "Product"
         },
         {
-          "title": "HTTP Cron Scheduler",
-          "subtitle": "Retry-safe webhook dispatch",
+          "title": "Task Scheduler",
+          "subtitle": "Reliable recurring web triggers",
           "price": "$9/mo",
           "url": "https://acorncron.demo/scheduler",
           "tag": "Product"
         },
         {
-          "title": "Slack On-Call Bot",
-          "subtitle": "Ack & snooze from chat",
+          "title": "Team Chat Alerts",
+          "subtitle": "Acknowledge & snooze from chat",
           "price": "$14/mo",
           "url": "https://acorncron.demo/slack",
           "tag": "Product"
@@ -67,6 +67,67 @@
         "accentColor": "#1F7A4C",
         "bgColor": "#FFF8E7",
         "fontStyle": "fredoka",
+        "selectedCategories": [],
+        "rotateIntervalSec": 7,
+        "excludeCategories": [],
+        "excludeCompanies": [],
+        "hidePaths": [],
+        "delayMs": 0,
+        "scrollPx": 0,
+        "announcement": "",
+        "sponsorBarUrl": ""
+      }
+    },
+    {
+      "id": "co_acorn_boost",
+      "slug": "acorn-boost",
+      "name": "Acorn Boost",
+      "url": "https://acornboost.demo",
+      "logo": "megaphone.svg",
+      "category": "Marketing & Growth",
+      "status": "active",
+      "tagline": "Simple referral rewards & newsletter shoutout swaps for growing creators.",
+      "taglines": [
+        "Simple referral rewards & newsletter shoutout swaps for growing creators."
+      ],
+      "perk": "Free 500 referrals",
+      "ctaLabel": "Grow Referrals",
+      "badgeText": "DOMINANT HOG",
+      "offerings": [
+        {
+          "title": "Referral Link Kit",
+          "subtitle": "Reward fans for sharing your site",
+          "price": "$12/mo",
+          "url": "https://acornboost.demo/referrals",
+          "tag": "Product"
+        },
+        {
+          "title": "Newsletter Swaps",
+          "subtitle": "Match with similar creator lists",
+          "price": "Included",
+          "url": "https://acornboost.demo/swaps",
+          "tag": "Feature"
+        }
+      ],
+      "adSlot": {
+        "mode": "open",
+        "sponsorName": "",
+        "headline": "",
+        "ctaLabel": "",
+        "url": "",
+        "rate": "",
+        "bookingUrl": ""
+      },
+      "bannerConfig": {
+        "position": "top",
+        "theme": "light",
+        "accentColor": "#1F7A4C",
+        "bgColor": "#FFF8E7",
+        "fontStyle": "fredoka",
+        "selectedCategories": [
+          "Marketing & Growth"
+        ],
+        "rotateIntervalSec": 7,
         "excludeCategories": [],
         "excludeCompanies": [],
         "hidePaths": [],

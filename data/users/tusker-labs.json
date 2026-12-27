@@ -3,15 +3,15 @@
   "handle": "tusker-labs",
   "name": "Priya Rao",
   "email": "priya@tuskerlabs.demo",
-  "role": "DevOps Toolsmith",
+  "role": "Cloud & Uptime Maker",
   "avatar": "trophy.svg",
   "tier": "dominant_hog",
   "createdAt": "2026-11-02T11:00:00Z",
   "auth": {
     "hashAlgo": "PBKDF2-SHA256",
     "iterations": 100000,
-    "salt": "373322cbe7179af2825cc62fce276932",
-    "passwordHash": "ff206bab262c441651ee987292a88e46b0d5b81502a8d00ad526e1ff5ca00a54"
+    "salt": "ac82e251b7db63fa8ae665c3e77e0776",
+    "passwordHash": "4f5f6cf3afaeb406f472f5664c446622a7e9e324bef513ac3318f6666bd79539"
   },
   "companies": [
     {
@@ -22,31 +22,31 @@
       "logo": "trophy.svg",
       "category": "Developer Tools",
       "status": "active",
-      "tagline": "Blazing-fast ARM build runners that charge half of big-cloud CI minutes.",
+      "tagline": "Blazing-fast build runners that cut your team’s cloud build bill in half.",
       "taglines": [
-        "Blazing-fast ARM build runners that charge half of big-cloud CI minutes."
+        "Blazing-fast build runners that cut your team’s cloud build bill in half."
       ],
       "perk": "1,000 free build mins",
-      "ctaLabel": "Speed Up CI",
+      "ctaLabel": "Speed Up Builds",
       "badgeText": "DOMINANT HOG",
       "offerings": [
         {
-          "title": "ARM64 Runners",
-          "subtitle": "Drop-in GitHub Actions swap",
+          "title": "Fast Cloud Runners",
+          "subtitle": "Drop-in speed boost for projects",
           "price": "$0.003/min",
           "url": "https://tuskerci.demo/arm",
           "tag": "Product"
         },
         {
-          "title": "Shared Cache Vault",
-          "subtitle": "Instant Docker & npm cache",
+          "title": "Instant Build Cache",
+          "subtitle": "Skip waiting on repeat builds",
           "price": "$15/mo",
           "url": "https://tuskerci.demo/cache",
           "tag": "Product"
         },
         {
-          "title": "Pipeline Migration",
-          "subtitle": "We halve your CI bill in 1 day",
+          "title": "Speed Tune-Up",
+          "subtitle": "We halve your build time in 1 day",
           "price": "$199 once",
           "url": "https://tuskerci.demo/migrate",
           "tag": "Service"
@@ -67,9 +67,12 @@
         "accentColor": "#FF5A5F",
         "bgColor": "#FFF8E7",
         "fontStyle": "fredoka",
-        "excludeCategories": [
-          "Crypto"
+        "selectedCategories": [
+          "Developer Tools",
+          "Business & Productivity"
         ],
+        "rotateIntervalSec": 7,
+        "excludeCategories": [],
         "excludeCompanies": [],
         "hidePaths": [],
         "delayMs": 0,
@@ -84,26 +87,26 @@
       "name": "Snout Ping",
       "url": "https://snoutping.demo",
       "logo": "megaphone.svg",
-      "category": "SaaS & Productivity",
+      "category": "Business & Productivity",
       "status": "active",
-      "tagline": "Cute, loud uptime alerts via SMS, Slack & Discord before your users notice.",
+      "tagline": "Friendly website uptime alerts via text, Slack & email before customers notice.",
       "taglines": [
-        "Cute, loud uptime alerts via SMS, Slack & Discord before your users notice."
+        "Friendly website uptime alerts via text, Slack & email before customers notice."
       ],
       "perk": "30% off annual plan",
       "ctaLabel": "Start Pinging",
       "badgeText": "DOMINANT HOG",
       "offerings": [
         {
-          "title": "30s Global Checks",
-          "subtitle": "18 woodland edge regions",
+          "title": "30-Second Site Checks",
+          "subtitle": "18 global monitoring regions",
           "price": "$7/mo",
           "url": "https://snoutping.demo/checks",
           "tag": "Product"
         },
         {
           "title": "Public Status Pages",
-          "subtitle": "Custom domain + RSS feed",
+          "subtitle": "Branded status page for customers",
           "price": "Included",
           "url": "https://snoutping.demo/status",
           "tag": "Product"
@@ -124,6 +127,8 @@
         "accentColor": "#2EC4B6",
         "bgColor": "#FFF8E7",
         "fontStyle": "fredoka",
+        "selectedCategories": [],
+        "rotateIntervalSec": 7,
         "excludeCategories": [],
         "excludeCompanies": [],
         "hidePaths": [],

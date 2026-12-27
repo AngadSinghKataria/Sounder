@@ -1,7 +1,7 @@
 /**
- * SounderApp — Shared UI behaviors for public pages, interactive 3-Tier Banner &
- * 100-Spin Weighted Probability Simulator, Startup Marquee, Directory, Pricing,
- * and Auth pages (login/register).
+ * SounderApp — Friendly shared interactions for Sounder's public pages,
+ * 3-Tier Banner Showcase & Spin Demo, Partner Marquee, Directory, Pricing,
+ * and Login / Sign-Up forms.
  */
 (function (global) {
   'use strict';
@@ -37,21 +37,16 @@
       });
     }
 
-    // Update auth nav buttons when logged in
     if (global.SounderStore) {
       const sess = global.SounderStore.getSession();
       const authSlot = document.getElementById('nav-auth-slot');
       const mobileAuthSlot = document.getElementById('mobile-auth-slot');
       if (sess) {
         if (authSlot) {
-          authSlot.innerHTML = `
-            <a class="btn btn-sm btn-gold" href="./dashboard.html">Dashboard (${esc(sess.handle)})</a>
-          `;
+          authSlot.innerHTML = `<a class="btn btn-sm btn-gold" href="./dashboard.html">Dashboard (${esc(sess.handle)})</a>`;
         }
         if (mobileAuthSlot) {
-          mobileAuthSlot.innerHTML = `
-            <a class="btn btn-gold" href="./dashboard.html">Open Dashboard (${esc(sess.handle)})</a>
-          `;
+          mobileAuthSlot.innerHTML = `<a class="btn btn-gold" href="./dashboard.html">Open Dashboard (${esc(sess.handle)})</a>`;
         }
       }
     }
@@ -62,11 +57,11 @@
     const mascot = document.getElementById('boar-mascot-trigger');
     if (!bubble) return;
     const lines = [
-      'Oink! Matriarchs get 1.3× weight & self-sold sponsor slots!',
-      '$0 server cost forever — just pure HTML, CSS, JS & editable JSON!',
-      'Hover any Dominant or Matriarch bar to open its Products Showcase!',
-      'One Sounder account = unlimited indie websites in one JSON file!',
-      'Host on GitHub Pages in 30 seconds with zero build step!'
+      'Oink! Matriarchs get 1.3× visibility & keep 100% of sponsor ad spots!',
+      'Paste one simple line on your website — partner businesses rotate automatically!',
+      'Pick the exact business categories you want shown on your banner!',
+      'Hover any Dominant or Matriarch bar to see their products & special deals!',
+      'Promote all your websites & shops from one simple Sounder account!'
     ];
     let idx = 0;
     const cycle = () => {
@@ -74,11 +69,7 @@
       bubble.textContent = lines[idx];
     };
     const timer = setInterval(cycle, 4200);
-    if (mascot) {
-      mascot.addEventListener('click', () => {
-        cycle();
-      });
-    }
+    if (mascot) mascot.addEventListener('click', cycle);
     return timer;
   }
 
@@ -99,7 +90,6 @@
           </a>
         `;
       }).join('');
-      // Duplicate once for seamless infinite CSS marquee loop
       track.innerHTML = itemsHtml + itemsHtml;
     } catch (err) {
       console.warn('[SounderApp] Marquee error:', err);
@@ -123,6 +113,8 @@
         forceTier: 'subordinate_hog',
         theme: 'light',
         closable: false,
+        autoRotate: true,
+        rotateIntervalSec: 8,
         silentStats: true
       });
     }
@@ -131,6 +123,8 @@
         forceTier: 'dominant_hog',
         theme: 'light',
         closable: false,
+        autoRotate: true,
+        rotateIntervalSec: 7,
         silentStats: true
       });
     }
@@ -140,6 +134,8 @@
         forceTier: 'matriarch',
         theme: 'woodland',
         closable: false,
+        autoRotate: true,
+        rotateIntervalSec: 9,
         silentStats: true,
         defaultDrawerOpen: false
       });
@@ -151,18 +147,16 @@
       openDrawerBtn.addEventListener('click', () => {
         opened = !opened;
         matInstance.setDrawer(opened);
-        openDrawerBtn.textContent = opened ? 'Hide Matriarch Showcase Drawer' : 'Open Matriarch Showcase Drawer';
+        openDrawerBtn.textContent = opened ? 'Hide Matriarch Showcase' : 'Preview Matriarch Showcase';
       });
     }
 
-    // Weighted Probability 100-Spin Simulator
     const run100Btn = document.getElementById('btn-sim-100');
     const run1000Btn = document.getElementById('btn-sim-1000');
     const simSummary = document.getElementById('sim-summary');
     const simLog = document.getElementById('sim-log');
 
     function runSimulation(spins) {
-      // Create a fair 1-company-per-tier cohort OR full pack cohort
       const modeSelect = document.getElementById('sim-mode');
       const mode = modeSelect ? modeSelect.value : 'equal-cohort';
       const cohort = mode === 'full-pack'
@@ -189,11 +183,11 @@
         const bar = document.getElementById(`sim-bar-${t}`);
         const lbl = document.getElementById(`sim-val-${t}`);
         if (bar) bar.style.width = `${pct}%`;
-        if (lbl) lbl.textContent = `${counts[t]} / ${spins} (${pct}% observed · ${expPct}% expected)`;
+        if (lbl) lbl.textContent = `${counts[t]} / ${spins} (${pct}% shown · ${expPct}% target)`;
       });
 
       if (simSummary) {
-        simSummary.textContent = `Completed ${spins.toLocaleString()} weighted draws using TIER_WEIGHTS { subordinate_hog: 1, dominant_hog: 1.2, matriarch: 1.3 } — Matriarchs (${counts.matriarch}) · Dominant Hogs (${counts.dominant_hog}) · Subordinate Hog (${counts.subordinate_hog}).`;
+        simSummary.textContent = `Simulated ${spins.toLocaleString()} banner turns (1× / 1.2× / 1.3×): Matriarchs appeared ${counts.matriarch} times, Dominant Hogs ${counts.dominant_hog} times, and Subordinate Hog ${counts.subordinate_hog} times.`;
       }
 
       if (simLog) {
@@ -209,7 +203,6 @@
     const modeSelect = document.getElementById('sim-mode');
     if (modeSelect) modeSelect.addEventListener('change', () => runSimulation(100));
 
-    // Seed initial 100-spin view on page load
     if (run100Btn) runSimulation(100);
   }
 
@@ -255,11 +248,11 @@
         .sort((a, b) => (tierRank[b.tier] || 0) - (tierRank[a.tier] || 0));
 
       if (countLabel) {
-        countLabel.textContent = `Showing ${list.length} active startup${list.length === 1 ? '' : 's'} in the Wild Boar Sounder`;
+        countLabel.textContent = `Showing ${list.length} active partner business${list.length === 1 ? '' : 'es'} in the Sounder Pack`;
       }
 
       if (!list.length) {
-        grid.innerHTML = `<div class="comic-card" style="grid-column:1/-1;text-align:center;"><h3>No matching critters found!</h3><p>Try clearing your filters or <a href="./register.html">add your startup</a> to the Sounder.</p></div>`;
+        grid.innerHTML = `<div class="comic-card" style="grid-column:1/-1;text-align:center;"><h3>No matching businesses found!</h3><p>Try clearing your filters or <a href="./register.html">add your business</a> to the Sounder.</p></div>`;
         return;
       }
 
@@ -279,7 +272,7 @@
         const adBadge = co.tier === 'matriarch' && co.adSlot
           ? (co.adSlot.mode === 'sponsor'
               ? `<span class="pill pill-teal">Sponsor: ${esc(co.adSlot.sponsorName)}</span>`
-              : `<span class="pill" style="background:#FFE8E9;">Open Ad Space · ${esc(co.adSlot.rate || 'Available')}</span>`)
+              : `<span class="pill" style="background:#FFE8E9;">Open Ad Spot · ${esc(co.adSlot.rate || 'Available')}</span>`)
           : '';
 
         return `
@@ -299,13 +292,13 @@
               </div>
               <p style="margin:12px 0 8px;font-weight:700;color:var(--ink-muted);">${esc(co.tagline)}</p>
               <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
-                ${co.perk ? `<span class="pill pill-teal">Perk: ${esc(co.perk)}</span>` : ''}
+                ${co.perk ? `<span class="pill pill-teal">Deal: ${esc(co.perk)}</span>` : ''}
                 ${adBadge}
               </div>
               ${offeringsHtml}
             </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding-top:10px;border-top:2px dashed var(--ink);">
-              <span style="font-size:0.84rem;font-weight:800;color:var(--ink-muted);">Maker: ${esc(co.ownerName)}</span>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding-top:10px;border-top:1.5px dashed rgba(139,92,246,0.2);">
+              <span style="font-size:0.84rem;font-weight:800;color:var(--ink-muted);">Founder: ${esc(co.ownerName)}</span>
               <a class="btn btn-sm btn-primary" href="${esc(co.url)}" target="_blank" rel="noopener noreferrer">${esc(co.ctaLabel || 'Visit')} →</a>
             </div>
           </article>
@@ -357,7 +350,7 @@
       e.preventDefault();
       if (msg) {
         msg.className = 'alert alert-info';
-        msg.textContent = 'Verifying PBKDF2-SHA256 hash locally in your browser...';
+        msg.textContent = 'Checking your account details...';
         msg.hidden = false;
       }
       const email = document.getElementById('login-email')?.value || '';
@@ -384,7 +377,6 @@
     if (!form || !global.SounderStore) return;
     const msg = document.getElementById('register-msg');
 
-    // Preselect tier from query string if provided (?tier=dominant_hog)
     const params = new URLSearchParams(global.location.search);
     const qTier = params.get('tier');
     const tierEl = document.getElementById('reg-tier');
@@ -396,7 +388,7 @@
       e.preventDefault();
       if (msg) {
         msg.className = 'alert alert-info';
-        msg.textContent = 'Generating salted Web Crypto PBKDF2-SHA256 hash & creating your editable JSON profile...';
+        msg.textContent = 'Setting up your Sounder pack account...';
         msg.hidden = false;
       }
       const payload = {
@@ -408,7 +400,7 @@
         firstCompany: {
           name: document.getElementById('reg-co-name')?.value || '',
           url: document.getElementById('reg-co-url')?.value || '',
-          category: document.getElementById('reg-co-cat')?.value || 'Developer Tools',
+          category: document.getElementById('reg-co-cat')?.value || 'Business & Productivity',
           tagline: document.getElementById('reg-co-tagline')?.value || '',
           logo: 'rocket.svg'
         }
@@ -425,7 +417,7 @@
       }
       if (msg) {
         msg.className = 'alert alert-success';
-        msg.textContent = `Pack account @${res.user.handle} created! Redirecting to your dashboard...`;
+        msg.textContent = `Welcome to the pack, ${res.user.name}! Opening your dashboard...`;
       }
       global.location.href = './dashboard.html';
     });

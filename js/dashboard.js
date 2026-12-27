@@ -1,7 +1,7 @@
 /**
- * SounderDashboard — Multi-company management, Offerings & Ad Slot editors,
- * Live Shadow DOM preview, "My Editable JSON File" panel (schema validation,
- * Download, Import, File System Access API Save), PayPal Billing & Local Analytics.
+ * SounderDashboard — Multi-website manager, Category Targeting Picker,
+ * Auto-updating Banner Embed Code, Live Auto-Rotating Preview,
+ * PayPal Billing, and Friendly Banner Activity Summary.
  */
 (function (global) {
   'use strict';
@@ -11,6 +11,7 @@
 
   let currentUser = null;
   let configData = null;
+  let allActiveCompanies = [];
   let selectedCompanyId = null;
 
   function esc(str) {
@@ -37,8 +38,9 @@
     return currentUser.companies.find(c => c.id === selectedCompanyId) || currentUser.companies[0];
   }
 
-  function persistUser(toastMsg) {
+  async function persistUser(toastMsg) {
     currentUser = Store.saveUserOverride(currentUser);
+    allActiveCompanies = await Store.getAllActiveCompanies();
     syncAllViews();
     if (toastMsg) showToast(toastMsg, 'success');
   }
@@ -51,7 +53,6 @@
         const target = btn.getAttribute('data-tab');
         btns.forEach(b => b.classList.toggle('active', b === btn));
         panels.forEach(p => p.classList.toggle('active', p.getAttribute('data-panel') === target));
-        if (target === 'json') syncJsonEditor();
         if (target === 'analytics') renderAnalytics();
       });
     });
@@ -64,11 +65,11 @@
     const tierInfo = configData?.tiers?.[currentUser.tier] || { name: currentUser.tier, weight: 1 };
 
     if (nameEl) nameEl.textContent = `${currentUser.name} (@${currentUser.handle})`;
-    if (metaEl) metaEl.textContent = `${currentUser.email} · ${currentUser.companies.length} website${currentUser.companies.length === 1 ? '' : 's'} · Editable file: data/users/${currentUser.handle}.json`;
+    if (metaEl) metaEl.textContent = `${currentUser.email} · ${currentUser.companies.length} website${currentUser.companies.length === 1 ? '' : 's'} in your Sounder account`;
     if (tierBadge) {
       const cls = currentUser.tier === 'matriarch' ? 'pill pill-matriarch' : (currentUser.tier === 'dominant_hog' ? 'pill pill-dominant' : 'pill pill-subordinate');
       tierBadge.className = cls;
-      tierBadge.textContent = `${tierInfo.name} · ${tierInfo.weight}× Weight`;
+      tierBadge.textContent = `${tierInfo.name} · ${tierInfo.weight}× Share`;
     }
   }
 
@@ -97,9 +98,73 @@
         selectedCompanyId = btn.getAttribute('data-company-id');
         renderCompanyPills();
         populateCompanyForm();
+        renderCategoryPicker();
         renderLivePreviewAndEmbed();
       });
     });
+  }
+
+  /* ================= Interactive Category Picker & Live Snippet Updater ================= */
+  function renderCategoryPicker() {
+    const wrap = document.getElementById('dash-category-chips');
+    const summaryEl = document.getElementById('dash-category-match-summary');
+    const co = getSelectedCompany();
+    if (!wrap || !co) return;
+
+    const categories = Array.isArray(configData?.categories) ? configData.categories : [];
+    const selected = Array.isArray(co.bannerConfig?.selectedCategories) ? co.bannerConfig.selectedCategories : [];
+    const isAll = selected.length === 0;
+
+    const chipsHtml = [
+      `<label class="category-chip ${isAll ? 'selected-all' : ''}" data-cat-chip="__all__">
+        <input type="checkbox" value="__all__" ${isAll ? 'checked' : ''} />
+        <span>All Categories</span>
+      </label>`,
+      ...categories.map(cat => {
+        const checked = selected.includes(cat);
+        return `
+          <label class="category-chip ${checked ? 'selected' : ''}" data-cat-chip="${esc(cat)}">
+            <input type="checkbox" value="${esc(cat)}" ${checked ? 'checked' : ''} />
+            <span>${esc(cat)}</span>
+          </label>
+        `;
+      })
+    ].join('');
+
+    wrap.innerHTML = chipsHtml;
+
+    wrap.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+      cb.addEventListener('change', async () => {
+        co.bannerConfig = co.bannerConfig || {};
+        if (cb.value === '__all__') {
+          co.bannerConfig.selectedCategories = [];
+        } else {
+          const cur = new Set(co.bannerConfig.selectedCategories || []);
+          if (cb.checked) cur.add(cb.value);
+          else cur.delete(cb.value);
+          co.bannerConfig.selectedCategories = Array.from(cur);
+        }
+        currentUser = Store.saveUserOverride(currentUser);
+        allActiveCompanies = await Store.getAllActiveCompanies();
+        renderCategoryPicker();
+        renderLivePreviewAndEmbed();
+      });
+    });
+
+    if (summaryEl) {
+      const matching = getPreviewPoolForCompany(co);
+      const uniqueOwners = new Set(matching.map(c => c.ownerHandle)).size;
+      const catLabel = selected.length ? selected.join(', ') : 'All Categories';
+      summaryEl.textContent = `Showing ${matching.length} partner business${matching.length === 1 ? '' : 'es'} across ${uniqueOwners} pack member${uniqueOwners === 1 ? '' : 's'} for: ${catLabel}.`;
+    }
+  }
+
+  function getPreviewPoolForCompany(co) {
+    const selectedCats = Array.isArray(co.bannerConfig?.selectedCategories) ? co.bannerConfig.selectedCategories : [];
+    let pool = Widget.filterByCategories(allActiveCompanies, selectedCats);
+    const withoutSelf = pool.filter(c => c.slug !== co.slug);
+    if (withoutSelf.length > 0) pool = withoutSelf;
+    return pool.length ? pool : allActiveCompanies;
   }
 
   function renderOfferingsRows(co) {
@@ -108,14 +173,14 @@
     const offerings = Array.isArray(co.offerings) ? co.offerings : [];
     const maxAllowed = currentUser.tier === 'matriarch' ? 4 : (currentUser.tier === 'dominant_hog' ? 3 : 4);
     const tierHint = currentUser.tier === 'subordinate_hog'
-      ? 'Subordinate Hog banners hide the showcase drawer, but you can pre-fill offerings now for your directory card & future upgrade.'
-      : `Showing up to ${maxAllowed} Products & Services inside your hover/tap Showcase Drawer.`;
+      ? 'Free Subordinate Hog banners keep things slim without a pop-down drawer, but your products still appear in the Pack Directory and unlock automatically if you upgrade.'
+      : `Visitors can hover or tap your banner to browse up to ${maxAllowed} Products & Services.`;
 
     const hintEl = document.getElementById('offerings-tier-hint');
     if (hintEl) hintEl.textContent = tierHint;
 
     if (!offerings.length) {
-      container.innerHTML = `<p class="form-help">No offerings added yet. Click "+ Add Offering" to showcase up to 4 products or services.</p>`;
+      container.innerHTML = `<p class="form-help">No products or services added yet. Click "+ Add Product / Service" to showcase up to 4 items.</p>`;
       return;
     }
 
@@ -123,19 +188,19 @@
       <div class="offering-editor-row" data-off-idx="${idx}">
         <div class="form-grid">
           <div class="form-field">
-            <label>Title #${idx + 1}</label>
-            <input type="text" class="off-title" value="${esc(o.title)}" placeholder="e.g. Visual Template Kit" />
+            <label>Item #${idx + 1} Name</label>
+            <input type="text" class="off-title" value="${esc(o.title)}" placeholder="e.g. Starter Gift Box" />
           </div>
           <div class="form-field">
-            <label>Price / Badge</label>
+            <label>Price or Offer</label>
             <input type="text" class="off-price" value="${esc(o.price)}" placeholder="e.g. $19/mo or Free" />
           </div>
           <div class="form-field">
-            <label>Short Subtitle</label>
-            <input type="text" class="off-sub" value="${esc(o.subtitle)}" placeholder="One punchy benefit" />
+            <label>Short Benefit</label>
+            <input type="text" class="off-sub" value="${esc(o.subtitle)}" placeholder="One quick line explaining why people love it" />
           </div>
           <div class="form-field">
-            <label>Link URL</label>
+            <label>Link Address</label>
             <input type="url" class="off-url" value="${esc(o.url)}" placeholder="https://..." />
           </div>
         </div>
@@ -195,13 +260,11 @@
 
     setVal('cfg-position', cfg.position || 'top');
     setVal('cfg-theme', cfg.theme || 'auto');
+    setVal('cfg-rotate-interval', String(cfg.rotateIntervalSec || 7));
     setVal('cfg-accent', cfg.accentColor || '#FF5A5F');
     setVal('cfg-bg', cfg.bgColor || '#FFF8E7');
     setVal('cfg-font', cfg.fontStyle || 'fredoka');
-    setVal('cfg-excl-cats', (cfg.excludeCategories || []).join(', '));
     setVal('cfg-hide-paths', (cfg.hidePaths || []).join(', '));
-    setVal('cfg-delay', cfg.delayMs || 0);
-    setVal('cfg-scroll', cfg.scrollPx || 0);
     setVal('cfg-announcement', cfg.announcement || '');
     setVal('cfg-sponsor-bar', cfg.sponsorBarUrl || '');
 
@@ -230,7 +293,7 @@
     return out.slice(0, 4);
   }
 
-  function saveCompanyForm(e) {
+  async function saveCompanyForm(e) {
     if (e) e.preventDefault();
     const co = getSelectedCompany();
     if (!co) return;
@@ -261,16 +324,14 @@
         bookingUrl: getVal('ad-booking-url')
       },
       bannerConfig: {
+        ...(co.bannerConfig || {}),
         position: getVal('cfg-position') || 'top',
         theme: getVal('cfg-theme') || 'auto',
+        rotateIntervalSec: Number(getVal('cfg-rotate-interval')) || 7,
         accentColor: getVal('cfg-accent') || '#FF5A5F',
         bgColor: getVal('cfg-bg') || '#FFF8E7',
         fontStyle: getVal('cfg-font') || 'fredoka',
-        excludeCategories: getVal('cfg-excl-cats').split(',').map(s => s.trim()).filter(Boolean),
-        excludeCompanies: co.bannerConfig?.excludeCompanies || [],
         hidePaths: getVal('cfg-hide-paths').split(',').map(s => s.trim()).filter(Boolean),
-        delayMs: Number(getVal('cfg-delay')) || 0,
-        scrollPx: Number(getVal('cfg-scroll')) || 0,
         announcement: getVal('cfg-announcement'),
         sponsorBarUrl: getVal('cfg-sponsor-bar')
       }
@@ -279,24 +340,45 @@
     const idx = currentUser.companies.findIndex(c => c.id === co.id);
     if (idx >= 0) currentUser.companies[idx] = updated;
     selectedCompanyId = updated.id;
-    persistUser(`Saved changes for "${updated.name}" to browser storage & synced your editable JSON file!`);
+    await persistUser(`Saved updates for "${updated.name}"! Your website snippet and live preview are up to date.`);
   }
 
   function renderLivePreviewAndEmbed() {
     const co = getSelectedCompany();
     const mount = document.getElementById('dash-live-preview');
+    const ownMount = document.getElementById('dash-own-card-preview');
     const codeEl = document.getElementById('dash-embed-code');
     if (!co) return;
 
+    const cfg = co.bannerConfig || {};
+    const selectedCats = Array.isArray(cfg.selectedCategories) ? cfg.selectedCategories : [];
+    const rotateSec = Number(cfg.rotateIntervalSec) || 7;
+
+    // Live auto-rotating partner banner preview matching selected categories across ALL pack users
     if (mount && Widget) {
-      Widget.renderInto(mount, [{
+      const pool = getPreviewPoolForCompany(co);
+      Widget.renderInto(mount, pool, {
+        theme: cfg.theme || 'auto',
+        weightedInitial: true,
+        autoRotate: true,
+        rotateIntervalSec: rotateSec,
+        closable: false,
+        silentStats: true,
+        defaultDrawerOpen: false
+      });
+    }
+
+    // Preview of how THIS business looks on partner websites
+    if (ownMount && Widget) {
+      Widget.renderInto(ownMount, [{
         ...co,
         tier: currentUser.tier,
         ownerHandle: currentUser.handle,
         ownerName: currentUser.name
       }], {
         forceTier: currentUser.tier,
-        theme: co.bannerConfig?.theme || 'auto',
+        theme: cfg.theme || 'auto',
+        autoRotate: false,
         closable: false,
         silentStats: true,
         defaultDrawerOpen: false
@@ -306,121 +388,23 @@
     if (codeEl) {
       const publicBase = configData?.site?.publicBaseUrl || new URL('./', global.location.href).href;
       const scriptUrl = new URL('js/widget.js', publicBase).href;
-      const cfg = co.bannerConfig || {};
-      const snippet = `<script src="${scriptUrl}" data-company="${co.slug}" data-position="${cfg.position || 'top'}" data-theme="${cfg.theme || 'auto'}" defer></script>`;
-      codeEl.textContent = snippet;
+      const attrs = [
+        `src="${scriptUrl}"`,
+        `data-company="${co.slug}"`,
+        `data-position="${cfg.position || 'top'}"`,
+        `data-theme="${cfg.theme || 'auto'}"`
+      ];
+      if (selectedCats.length > 0) {
+        attrs.push(`data-categories="${selectedCats.join(',')}"`);
+      }
+      if (rotateSec !== 7) {
+        attrs.push(`data-rotate-interval="${rotateSec}"`);
+      }
+      codeEl.textContent = `<script ${attrs.join(' ')} defer></script>`;
     }
   }
 
-  /* ================= My Editable JSON File Panel ================= */
-  function syncJsonEditor() {
-    const ta = document.getElementById('editable-json-textarea');
-    const fnameEl = document.getElementById('json-filename-label');
-    if (fnameEl) fnameEl.textContent = `data/users/${currentUser.handle}.json`;
-    if (ta) {
-      ta.value = JSON.stringify(Store.cleanUserForExport(currentUser), null, 2);
-    }
-    validateJsonTextarea();
-  }
-
-  function validateJsonTextarea() {
-    const ta = document.getElementById('editable-json-textarea');
-    const status = document.getElementById('json-validation-status');
-    if (!ta || !status) return { valid: false, doc: null };
-
-    try {
-      const parsed = JSON.parse(ta.value);
-      const check = Store.validateUserSchema(parsed);
-      if (check.valid) {
-        status.className = 'alert alert-success';
-        status.textContent = `Valid Sounder User JSON (schema v${parsed.schemaVersion || 1}) · ${parsed.companies.length} website(s) · Tier: ${parsed.tier}`;
-        return { valid: true, doc: parsed };
-      } else {
-        status.className = 'alert alert-error';
-        status.textContent = `Schema issues: ${check.errors.join(' | ')}`;
-        return { valid: false, doc: null };
-      }
-    } catch (err) {
-      status.className = 'alert alert-error';
-      status.textContent = `JSON syntax error: ${err.message}`;
-      return { valid: false, doc: null };
-    }
-  }
-
-  function wireJsonFileActions() {
-    const ta = document.getElementById('editable-json-textarea');
-    const applyBtn = document.getElementById('btn-json-apply');
-    const downloadBtn = document.getElementById('btn-json-download');
-    const saveLocalBtn = document.getElementById('btn-json-save-fs');
-    const importInput = document.getElementById('input-json-import');
-    const resetBtn = document.getElementById('btn-json-reset');
-
-    ta?.addEventListener('input', validateJsonTextarea);
-
-    applyBtn?.addEventListener('click', () => {
-      const res = validateJsonTextarea();
-      if (!res.valid || !res.doc) {
-        showToast('Fix the JSON validation errors before applying.', 'error');
-        return;
-      }
-      currentUser = res.doc;
-      selectedCompanyId = currentUser.companies[0]?.id || null;
-      persistUser('Applied your edited JSON directly to your active profile!');
-    });
-
-    downloadBtn?.addEventListener('click', () => {
-      const res = validateJsonTextarea();
-      const docToSave = res.valid && res.doc ? res.doc : currentUser;
-      const out = Store.downloadJsonFile(docToSave);
-      showToast(`Downloaded ${out.filename} — commit it to data/users/ on GitHub Pages to publish globally!`, 'success');
-    });
-
-    saveLocalBtn?.addEventListener('click', async () => {
-      const res = validateJsonTextarea();
-      const docToSave = res.valid && res.doc ? res.doc : currentUser;
-      const out = await Store.saveToLocalFile(docToSave);
-      if (out.method === 'fs-api') {
-        showToast(`Saved ${out.filename} directly to your local disk via File System Access API!`, 'success');
-      } else if (out.method === 'download') {
-        showToast(`Saved ${out.filename} via automatic browser download fallback!`, 'success');
-      }
-    });
-
-    importInput?.addEventListener('change', async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      try {
-        const text = await file.text();
-        const parsed = JSON.parse(text);
-        const check = Store.validateUserSchema(parsed);
-        if (!check.valid) {
-          showToast(`Import rejected: ${check.errors.join(' | ')}`, 'error');
-          return;
-        }
-        currentUser = parsed;
-        selectedCompanyId = currentUser.companies[0]?.id || null;
-        persistUser(`Imported ${file.name} (${parsed.companies.length} website(s)) and updated your dashboard!`);
-      } catch (err) {
-        showToast(`Could not parse imported JSON: ${err.message}`, 'error');
-      } finally {
-        importInput.value = '';
-      }
-    });
-
-    resetBtn?.addEventListener('click', async () => {
-      const restored = await Store.resetUserOverride(currentUser.handle);
-      if (restored) {
-        currentUser = restored;
-        selectedCompanyId = currentUser.companies[0]?.id || null;
-        syncAllViews();
-        showToast(`Restored original data/users/${currentUser.handle}.json from static repo defaults.`, 'info');
-      } else {
-        showToast('This account was created locally and has no static repo default file to reset to.', 'warn');
-      }
-    });
-  }
-
-  /* ================= Billing Tab (PayPal One-Time + Monthly + Local Tier Preview) ================= */
+  /* ================= Billing Tab ================= */
   function renderBilling() {
     const dom = configData?.tiers?.dominant_hog || {};
     const mat = configData?.tiers?.matriarch || {};
@@ -438,7 +422,7 @@
     });
   }
 
-  /* ================= Local-Session Analytics Tab ================= */
+  /* ================= Friendly Banner Activity Tab ================= */
   function renderAnalytics() {
     const stats = Store.getLocalStats();
     const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
@@ -451,24 +435,24 @@
     setTxt('stat-offerings', stats.totals.offeringClicks || 0);
     setTxt('stat-sponsors', stats.totals.sponsorClicks || 0);
     setTxt('stat-ctr', ctr);
-    setTxt('stat-variants', `A: ${stats.variants.A || 0} · B: ${stats.variants.B || 0} · C: ${stats.variants.C || 0}`);
+    setTxt('stat-variants', `Headline A: ${stats.variants.A || 0} · B: ${stats.variants.B || 0} · C: ${stats.variants.C || 0}`);
 
     const tbody = document.getElementById('analytics-table-body');
     if (tbody) {
       const entries = Object.entries(stats.byCompany || {});
       if (!entries.length) {
-        tbody.innerHTML = `<tr><td colspan="6" style="padding:14px;text-align:center;font-weight:700;color:var(--ink-muted);">No local-session events recorded yet. Visit <a href="./demo-host.html">Demo Host</a> or click "Simulate Local Events" below!</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" style="padding:14px;text-align:center;font-weight:700;color:var(--ink-muted);">No banner activity recorded in this browser yet. Visit the <a href="./demo-host.html">Live Demo</a> or click "Add Sample Activity" below!</td></tr>`;
       } else {
         tbody.innerHTML = entries.map(([slug, r]) => {
           const rowCtr = r.impressions > 0 ? `${((r.clicks / r.impressions) * 100).toFixed(1)}%` : '0.0%';
           return `
             <tr>
-              <td data-label="Startup" style="font-weight:800;">${esc(r.name)} <small style="color:var(--ink-muted);">(${esc(slug)})</small></td>
-              <td data-label="Tier">${esc(r.tier)}</td>
-              <td data-label="Impressions" style="font-weight:800;">${r.impressions}</td>
+              <td data-label="Business" style="font-weight:800;">${esc(r.name)}</td>
+              <td data-label="Tier">${esc(r.tier === 'matriarch' ? 'Matriarchs' : r.tier === 'dominant_hog' ? 'Dominant Hogs' : 'Subordinate Hog')}</td>
+              <td data-label="Views" style="font-weight:800;">${r.impressions}</td>
               <td data-label="Clicks" style="font-weight:800;">${r.clicks}</td>
-              <td data-label="Offerings / Ads">${r.offeringClicks} / ${r.sponsorClicks}</td>
-              <td data-label="CTR" style="font-weight:800;">${rowCtr}</td>
+              <td data-label="Products / Ads">${r.offeringClicks} / ${r.sponsorClicks}</td>
+              <td data-label="Click Rate" style="font-weight:800;">${rowCtr}</td>
             </tr>
           `;
         }).join('');
@@ -480,14 +464,15 @@
     renderHeader();
     renderCompanyPills();
     populateCompanyForm();
+    renderCategoryPicker();
     renderLivePreviewAndEmbed();
-    syncJsonEditor();
     renderBilling();
     renderAnalytics();
   }
 
   async function init() {
     configData = await Store.loadConfig();
+    allActiveCompanies = await Store.getAllActiveCompanies();
     currentUser = await Store.getCurrentUser();
 
     const gate = document.getElementById('dash-auth-gate');
@@ -506,7 +491,6 @@
     if (gate) gate.hidden = true;
     if (main) main.hidden = false;
 
-    // Populate category dropdown
     const catEl = document.getElementById('co-category');
     if (catEl && Array.isArray(configData.categories)) {
       catEl.innerHTML = configData.categories.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
@@ -518,27 +502,40 @@
 
     selectedCompanyId = currentUser.companies[0]?.id || null;
     initTabs();
-    wireJsonFileActions();
 
     document.getElementById('company-edit-form')?.addEventListener('submit', saveCompanyForm);
 
-    document.getElementById('btn-add-company')?.addEventListener('click', () => {
+    // Live-update embed code & preview immediately when rotation speed, position, or theme changes
+    ['cfg-rotate-interval', 'cfg-position', 'cfg-theme'].forEach(id => {
+      document.getElementById(id)?.addEventListener('change', async () => {
+        const co = getSelectedCompany();
+        if (!co) return;
+        co.bannerConfig = co.bannerConfig || {};
+        co.bannerConfig.position = document.getElementById('cfg-position')?.value || 'top';
+        co.bannerConfig.theme = document.getElementById('cfg-theme')?.value || 'auto';
+        co.bannerConfig.rotateIntervalSec = Number(document.getElementById('cfg-rotate-interval')?.value) || 7;
+        currentUser = Store.saveUserOverride(currentUser);
+        renderLivePreviewAndEmbed();
+      });
+    });
+
+    document.getElementById('btn-add-company')?.addEventListener('click', async () => {
       const idx = currentUser.companies.length + 1;
       const newCo = Store.normalizeCompany({
         id: `co_site_${Date.now().toString(36)}`,
-        slug: `new-startup-${idx}`,
-        name: `New Startup #${idx}`,
-        url: `https://startup${idx}.demo`,
+        slug: `new-business-${idx}`,
+        name: `My Business #${idx}`,
+        url: `https://mybusiness${idx}.demo`,
         logo: 'rocket.svg',
-        category: 'Developer Tools',
-        tagline: 'Fresh indie product joining the Sounder wild boar pack!',
-        taglines: ['Fresh indie product joining the Sounder wild boar pack!'],
+        category: 'Business & Productivity',
+        tagline: 'A friendly new small business joining the Sounder wild boar pack!',
+        taglines: ['A friendly new small business joining the Sounder wild boar pack!'],
         ctaLabel: 'Check It Out',
         status: 'active'
       });
       currentUser.companies.push(newCo);
       selectedCompanyId = newCo.id;
-      persistUser(`Added "${newCo.name}"! Customize its details below.`);
+      await persistUser(`Added "${newCo.name}"! Customize its details and categories below.`);
     });
 
     document.getElementById('btn-add-offering')?.addEventListener('click', () => {
@@ -546,12 +543,12 @@
       if (!co) return;
       co.offerings = readOfferingsFromForm();
       if (co.offerings.length >= 4) {
-        showToast('Maximum 4 Products & Services offerings per company.', 'warn');
+        showToast('You can showcase up to 4 products or services per website.', 'warn');
         return;
       }
       co.offerings.push({
-        title: `New Offering ${co.offerings.length + 1}`,
-        subtitle: 'Short value proposition',
+        title: `Featured Item ${co.offerings.length + 1}`,
+        subtitle: 'Short description of what makes it special',
         price: '$19/mo',
         url: co.url,
         tag: 'Product'
@@ -559,47 +556,46 @@
       renderOfferingsRows(co);
     });
 
-    document.getElementById('btn-toggle-pause')?.addEventListener('click', () => {
+    document.getElementById('btn-toggle-pause')?.addEventListener('click', async () => {
       const co = getSelectedCompany();
       if (!co) return;
       co.status = co.status === 'paused' ? 'active' : 'paused';
-      persistUser(`"${co.name}" is now ${co.status}.`);
+      await persistUser(`"${co.name}" is now ${co.status === 'paused' ? 'paused' : 'live'}.`);
     });
 
-    document.getElementById('btn-delete-company')?.addEventListener('click', () => {
+    document.getElementById('btn-delete-company')?.addEventListener('click', async () => {
       const co = getSelectedCompany();
       if (!co) return;
       currentUser.companies = currentUser.companies.filter(c => c.id !== co.id);
       selectedCompanyId = currentUser.companies[0]?.id || null;
-      persistUser(`Removed "${co.name}" from your Sounder account.`);
+      await persistUser(`Removed "${co.name}" from your Sounder account.`);
     });
 
     document.getElementById('btn-copy-embed')?.addEventListener('click', async () => {
       const code = document.getElementById('dash-embed-code')?.textContent || '';
       try {
         await navigator.clipboard.writeText(code);
-        showToast('Embed <script> copied to clipboard!', 'success');
+        showToast('Website banner code copied! Paste it into your site header.', 'success');
       } catch {
-        showToast('Select and copy the snippet box above.', 'info');
+        showToast('Select and copy the banner code box above.', 'info');
       }
     });
 
     document.querySelectorAll('[data-preview-tier]').forEach(btn => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const tier = btn.getAttribute('data-preview-tier');
         if (Store.VALID_TIERS.includes(tier)) {
           currentUser.tier = tier;
-          persistUser(`Switched local tier preview to "${tier}" — check the live banner preview & your editable JSON!`);
+          await persistUser(`Now previewing the "${tier === 'matriarch' ? 'Matriarchs' : tier === 'dominant_hog' ? 'Dominant Hogs' : 'Subordinate Hog'}" tier!`);
         }
       });
     });
 
-    document.getElementById('btn-export-stats-json')?.addEventListener('click', () => Store.exportLocalStatsJson());
     document.getElementById('btn-export-stats-csv')?.addEventListener('click', () => Store.exportLocalStatsCsv());
     document.getElementById('btn-clear-stats')?.addEventListener('click', () => {
       Store.clearLocalStats();
       renderAnalytics();
-      showToast('Cleared host-local interaction stats.', 'info');
+      showToast('Cleared browser activity numbers.', 'info');
     });
     document.getElementById('btn-sim-stats')?.addEventListener('click', () => {
       const co = getSelectedCompany() || { slug: 'pinecone-mail', name: 'Pinecone Mail' };
@@ -609,10 +605,10 @@
       }
       Store.recordLocalEvent({ type: 'click', companySlug: co.slug, companyName: co.name, tier: currentUser.tier, variant: 'A' });
       Store.recordLocalEvent({ type: 'click', companySlug: co.slug, companyName: co.name, tier: currentUser.tier, variant: 'B' });
-      Store.recordLocalEvent({ type: 'offering_click', companySlug: co.slug, companyName: co.name, tier: currentUser.tier, variant: 'A', target: 'SMTP & REST Relay' });
+      Store.recordLocalEvent({ type: 'offering_click', companySlug: co.slug, companyName: co.name, tier: currentUser.tier, variant: 'A', target: 'Email Template Pack' });
       Store.recordLocalEvent({ type: 'sponsor_click', companySlug: co.slug, companyName: co.name, tier: currentUser.tier, variant: 'A', target: 'Timber Cloud' });
       renderAnalytics();
-      showToast('Recorded sample host-local interaction events into localStorage!', 'success');
+      showToast('Added sample banner views & clicks so you can see how reporting looks!', 'success');
     });
 
     document.getElementById('btn-logout')?.addEventListener('click', () => {

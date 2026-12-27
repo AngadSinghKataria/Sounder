@@ -3,15 +3,15 @@
   "handle": "founder",
   "name": "Maya Tusk",
   "email": "founder@sounder.demo",
-  "role": "Serial Indie Maker & Matriarch Host",
+  "role": "Small Business Founder & Pack Host",
   "avatar": "boar.svg",
   "tier": "matriarch",
   "createdAt": "2026-10-14T09:30:00Z",
   "auth": {
     "hashAlgo": "PBKDF2-SHA256",
     "iterations": 100000,
-    "salt": "5a615764d67240b0f27d7c50230b3bb7",
-    "passwordHash": "c8a3853bcbc88ddfa1e79f98a9254f23c4a060336fca12a385d6562f7c0145c6"
+    "salt": "ae7ce9cc5c28ea3d8fbcec135317e931",
+    "passwordHash": "178415848153aa2c1da089f145cd2c9460181bd234ed8172dd98860a2bfe1a0f"
   },
   "companies": [
     {
@@ -22,49 +22,49 @@
       "logo": "rocket.svg",
       "category": "Developer Tools",
       "status": "active",
-      "tagline": "Transactional email that lands softly in every inbox — zero YAML headaches.",
+      "tagline": "Fast, reliable customer emails that land right in the inbox every time.",
       "taglines": [
-        "Transactional email that lands softly in every inbox — zero YAML headaches.",
-        "Send 50,000 indie app emails/mo free with instant webhook replays.",
-        "Built for scrappy SaaS packs: 3-minute DNS setup & live bounce radar."
+        "Fast, reliable customer emails that land right in the inbox every time.",
+        "Send 50,000 app & receipt emails/mo free with 3-minute setup.",
+        "Built for growing small teams with instant delivery health alerts."
       ],
       "perk": "3 months free · SOUNDER",
       "ctaLabel": "Try Pinecone",
       "badgeText": "PACK LEADER",
       "offerings": [
         {
-          "title": "SMTP & REST Relay",
-          "subtitle": "Sub-200ms global delivery",
+          "title": "Instant Email Delivery",
+          "subtitle": "Fast worldwide inbox delivery",
           "price": "Free up to 50k/mo",
           "url": "https://pineconemail.demo/relay",
           "tag": "Product"
         },
         {
-          "title": "Visual Template Kit",
-          "subtitle": "40 comic & clean HTML layouts",
+          "title": "Email Template Pack",
+          "subtitle": "40 ready-to-send colorful layouts",
           "price": "$19/mo",
           "url": "https://pineconemail.demo/templates",
           "tag": "Product"
         },
         {
-          "title": "Deliverability Audit",
-          "subtitle": "1-on-1 SPF/DKIM/DMARC tune-up",
+          "title": "Inbox Health Checkup",
+          "subtitle": "1-on-1 setup & deliverability review",
           "price": "$149 once",
           "url": "https://pineconemail.demo/audit",
           "tag": "Service"
         },
         {
-          "title": "Webhook Replay Vault",
-          "subtitle": "30-day inspectable event logs",
+          "title": "Delivery History Log",
+          "subtitle": "30-day searchable send tracker",
           "price": "Included",
-          "url": "https://pineconemail.demo/webhooks",
+          "url": "https://pineconemail.demo/history",
           "tag": "Feature"
         }
       ],
       "adSlot": {
         "mode": "sponsor",
         "sponsorName": "Timber Cloud",
-        "headline": "NVMe indie VPS servers with $0 egress surprises — get $50 credit.",
+        "headline": "Friendly, fast website hosting with transparent pricing — get $50 credit.",
         "ctaLabel": "Claim $50",
         "url": "https://timbercloud.demo/?ref=sounder",
         "rate": "$149/mo",
@@ -76,6 +76,8 @@
         "accentColor": "#FF5A5F",
         "bgColor": "#FFF8E7",
         "fontStyle": "fredoka",
+        "selectedCategories": [],
+        "rotateIntervalSec": 7,
         "excludeCategories": [],
         "excludeCompanies": [],
         "hidePaths": [
@@ -84,7 +86,7 @@
         ],
         "delayMs": 0,
         "scrollPx": 0,
-        "announcement": "Pinecone Mail v3.2 webhook inspector just launched — try it live!",
+        "announcement": "Pinecone Mail just launched 15 new welcome email templates — try them free!",
         "sponsorBarUrl": "https://pineconemail.demo/sponsor"
       }
     },
@@ -94,42 +96,42 @@
       "name": "Acorn Ledger",
       "url": "https://acornledger.demo",
       "logo": "coins.svg",
-      "category": "Commerce & Payments",
+      "category": "Payments & Finance",
       "status": "active",
-      "tagline": "Calm, plain-English bookkeeping & tax jars built for solo SaaS founders.",
+      "tagline": "Calm, plain-English bookkeeping & tax jars built for solo business owners.",
       "taglines": [
-        "Calm, plain-English bookkeeping & tax jars built for solo SaaS founders.",
-        "Auto-tag Stripe, PayPal & Paddle payouts into clean quarterly buckets.",
-        "Know your real indie runway in 10 seconds flat."
+        "Calm, plain-English bookkeeping & tax jars built for solo business owners.",
+        "Automatically sort PayPal, Stripe & bank payouts into clean monthly buckets.",
+        "Know your real business profit & runway in 10 seconds flat."
       ],
       "perk": "First quarter free",
       "ctaLabel": "Open Ledger",
       "badgeText": "FOUNDER PICK",
       "offerings": [
         {
-          "title": "Auto Payout Sync",
-          "subtitle": "PayPal, Stripe & Wise feeds",
+          "title": "Automatic Payout Sync",
+          "subtitle": "PayPal, Stripe & bank connections",
           "price": "$12/mo",
           "url": "https://acornledger.demo/sync",
           "tag": "Product"
         },
         {
-          "title": "Tax Jar Estimator",
-          "subtitle": "Real-time quarterly set-asides",
+          "title": "Tax Jar Planner",
+          "subtitle": "Real-time quarterly savings goals",
           "price": "Included",
           "url": "https://acornledger.demo/tax",
           "tag": "Product"
         },
         {
-          "title": "Multi-Company Rollup",
-          "subtitle": "Track up to 10 indie products",
+          "title": "Multi-Business View",
+          "subtitle": "Track up to 10 shops or products",
           "price": "$24/mo",
           "url": "https://acornledger.demo/multi",
           "tag": "Product"
         },
         {
-          "title": "Year-End CPA Pack",
-          "subtitle": "1-click accountant export bundle",
+          "title": "Year-End Bookkeeper Pack",
+          "subtitle": "One-click accountant bundle",
           "price": "$49 once",
           "url": "https://acornledger.demo/cpa",
           "tag": "Service"
@@ -138,7 +140,7 @@
       "adSlot": {
         "mode": "open",
         "sponsorName": "",
-        "headline": "Reach 18k+ solo SaaS founders inside our Matriarch showcase drawer.",
+        "headline": "Reach 18,000+ small business founders inside our Matriarch showcase drawer.",
         "ctaLabel": "Book This Spot",
         "url": "https://acornledger.demo/advertise",
         "rate": "$120/mo",
@@ -150,6 +152,11 @@
         "accentColor": "#1F7A4C",
         "bgColor": "#FFFDF5",
         "fontStyle": "fredoka",
+        "selectedCategories": [
+          "Payments & Finance",
+          "Business & Productivity"
+        ],
+        "rotateIntervalSec": 7,
         "excludeCategories": [],
         "excludeCompanies": [],
         "hidePaths": [
@@ -162,46 +169,46 @@
       }
     },
     {
-      "id": "co_bristle_docs",
-      "slug": "bristle-docs",
-      "name": "Bristle Docs",
-      "url": "https://bristledocs.demo",
+      "id": "co_bristle_guides",
+      "slug": "bristle-guides",
+      "name": "Bristle Guides",
+      "url": "https://bristleguides.demo",
       "logo": "sparkles.svg",
-      "category": "Education & Docs",
+      "category": "Business & Productivity",
       "status": "active",
-      "tagline": "Turn plain Markdown folders into lightning-fast static docs with instant search.",
+      "tagline": "Turn simple notes into searchable customer help centers in minutes.",
       "taglines": [
-        "Turn plain Markdown folders into lightning-fast static docs with instant search.",
-        "Zero-JS-framework docs sites that score 100 on Lighthouse & AEO.",
-        "Ship versioned API docs straight from GitHub Pages in 60 seconds."
+        "Turn simple notes into searchable customer help centers in minutes.",
+        "Clean, friendly FAQ hubs that cut support tickets in half.",
+        "Publish customer guides & onboarding checklists with zero coding."
       ],
-      "perk": "Free for OSS repos",
-      "ctaLabel": "Build Docs",
-      "badgeText": "DOCS HERO",
+      "perk": "Free for solo creators",
+      "ctaLabel": "Build Help Hub",
+      "badgeText": "HELP HERO",
       "offerings": [
         {
-          "title": "Static CLI Theme",
-          "subtitle": "Zero-build Markdown renderer",
+          "title": "Instant Help Center",
+          "subtitle": "Publish guides from plain notes",
           "price": "Free",
-          "url": "https://bristledocs.demo/cli",
+          "url": "https://bristleguides.demo/hub",
           "tag": "Product"
         },
         {
-          "title": "llms.txt Generator",
-          "subtitle": "Auto-craft AEO & AI docs indexes",
+          "title": "Smart Search Widget",
+          "subtitle": "Answers right inside your website",
           "price": "$9/mo",
-          "url": "https://bristledocs.demo/llms",
+          "url": "https://bristleguides.demo/search",
           "tag": "Product"
         }
       ],
       "adSlot": {
         "mode": "open",
         "sponsorName": "",
-        "headline": "Sponsor Bristle Docs & reach technical writers and devtool makers.",
+        "headline": "Sponsor Bristle Guides & reach customer-focused small businesses.",
         "ctaLabel": "Sponsor ($75/mo)",
-        "url": "https://bristledocs.demo/sponsor",
+        "url": "https://bristleguides.demo/sponsor",
         "rate": "$75/mo",
-        "bookingUrl": "https://bristledocs.demo/sponsor"
+        "bookingUrl": "https://bristleguides.demo/sponsor"
       },
       "bannerConfig": {
         "position": "bottom",
@@ -209,13 +216,15 @@
         "accentColor": "#2EC4B6",
         "bgColor": "#FFF8E7",
         "fontStyle": "nunito",
+        "selectedCategories": [],
+        "rotateIntervalSec": 7,
         "excludeCategories": [],
         "excludeCompanies": [],
         "hidePaths": [],
         "delayMs": 0,
         "scrollPx": 0,
         "announcement": "",
-        "sponsorBarUrl": "https://bristledocs.demo/sponsor"
+        "sponsorBarUrl": "https://bristleguides.demo/sponsor"
       }
     }
   ]

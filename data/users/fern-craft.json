@@ -3,15 +3,15 @@
   "handle": "fern-craft",
   "name": "Clara Oak",
   "email": "clara@ferncraft.demo",
-  "role": "Solo App Developer",
+  "role": "Solo App Creator",
   "avatar": "pine.svg",
   "tier": "subordinate_hog",
   "createdAt": "2026-12-01T18:05:00Z",
   "auth": {
     "hashAlgo": "PBKDF2-SHA256",
     "iterations": 100000,
-    "salt": "a1d94fe1f73deb4513a4fde1f3beab35",
-    "passwordHash": "33f2686533d449e119703e64262b1fcf8fafbacc977668aa00dcb41e4b554e78"
+    "salt": "f617a2327976d87d66850eea8c67327c",
+    "passwordHash": "c5a6be72a118462c5599321404a5d5800291eeca8a4abef12b00a25fcaecf860"
   },
   "companies": [
     {
@@ -20,11 +20,11 @@
       "name": "Fern Notes",
       "url": "https://fernnotes.demo",
       "logo": "pine.svg",
-      "category": "SaaS & Productivity",
+      "category": "Business & Productivity",
       "status": "active",
-      "tagline": "Calm local-first Markdown notebook synced via your own folder or Git repo.",
+      "tagline": "Calm, distraction-free daily planner & project notebook for solo makers.",
       "taglines": [
-        "Calm local-first Markdown notebook synced via your own folder or Git repo."
+        "Calm, distraction-free daily planner & project notebook for solo makers."
       ],
       "perk": "",
       "ctaLabel": "Visit",
@@ -45,6 +45,8 @@
         "accentColor": "#1F7A4C",
         "bgColor": "#FFF8E7",
         "fontStyle": "nunito",
+        "selectedCategories": [],
+        "rotateIntervalSec": 7,
         "excludeCategories": [],
         "excludeCompanies": [],
         "hidePaths": [],

@@ -1,30 +1,24 @@
-# Sounder — Wild Boar Cross-Promotion Network (Zero-Backend Static Edition)
+# Sounder — Wild Boar Cross-Promotion Network for Small Businesses & Creators
 
-> Sounder is a 100% static HTML, CSS, and vanilla JavaScript cross-promotion banner network for indie startups. Named after a pack of wild boars ("a sounder"), it runs at $0/month forever on GitHub Pages, Cloudflare Pages, or Netlify with zero backend servers.
+> Sounder is a friendly cross-promotion banner network for small businesses, creators, and independent shops. Add one short line to Wix, Squarespace, WordPress, Shopify, Webflow, or any website to display an auto-rotating partner banner in the business categories you choose — while your business rotates across partner websites in return.
 
-## Core Architecture
-- **100% Static & GitHub Pages Ready**: Root HTML pages + `.nojekyll` + strictly relative asset/data URLs (`./data/...`, `./assets/...`). Works seamlessly under both `/Sounder/` project subpaths and custom domains.
-- **Per-User Editable JSON Storage**: User accounts live in `data/users/<handle>.json` listed in `data/users/index.json`. Passwords use salted Web Crypto PBKDF2-SHA256 hashes (never plaintext).
-- **Multi-Company Accounts**: Every user JSON contains a `companies[]` array supporting unlimited websites/businesses per account, each with A/B/C taglines, perk pill, up to 4 Products & Services (`offerings[]`), a Matriarch Self-Sold Sponsor / Open Ad Space (`adSlot`), and `bannerConfig`.
-- **Secure Host-Local Analytics**: No embedded API write tokens. `js/widget.js` records host-local stats in `localStorage` and emits `window.dispatchEvent(new CustomEvent('sounder:interaction', { detail }))`.
+## Key Features
+- **Automatic Weighted Rotation**: The banner automatically cycles through partner businesses every few seconds (configurable via `data-rotate-interval`), avoiding back-to-back repeats and pausing whenever a visitor hovers, focuses, or opens the product showcase.
+- **Category Targeting**: Pick specific business categories (such as Developer Tools, Business & Productivity, Design & Creative, Marketing & Growth, or Payments & Finance) or show All Categories. Your banner code updates automatically with `data-categories="..."` to rotate matching partner businesses across all pack members.
+- **Non-Overlapping Top Placement**: Top banners occupy real space right above the website navigation bar so menus, logos, and buttons are never covered on desktop or mobile.
+- **Multiple Websites per Account**: Manage unlimited websites or shops from one account, each with its own categories, products, and banner styling.
 
-## Three Wild Boar Tiers (Weighted Probability in `js/widget.js`)
-- **Subordinate Hog** (`subordinate_hog`, Free, Weight `1`): ~36px slim compact strip banner with company badge, name, single tagline, standard CTA, and light/dark/auto theme.
-- **Dominant Hogs** (`dominant_hog`, $9/mo or $89 one-time via PayPal, Weight `1.2`): ~48px medium enhanced banner with boar tusk badge, perk pill, custom CTA, brand accent color, prev/next arrows, exclusions, and hover/tap Products & Services drawer (up to 3 items).
-- **Matriarchs** (`matriarch`, $19/mo or $189 one-time via PayPal, Weight `1.3`): ~64px crown spotlight banner with animated golden crown, custom colors/fonts/badge, A/B/C taglines, host announcement interleaving, wildcard hidden paths & delay/scroll rules, up to 4 Products & Services, and a Self-Sold Sponsor / Open Ad Space slot (host keeps 100%).
+## Three Wild Boar Tiers
+- **Subordinate Hog** (Free, `1×` share): Slim, lightweight banner strip with business icon, name, headline, and link button.
+- **Dominant Hogs** (`$9/mo` or `$89` one-time via PayPal, `1.2×` share): Medium colorful banner with brand accent color, special offer badge, custom button, and hover/tap Products & Services drawer (up to 3 items).
+- **Matriarchs** (`$19/mo` or `$189` one-time via PayPal, `1.3×` share): Largest crown spotlight banner with animated golden crown, custom colors/fonts, rotating headlines, up to 4 Products & Services, and your own Sponsor Ad Spot where you keep 100% of revenue.
 
 ## Public Pages
-- [Home & 3-Tier Simulator](https://angadsinghkataria.github.io/Sounder/)
+- [Home & 3-Tier Live Preview](https://angadsinghkataria.github.io/Sounder/)
 - [Pack Directory](https://angadsinghkataria.github.io/Sounder/directory.html)
-- [Wild Boar Tiers & PayPal Pricing](https://angadsinghkataria.github.io/Sounder/pricing.html)
-- [Live Host Website Demo](https://angadsinghkataria.github.io/Sounder/demo-host.html)
-- [Embed, JSON Schema & GitHub Pages Docs](https://angadsinghkataria.github.io/Sounder/docs.html)
+- [Wild Boar Tiers & Pricing](https://angadsinghkataria.github.io/Sounder/pricing.html)
+- [Live Website Demo](https://angadsinghkataria.github.io/Sounder/demo-host.html)
+- [Easy Setup Guide (Wix, Squarespace, WordPress, Shopify, Webflow)](https://angadsinghkataria.github.io/Sounder/docs.html)
 - [About Sounder](https://angadsinghkataria.github.io/Sounder/about.html)
 - [Privacy Policy](https://angadsinghkataria.github.io/Sounder/privacy.html)
-- [Terms of Service](https://angadsinghkataria.github.io/Sounder/terms.html)
-
-## Embed Widget Usage
-```html
-<script src="https://angadsinghkataria.github.io/Sounder/js/widget.js" data-company="pinecone-mail" data-position="top" data-theme="auto" defer></script>
-```
-`js/widget.js` dynamically derives its base URL from `document.currentScript.src` so assets and `data/users/index.json` load cleanly from any GitHub Pages subpath or custom domain.
+- [Pack Guidelines & Terms](https://angadsinghkataria.github.io/Sounder/terms.html)

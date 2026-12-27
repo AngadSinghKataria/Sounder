@@ -3,15 +3,15 @@
   "handle": "moss-studio",
   "name": "Leo Bramble",
   "email": "leo@mossstudio.demo",
-  "role": "Cartoon Illustrator & Type Designer",
+  "role": "Cartoon Illustrator & Brand Designer",
   "avatar": "palette.svg",
   "tier": "matriarch",
   "createdAt": "2026-10-20T14:15:00Z",
   "auth": {
     "hashAlgo": "PBKDF2-SHA256",
     "iterations": 100000,
-    "salt": "5ce9309f081f0a0f9cf980c83e3812bc",
-    "passwordHash": "da883a6a77c11e571ca7af4256cb1030aa93547e82ffa384709dc2510c67a21b"
+    "salt": "56fd91c441be59b4bb83d563ef5f2459",
+    "passwordHash": "cb02915a35289507ce66168218ed935b1a64e4586d783a03655df173a93829d8"
   },
   "companies": [
     {
@@ -22,11 +22,11 @@
       "logo": "palette.svg",
       "category": "Design & Creative",
       "status": "active",
-      "tagline": "Hand-inked cartoon mascot packs & lively SVG scenes for indie landing pages.",
+      "tagline": "Hand-drawn cartoon mascot packs & playful illustrations for memorable websites.",
       "taglines": [
-        "Hand-inked cartoon mascot packs & lively SVG scenes for indie landing pages.",
-        "Ditch generic corporate blobs — give your startup a mascot people remember.",
-        "300+ crisp comic SVGs ready for HTML, CSS animations & Open Graph cards."
+        "Hand-drawn cartoon mascot packs & playful illustrations for memorable websites.",
+        "Stand out from boring templates with a brand mascot visitors remember.",
+        "300+ crisp woodland characters ready for websites, socials & merch."
       ],
       "perk": "40% off launch bundle",
       "ctaLabel": "Browse Art",
@@ -34,30 +34,30 @@
       "offerings": [
         {
           "title": "Woodland Mascot Pack",
-          "subtitle": "80 animated SVG critters",
+          "subtitle": "80 cheerful illustrated critters",
           "price": "$39 once",
           "url": "https://mossandpixel.demo/woodland",
           "tag": "Product"
         },
         {
           "title": "Custom Brand Mascot",
-          "subtitle": "Bespoke character + 6 poses",
+          "subtitle": "Original character + 6 poses",
           "price": "$390 once",
           "url": "https://mossandpixel.demo/custom",
           "tag": "Service"
         },
         {
-          "title": "Comic UI Kit",
-          "subtitle": "Buttons, ribbons & badges",
+          "title": "Playful Badge Kit",
+          "subtitle": "Buttons, ribbons & stickers",
           "price": "$29 once",
-          "url": "https://mossandpixel.demo/ui-kit",
+          "url": "https://mossandpixel.demo/badges",
           "tag": "Product"
         },
         {
-          "title": "OG Card Templates",
-          "subtitle": "24 vibrant social share cards",
+          "title": "Social Share Cards",
+          "subtitle": "24 vibrant link preview designs",
           "price": "$19 once",
-          "url": "https://mossandpixel.demo/og",
+          "url": "https://mossandpixel.demo/cards",
           "tag": "Product"
         }
       ],
@@ -76,6 +76,11 @@
         "accentColor": "#FFB703",
         "bgColor": "#FFF8E7",
         "fontStyle": "bangers",
+        "selectedCategories": [
+          "Design & Creative",
+          "Marketing & Growth"
+        ],
+        "rotateIntervalSec": 7,
         "excludeCategories": [],
         "excludeCompanies": [],
         "hidePaths": [
@@ -83,7 +88,7 @@
         ],
         "delayMs": 0,
         "scrollPx": 0,
-        "announcement": "Fresh Autumn Critters SVG expansion just dropped — 25 new boars & owls!",
+        "announcement": "Fresh Autumn Critters illustration pack just dropped — 25 new boars & owls!",
         "sponsorBarUrl": "https://mossandpixel.demo/sponsor"
       }
     },
@@ -95,33 +100,33 @@
       "logo": "star.svg",
       "category": "Design & Creative",
       "status": "active",
-      "tagline": "Expressive display & comic webfonts paired for playful indie products.",
+      "tagline": "Expressive display & friendly lettering kits curated for playful brands.",
       "taglines": [
-        "Expressive display & comic webfonts paired for playful indie products.",
-        "Sub-18kb WOFF2 variable fonts with crisp comic outlines.",
-        "Curated Google Font pairing recipes tested on desktop & mobile."
+        "Expressive display & friendly lettering kits curated for playful brands.",
+        "Fast-loading headline fonts that give small shops big personality.",
+        "Ready-made font pairing recipes tested on desktop & mobile screens."
       ],
       "perk": "Free starter pairing kit",
-      "ctaLabel": "Test Fonts",
+      "ctaLabel": "Preview Fonts",
       "badgeText": "TYPE FORGE",
       "offerings": [
         {
           "title": "Woodland Display Duo",
-          "subtitle": "Variable WOFF2 + desktop OTF",
+          "subtitle": "Web + desktop font license",
           "price": "$29 once",
           "url": "https://trufflefonts.demo/woodland",
           "tag": "Product"
         },
         {
-          "title": "Font Pairing Audit",
-          "subtitle": "48-hour typography makeover",
+          "title": "Typography Makeover",
+          "subtitle": "48-hour website font refresh",
           "price": "$120 once",
           "url": "https://trufflefonts.demo/audit",
           "tag": "Service"
         },
         {
-          "title": "Comic Badge Pack",
-          "subtitle": "SVG ribbon letterings",
+          "title": "Comic Ribbon Set",
+          "subtitle": "Ready-to-use badge headlines",
           "price": "$15 once",
           "url": "https://trufflefonts.demo/badges",
           "tag": "Product"
@@ -130,7 +135,7 @@
       "adSlot": {
         "mode": "open",
         "sponsorName": "",
-        "headline": "Advertise your design tool to 12,000+ indie makers & creative devs.",
+        "headline": "Promote your creative shop or studio to 12,000+ designers & makers.",
         "ctaLabel": "Claim Ad Space",
         "url": "https://trufflefonts.demo/advertise",
         "rate": "$99/mo",
@@ -142,6 +147,8 @@
         "accentColor": "#7A3E1D",
         "bgColor": "#FFF8E7",
         "fontStyle": "fredoka",
+        "selectedCategories": [],
+        "rotateIntervalSec": 7,
         "excludeCategories": [],
         "excludeCompanies": [],
         "hidePaths": [],

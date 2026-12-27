@@ -1,13 +1,13 @@
 /**
- * Sounder Zero-Backend Embeddable Widget (Shadow DOM)
- * - Dynamically derives BASE_URL from document.currentScript.src so it works
- *   effortlessly on GitHub Pages subpaths (/Sounder/) AND custom domains.
- * - Weighted rotation directly governed by TIER_WEIGHTS.
- * - Top placement occupies real space in normal document flow (prepended first in
- *   document.body with position: sticky; top: 0) and exposes --sounder-bar-height
- *   via ResizeObserver so host headers/widgets are NEVER covered or overlapped.
- * - 3 distinct tier banner sizes & styles (~36px, ~48px, ~64px) + Hover/Tap Showcase Drawer.
- * - Host-local stats in localStorage + CustomEvent('sounder:interaction') hook.
+ * Sounder Embeddable Cross-Promotion Banner Widget
+ * - Dynamically derives BASE_URL from document.currentScript.src for seamless hosting
+ *   on GitHub Pages subpaths (/Sounder/) AND custom domains.
+ * - Periodic weighted auto-rotation across ALL matching partner businesses using
+ *   TIER_WEIGHTS = { subordinate_hog: 1, dominant_hog: 1.2, matriarch: 1.3 },
+ *   avoiding back-to-back repeats and pausing on hover, focus, or open drawer.
+ * - Cross-user category filtering via data-categories="Category A,Category B".
+ * - Top placement sits in real document flow (prepended first in document.body with
+ *   position: sticky; top: 0) and exposes --sounder-bar-height via ResizeObserver.
  */
 (function (global) {
   'use strict';
@@ -18,6 +18,7 @@
     matriarch: 1.3
   });
 
+  const DEFAULT_ROTATE_INTERVAL_SEC = 7;
   const LOCAL_STATS_KEY = 'sounder_local_stats_v1';
   const USERS_OVERLAY_KEY = 'sounder_users_overlay_v1';
 
@@ -65,6 +66,24 @@
     return new RegExp(`^${escaped}$`, 'i').test(pathname);
   }
 
+  function parseCategories(input) {
+    if (!input) return [];
+    if (Array.isArray(input)) {
+      return input.map(s => String(s || '').trim()).filter(Boolean);
+    }
+    return String(input)
+      .split(',')
+      .map(s => s.trim())
+      .filter(s => s && s.toLowerCase() !== 'all');
+  }
+
+  function filterByCategories(companies, categories) {
+    const list = parseCategories(categories);
+    if (!list.length) return companies.slice();
+    const wanted = new Set(list.map(s => s.toLowerCase()));
+    return companies.filter(co => wanted.has(String(co.category || '').trim().toLowerCase()));
+  }
+
   function pickWeighted(companies, rng = Math.random) {
     if (!Array.isArray(companies) || companies.length === 0) return null;
     let totalWeight = 0;
@@ -80,6 +99,16 @@
       if (r < 0) return companies[i];
     }
     return companies[companies.length - 1];
+  }
+
+  function pickNextWeighted(companies, currentCompany, rng = Math.random) {
+    if (!Array.isArray(companies) || companies.length === 0) return null;
+    if (companies.length === 1) return companies[0];
+    const currentKey = currentCompany ? (currentCompany.id || currentCompany.slug) : null;
+    const candidates = currentKey
+      ? companies.filter(c => (c.id || c.slug) !== currentKey)
+      : companies;
+    return pickWeighted(candidates.length ? candidates : companies, rng);
   }
 
   function getLocalStats() {
@@ -149,12 +178,9 @@
     } catch {}
   }
 
-  let _poolCache = null;
-
   async function fetchActivePool() {
-    if (_poolCache) return _poolCache;
     const idxRes = await fetch(assetUrl('data/users/index.json'), { cache: 'no-cache' });
-    if (!idxRes.ok) throw new Error(`HTTP ${idxRes.status} loading data/users/index.json`);
+    if (!idxRes.ok) throw new Error(`HTTP ${idxRes.status} loading partner directory`);
     const idx = await idxRes.json();
     const files = Array.isArray(idx.users) ? idx.users : [];
     const users = (await Promise.all(
@@ -193,12 +219,12 @@
         }
       }
     }
-    _poolCache = companies;
     return companies;
   }
 
   /* ================= Top Flow Height & Host Fixed/Sticky Offset Manager ================= */
   let _activeResizeObserver = null;
+  let _activePageInstance = null;
   let _offsetFixedEls = [];
 
   function restoreHostOffsets() {
@@ -226,7 +252,6 @@
     const heightPx = `${Math.max(0, measured)}px`;
     document.documentElement.style.setProperty('--sounder-bar-height', heightPx);
 
-    // Offset any host elements that are genuinely `position: fixed` pinned near `top: 0`
     if (_offsetFixedEls.length === 0) {
       const candidates = document.querySelectorAll('header, nav, [role="banner"], .navbar, .topbar, .site-header');
       candidates.forEach(el => {
@@ -253,7 +278,7 @@
         width: 100%;
         max-width: 100%;
         font-family: 'Nunito', system-ui, -apple-system, sans-serif;
-        color: #26150C;
+        color: #2B1E3D;
         box-sizing: border-box;
       }
       *, *::before, *::after { box-sizing: border-box; }
@@ -263,156 +288,137 @@
         width: 100%;
         max-width: 100%;
         font-family: 'Nunito', system-ui, -apple-system, sans-serif;
-        --sw-accent: #1F7A4C;
-        --sw-bg: #FFF8E7;
-        --sw-fg: #26150C;
-        --sw-muted: #5A3E2D;
-        --sw-border: #26150C;
+        --sw-accent: #1FB87A;
+        --sw-bg: linear-gradient(95deg, #F0FDF6 0%, #E4FBF1 50%, #F7FFFB 100%);
+        --sw-fg: #2B1E3D;
+        --sw-muted: #5C4D70;
       }
 
       .sw-shell.sw-theme-dark {
-        --sw-bg: #1F1510;
-        --sw-fg: #FFF8E7;
-        --sw-muted: #D9C3A8;
-        --sw-border: #FFB703;
-      }
-
-      .sw-shell.sw-theme-woodland {
-        --sw-bg: #FFF4D4;
-        --sw-fg: #26150C;
-        --sw-muted: #5A3E2D;
-        --sw-border: #26150C;
+        --sw-fg: #FDF9FF;
+        --sw-muted: #DDD3EE;
       }
 
       .sw-bar {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 8px 10px;
+        gap: 8px 12px;
         width: 100%;
         max-width: 100%;
         background: var(--sw-bg);
         color: var(--sw-fg);
-        border: 2.5px solid var(--sw-border);
-        border-radius: 14px;
-        box-shadow: 4px 4px 0 #26150C;
-        padding: 4px 12px;
+        border: 1.5px solid rgba(255, 255, 255, 0.88);
+        border-radius: 22px;
+        box-shadow:
+          0 12px 28px rgba(73, 44, 108, 0.11),
+          inset 0 2px 6px rgba(255, 255, 255, 0.92),
+          inset 0 -5px 12px rgba(140, 108, 178, 0.08);
+        padding: 5px 14px;
         position: relative;
-        transition: transform 0.16s ease, box-shadow 0.16s ease;
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
+      }
+
+      .sw-bar.sw-swap-anim .sw-left {
+        animation: swSlideSwap 0.36s cubic-bezier(0.22, 1, 0.36, 1);
       }
 
       .sw-shell.sw-edge .sw-bar {
         border-radius: 0;
         border-left: none;
         border-right: none;
-        box-shadow: 0 3px 0 #26150C;
+        box-shadow:
+          0 8px 24px rgba(73, 44, 108, 0.11),
+          inset 0 -4px 10px rgba(140, 108, 178, 0.08);
       }
-      .sw-shell.sw-edge.sw-pos-top .sw-bar {
-        border-top: none;
-      }
-      .sw-shell.sw-edge.sw-pos-bottom .sw-bar {
-        border-bottom: none;
-        box-shadow: 0 -3px 0 #26150C;
-      }
+      .sw-shell.sw-edge.sw-pos-top .sw-bar { border-top: none; }
+      .sw-shell.sw-edge.sw-pos-bottom .sw-bar { border-bottom: none; box-shadow: 0 -8px 24px rgba(73, 44, 108, 0.12); }
 
       .sw-shell.sw-corner .sw-bar {
-        border-radius: 18px;
+        border-radius: 24px;
         max-width: min(400px, calc(100vw - 24px));
         flex-wrap: wrap;
-        padding: 10px 14px;
+        padding: 12px 16px;
       }
 
-      /* ===== TIER 1: SUBORDINATE HOG (~36px slim compact strip) ===== */
+      /* ===== TIER 1: SUBORDINATE HOG (~36px fresh mint & cream clay strip) ===== */
       .sw-tier-subordinate_hog .sw-bar {
         min-height: 36px;
-        padding: 4px 12px;
+        padding: 4px 14px;
         font-size: 13px;
-        border-width: 2px;
-        box-shadow: 3px 3px 0 #26150C;
+        background: linear-gradient(95deg, #F0FDF7 0%, #E0FAF0 52%, #F5FFFA 100%);
       }
-      .sw-shell.sw-edge.sw-tier-subordinate_hog .sw-bar {
-        box-shadow: 0 2px 0 #26150C;
+      .sw-shell.sw-theme-dark.sw-tier-subordinate_hog .sw-bar {
+        background: linear-gradient(95deg, #1E2E2B 0%, #243C36 100%);
+        border-color: rgba(255, 255, 255, 0.14);
       }
-      .sw-tier-subordinate_hog .sw-logo {
-        width: 20px;
-        height: 20px;
-        flex-shrink: 0;
-      }
-      .sw-tier-subordinate_hog .sw-name {
-        font-family: 'Fredoka', 'Nunito', sans-serif;
-        font-weight: 700;
-        font-size: 13px;
-      }
-      .sw-tier-subordinate_hog .sw-tagline {
-        font-size: 12.5px;
-        color: var(--sw-muted);
-      }
+      .sw-tier-subordinate_hog .sw-logo { width: 20px; height: 20px; flex-shrink: 0; }
+      .sw-tier-subordinate_hog .sw-name { font-family: 'Baloo 2', 'Fredoka', sans-serif; font-weight: 800; font-size: 13.5px; }
+      .sw-tier-subordinate_hog .sw-tagline { font-size: 12.5px; color: var(--sw-muted); }
       .sw-tier-subordinate_hog .sw-cta {
-        padding: 3px 10px;
+        padding: 4px 12px;
         font-size: 12px;
-        border-radius: 999px;
+        background: linear-gradient(135deg, #28CA85 0%, #159960 100%);
+        box-shadow: 0 5px 12px rgba(21, 153, 96, 0.25), inset 0 2px 4px rgba(255, 255, 255, 0.45);
       }
 
-      /* ===== TIER 2: DOMINANT HOGS (~48px medium enhanced banner) ===== */
+      /* ===== TIER 2: DOMINANT HOGS (~48px coral-peach & berry gradient clay) ===== */
       .sw-tier-dominant_hog .sw-bar {
         min-height: 48px;
-        padding: 6px 14px;
+        padding: 6px 16px;
         font-size: 14px;
-        border-left: 7px solid var(--sw-accent);
+        background: linear-gradient(95deg, #FFF0F3 0%, #FFE2D8 52%, #FFF3F8 100%);
+        box-shadow:
+          0 12px 28px rgba(244, 63, 110, 0.13),
+          inset 0 2px 6px rgba(255, 255, 255, 0.94),
+          inset 0 -6px 14px rgba(244, 63, 110, 0.09);
       }
-      .sw-tier-dominant_hog .sw-logo {
-        width: 26px;
-        height: 26px;
-        flex-shrink: 0;
+      .sw-shell.sw-theme-dark.sw-tier-dominant_hog .sw-bar {
+        background: linear-gradient(95deg, #3A1D35 0%, #4E2242 52%, #391D39 100%);
+        border-color: rgba(255, 255, 255, 0.16);
       }
-      .sw-tier-dominant_hog .sw-name {
-        font-family: 'Fredoka', 'Nunito', sans-serif;
-        font-weight: 700;
-        font-size: 15px;
-      }
-      .sw-tier-dominant_hog .sw-tagline {
-        font-size: 13.5px;
-        color: var(--sw-muted);
-      }
+      .sw-tier-dominant_hog .sw-logo { width: 28px; height: 28px; flex-shrink: 0; filter: drop-shadow(0 4px 6px rgba(244, 63, 110, 0.22)); }
+      .sw-tier-dominant_hog .sw-name { font-family: 'Baloo 2', 'Fredoka', sans-serif; font-weight: 800; font-size: 15px; }
+      .sw-tier-dominant_hog .sw-tagline { font-size: 13.5px; color: var(--sw-muted); }
       .sw-tier-dominant_hog .sw-cta {
-        padding: 5px 13px;
+        padding: 6px 15px;
         font-size: 13px;
-        border-radius: 999px;
+        background: linear-gradient(135deg, #FF7B93 0%, #F43F6E 100%);
+        box-shadow: 0 7px 16px rgba(244, 63, 110, 0.28), inset 0 2px 4px rgba(255, 255, 255, 0.45);
       }
 
-      /* ===== TIER 3: MATRIARCHS (~64px spotlight showcase banner) ===== */
+      /* ===== TIER 3: MATRIARCHS (~64px radiant golden-amber & royal sunset clay) ===== */
       .sw-tier-matriarch .sw-bar {
         min-height: 64px;
-        padding: 8px 14px;
+        padding: 9px 18px;
         font-size: 15px;
-        background: linear-gradient(90deg, var(--sw-bg) 0%, #FFF0BF 65%, var(--sw-bg) 100%);
-        border: 3px solid var(--sw-border);
-        border-left: 9px solid var(--sw-accent);
-        box-shadow: 5px 5px 0 #26150C;
-      }
-      .sw-shell.sw-edge.sw-tier-matriarch .sw-bar {
-        border-right: none;
-        box-shadow: 0 3px 0 #26150C;
+        background: linear-gradient(98deg, #FFF4C7 0%, #FFDEC2 48%, #FFE0F0 100%);
+        border: 1.5px solid rgba(255, 255, 255, 0.92);
+        box-shadow:
+          0 16px 34px rgba(235, 134, 48, 0.18),
+          inset 0 3px 8px rgba(255, 255, 255, 0.95),
+          inset 0 -7px 16px rgba(244, 132, 60, 0.13);
       }
       .sw-shell.sw-theme-dark.sw-tier-matriarch .sw-bar {
-        background: linear-gradient(90deg, #1F1510 0%, #3A2614 65%, #1F1510 100%);
+        background: linear-gradient(98deg, #3D2658 0%, #592C65 52%, #4A244D 100%);
+        border-color: rgba(255, 211, 99, 0.30);
       }
       .sw-tier-matriarch .sw-logo-wrap {
         position: relative;
-        width: 42px;
-        height: 42px;
-        border-radius: 12px;
-        background: #FFB703;
-        border: 2px solid #26150C;
+        width: 44px;
+        height: 44px;
+        border-radius: 16px;
+        background: linear-gradient(145deg, #FFE484 0%, #FFA81A 100%);
+        border: 1.5px solid rgba(255, 255, 255, 0.9);
         display: grid;
         place-items: center;
         flex-shrink: 0;
-        box-shadow: 2px 2px 0 #26150C;
+        box-shadow:
+          0 8px 16px rgba(240, 148, 20, 0.28),
+          inset 0 3px 6px rgba(255, 255, 255, 0.72),
+          inset 0 -4px 8px rgba(190, 96, 0, 0.22);
       }
-      .sw-tier-matriarch .sw-logo {
-        width: 26px;
-        height: 26px;
-      }
+      .sw-tier-matriarch .sw-logo { width: 26px; height: 26px; }
       .sw-crown-badge {
         position: absolute;
         top: -6px;
@@ -420,29 +426,22 @@
         width: 18px;
         height: 18px;
         animation: swCrownWiggle 2.4s ease-in-out infinite;
-        filter: drop-shadow(1px 1px 0 #26150C);
+        filter: drop-shadow(0 3px 5px rgba(186, 102, 0, 0.38));
         pointer-events: none;
       }
-      .sw-tier-matriarch .sw-name {
-        font-family: var(--sw-font, 'Fredoka', sans-serif);
-        font-weight: 700;
-        font-size: 16.5px;
-      }
-      .sw-tier-matriarch .sw-tagline {
-        font-size: 13.5px;
-        font-weight: 700;
-        color: var(--sw-muted);
-      }
+      .sw-tier-matriarch .sw-name { font-family: var(--sw-font, 'Baloo 2', 'Fredoka', sans-serif); font-weight: 800; font-size: 16.5px; }
+      .sw-tier-matriarch .sw-tagline { font-size: 13.5px; font-weight: 700; color: var(--sw-muted); }
       .sw-tier-matriarch .sw-cta {
-        padding: 6px 14px;
+        padding: 7px 16px;
         font-size: 13.5px;
-        border-radius: 999px;
+        background: linear-gradient(135deg, #FF7B93 0%, #FF5D5D 55%, #FF9F1C 100%);
+        box-shadow: 0 8px 18px rgba(244, 88, 92, 0.30), inset 0 2px 5px rgba(255, 255, 255, 0.45);
       }
 
       .sw-left {
         display: flex;
         align-items: center;
-        gap: 9px;
+        gap: 10px;
         min-width: 0;
         flex: 1 1 220px;
       }
@@ -467,29 +466,32 @@
         display: inline-flex;
         align-items: center;
         gap: 4px;
-        font-family: 'Bangers', 'Fredoka', cursive;
-        letter-spacing: 0.05em;
+        font-family: 'Fredoka', 'Baloo 2', sans-serif;
+        font-weight: 700;
+        letter-spacing: 0.03em;
         font-size: 11px;
-        padding: 2px 7px;
+        padding: 3px 9px;
         border-radius: 999px;
-        border: 1.5px solid #26150C;
+        border: 1px solid rgba(255, 255, 255, 0.8);
+        box-shadow: 0 4px 10px rgba(73, 44, 108, 0.10), inset 0 1px 3px rgba(255, 255, 255, 0.55);
         max-width: 100%;
       }
-      .sw-tier-pill.sub { background: #D9F5E5; color: #145333; }
-      .sw-tier-pill.dom { background: #FF5A5F; color: #FFFFFF; }
-      .sw-tier-pill.mat { background: #FFB703; color: #26150C; }
+      .sw-tier-pill.sub { background: linear-gradient(135deg, #D9FCEB 0%, #B4F4D8 100%); color: #116D47; }
+      .sw-tier-pill.dom { background: linear-gradient(135deg, #FF7D95 0%, #F43F6E 100%); color: #FFFFFF; }
+      .sw-tier-pill.mat { background: linear-gradient(135deg, #FFE17D 0%, #FFA81A 100%); color: #2B1E3D; }
 
       .sw-perk {
         display: inline-flex;
         align-items: center;
         gap: 4px;
-        background: #D7F7F4;
-        color: #0D4B45;
-        border: 1.5px solid #26150C;
+        background: linear-gradient(135deg, #DCFBF6 0%, #C2F2EE 100%);
+        color: #0E665F;
+        border: 1px solid rgba(255, 255, 255, 0.85);
         border-radius: 999px;
-        padding: 2px 8px;
-        font-size: 11px;
+        padding: 2px 10px;
+        font-size: 11.5px;
         font-weight: 800;
+        box-shadow: 0 3px 8px rgba(19, 168, 156, 0.12);
         max-width: 100%;
       }
 
@@ -497,7 +499,7 @@
         display: flex;
         align-items: center;
         flex-wrap: wrap;
-        gap: 5px;
+        gap: 6px;
         flex-shrink: 0;
         max-width: 100%;
       }
@@ -506,75 +508,79 @@
         display: inline-flex;
         align-items: center;
         gap: 4px;
-        background: var(--sw-accent);
         color: #FFFFFF;
         text-decoration: none;
-        font-family: 'Fredoka', sans-serif;
+        font-family: 'Baloo 2', 'Fredoka', sans-serif;
         font-weight: 700;
-        border: 2px solid #26150C;
-        box-shadow: 2px 2px 0 #26150C;
+        border-radius: 999px;
+        border: 1.5px solid rgba(255, 255, 255, 0.65);
         white-space: nowrap;
         cursor: pointer;
-        transition: transform 0.12s ease;
+        transition: transform 0.15s ease, filter 0.15s ease;
       }
-      .sw-cta:hover {
-        transform: translate(-1px, -1px);
-      }
+      .sw-cta:hover { transform: translateY(-1px) scale(1.02); filter: brightness(1.04); }
 
       .sw-icon-btn {
-        background: #FFFFFF;
-        color: #26150C;
-        border: 2px solid #26150C;
+        background: rgba(255, 255, 255, 0.92);
+        color: #2B1E3D;
+        border: 1.5px solid rgba(255, 255, 255, 0.95);
         border-radius: 999px;
-        width: 26px;
-        height: 26px;
+        width: 28px;
+        height: 28px;
         display: grid;
         place-items: center;
         font-weight: 900;
         font-size: 11.5px;
+        box-shadow: 0 4px 10px rgba(73, 44, 108, 0.12), inset 0 2px 4px rgba(255, 255, 255, 0.95);
         cursor: pointer;
         padding: 0;
         line-height: 1;
         flex-shrink: 0;
+        transition: transform 0.14s ease, background 0.14s ease;
       }
-      .sw-icon-btn:hover { background: #FFB703; }
+      .sw-icon-btn:hover { background: #FFE28A; transform: scale(1.06); }
 
       .sw-drawer-toggle {
-        background: #FFFDF7;
-        color: #26150C;
-        border: 2px solid #26150C;
+        background: rgba(255, 255, 255, 0.92);
+        color: #2B1E3D;
+        border: 1.5px solid rgba(255, 255, 255, 0.95);
         border-radius: 999px;
-        padding: 4px 9px;
-        font-family: 'Fredoka', sans-serif;
+        padding: 5px 11px;
+        font-family: 'Baloo 2', 'Fredoka', sans-serif;
         font-weight: 700;
-        font-size: 11.5px;
+        font-size: 12px;
+        box-shadow: 0 4px 10px rgba(73, 44, 108, 0.10), inset 0 2px 4px rgba(255, 255, 255, 0.95);
         cursor: pointer;
         white-space: nowrap;
+        transition: transform 0.14s ease, background 0.14s ease;
       }
       .sw-drawer-toggle:hover,
       .sw-drawer-toggle[aria-expanded="true"] {
-        background: #FFB703;
+        background: linear-gradient(135deg, #FFE17D 0%, #FFB703 100%);
       }
 
       .sw-announce-pill {
-        background: #26150C;
-        color: #FFB703;
+        background: linear-gradient(135deg, #8B5CF6 0%, #6D3AD6 100%);
+        color: #FFFFFF;
         font-size: 10.5px;
         font-weight: 800;
-        padding: 2px 7px;
+        padding: 2px 8px;
         border-radius: 999px;
       }
 
-      /* ===== ENTITY SHOWCASE DRAWER (Products & Services + Sponsor/Ad Space) ===== */
+      /* ===== LUSH 3D CLAY SHOWCASE DRAWER ===== */
       .sw-drawer {
         display: none;
-        margin-top: 8px;
-        background: #FFFDF7;
-        color: #26150C;
-        border: 3px solid #26150C;
-        border-radius: 18px;
-        box-shadow: 6px 6px 0 #26150C;
-        padding: 14px;
+        margin-top: 10px;
+        background: linear-gradient(155deg, rgba(255, 255, 255, 0.98) 0%, rgba(252, 246, 255, 0.96) 100%);
+        color: #2B1E3D;
+        border: 1.5px solid rgba(255, 255, 255, 0.95);
+        border-radius: 26px;
+        box-shadow:
+          0 22px 46px rgba(73, 44, 108, 0.18),
+          inset 0 3px 8px rgba(255, 255, 255, 0.98),
+          inset 0 -8px 18px rgba(140, 108, 178, 0.10);
+        padding: 16px;
         z-index: 20;
         max-width: 100%;
       }
@@ -583,16 +589,10 @@
         left: 10px;
         right: 10px;
         max-width: min(980px, calc(100vw - 20px));
-        margin: 6px auto 0;
+        margin: 8px auto 0;
       }
-      .sw-shell.sw-pos-bottom.sw-edge .sw-drawer {
-        bottom: calc(100% + 8px);
-        margin-top: 0;
-      }
-      .sw-drawer.open {
-        display: block;
-        animation: swSlideIn 0.18s ease-out;
-      }
+      .sw-shell.sw-pos-bottom.sw-edge .sw-drawer { bottom: calc(100% + 8px); margin-top: 0; }
+      .sw-drawer.open { display: block; animation: swSlideIn 0.2s ease-out; }
 
       .sw-drawer-head {
         display: flex;
@@ -600,14 +600,14 @@
         justify-content: space-between;
         align-items: center;
         gap: 6px 10px;
-        margin-bottom: 10px;
-        padding-bottom: 8px;
-        border-bottom: 2px dashed #26150C;
+        margin-bottom: 12px;
+        padding-bottom: 10px;
+        border-bottom: 1.5px dashed rgba(139, 92, 246, 0.20);
       }
       .sw-drawer-title {
-        font-family: 'Fredoka', sans-serif;
-        font-weight: 700;
-        font-size: 14.5px;
+        font-family: 'Baloo 2', 'Fredoka', sans-serif;
+        font-weight: 800;
+        font-size: 15px;
         display: flex;
         align-items: center;
         gap: 7px;
@@ -617,7 +617,7 @@
       .sw-drawer-grid {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
-        gap: 10px;
+        gap: 11px;
       }
       .sw-offering-card {
         display: flex;
@@ -625,103 +625,72 @@
         justify-content: space-between;
         gap: 5px;
         text-decoration: none;
-        color: #26150C;
-        background: #FFF8E7;
-        border: 2px solid #26150C;
-        border-radius: 12px;
-        padding: 10px 11px;
-        box-shadow: 2.5px 2.5px 0 #26150C;
+        color: #2B1E3D;
+        background: linear-gradient(150deg, #FFFBF5 0%, #F7F0FF 100%);
+        border: 1.5px solid rgba(255, 255, 255, 0.92);
+        border-radius: 18px;
+        padding: 12px;
+        box-shadow:
+          0 8px 18px rgba(73, 44, 108, 0.08),
+          inset 0 2px 5px rgba(255, 255, 255, 0.95),
+          inset 0 -4px 10px rgba(140, 108, 178, 0.07);
         min-width: 0;
         overflow-wrap: anywhere;
-        transition: transform 0.12s ease, background 0.12s ease;
+        transition: transform 0.16s ease, box-shadow 0.16s ease;
       }
       .sw-offering-card:hover {
-        background: #FFF0BF;
-        transform: translate(-1px, -2px);
+        transform: translateY(-3px);
+        box-shadow: 0 14px 26px rgba(73, 44, 108, 0.14), inset 0 2px 6px rgba(255, 255, 255, 0.98);
       }
-      .sw-off-top {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: space-between;
-        align-items: center;
-        gap: 6px;
-      }
-      .sw-off-tag {
-        font-size: 10.5px;
-        font-weight: 900;
-        background: #1F7A4C;
-        color: #FFFFFF;
-        padding: 1px 7px;
-        border-radius: 999px;
-      }
-      .sw-off-price {
-        font-size: 11.5px;
-        font-weight: 800;
-        color: #7A3E1D;
-      }
-      .sw-off-title {
-        font-family: 'Fredoka', sans-serif;
-        font-weight: 700;
-        font-size: 13.5px;
-      }
-      .sw-off-sub {
-        font-size: 12px;
-        color: #5A3E2D;
-        font-weight: 600;
-      }
+      .sw-off-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
+      .sw-off-tag { font-size: 10.5px; font-weight: 900; background: linear-gradient(135deg, #28CA85 0%, #159960 100%); color: #FFFFFF; padding: 2px 8px; border-radius: 999px; }
+      .sw-off-price { font-size: 11.5px; font-weight: 800; color: #6D3AD6; }
+      .sw-off-title { font-family: 'Baloo 2', 'Fredoka', sans-serif; font-weight: 800; font-size: 14px; }
+      .sw-off-sub { font-size: 12px; color: #5C4D70; font-weight: 600; }
 
       .sw-ad-box {
-        margin-top: 10px;
-        padding: 11px 12px;
-        border-radius: 14px;
-        border: 2.5px solid #26150C;
+        margin-top: 12px;
+        padding: 13px 15px;
+        border-radius: 20px;
+        border: 1.5px solid rgba(255, 255, 255, 0.92);
+        box-shadow:
+          0 10px 22px rgba(73, 44, 108, 0.09),
+          inset 0 2px 6px rgba(255, 255, 255, 0.9);
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 8px 10px;
+        gap: 8px 12px;
         max-width: 100%;
       }
-      .sw-ad-box.sponsor {
-        background: linear-gradient(90deg, #E2FAEC 0%, #FFF6D6 100%);
-      }
-      .sw-ad-box.open {
-        background: linear-gradient(90deg, #FFE8E9 0%, #FFF8E7 100%);
-        border-style: dashed;
-      }
+      .sw-ad-box.sponsor { background: linear-gradient(100deg, #E2FCEF 0%, #FFF3CE 100%); }
+      .sw-ad-box.open { background: linear-gradient(100deg, #FFE8F0 0%, #FFF4D9 100%); }
       .sw-ad-kicker {
-        font-family: 'Bangers', 'Fredoka', cursive;
-        letter-spacing: 0.05em;
-        font-size: 11.5px;
-        background: #26150C;
-        color: #FFB703;
-        padding: 2px 8px;
+        font-family: 'Fredoka', sans-serif;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        font-size: 11px;
+        background: linear-gradient(135deg, #4B2B7F 0%, #6D3AD6 100%);
+        color: #FFE484;
+        padding: 3px 10px;
         border-radius: 999px;
         display: inline-block;
         margin-bottom: 4px;
       }
-      .sw-ad-headline {
-        font-size: 12.5px;
-        font-weight: 800;
-        color: #26150C;
-        overflow-wrap: anywhere;
-      }
+      .sw-ad-headline { font-size: 13px; font-weight: 800; color: #2B1E3D; overflow-wrap: anywhere; }
 
       .sw-drawer-foot {
-        margin-top: 9px;
+        margin-top: 10px;
         display: flex;
         flex-wrap: wrap;
         justify-content: space-between;
         align-items: center;
         gap: 6px 10px;
         font-size: 11.5px;
-        color: #5A3E2D;
+        color: #5C4D70;
         font-weight: 700;
       }
-      .sw-drawer-foot a {
-        color: #145333;
-        font-weight: 800;
-      }
+      .sw-drawer-foot a { color: #6D3AD6; font-weight: 800; }
 
       @keyframes swCrownWiggle {
         0%, 100% { transform: rotate(-6deg); }
@@ -731,73 +700,29 @@
         from { opacity: 0; transform: translateY(-4px); }
         to { opacity: 1; transform: translateY(0); }
       }
+      @keyframes swSlideSwap {
+        from { opacity: 0.25; transform: translateX(12px); }
+        to { opacity: 1; transform: translateX(0); }
+      }
       @media (prefers-reduced-motion: reduce) {
-        .sw-crown-badge, .sw-drawer { animation: none !important; }
+        .sw-crown-badge, .sw-drawer, .sw-bar.sw-swap-anim .sw-left { animation: none !important; }
       }
 
-      /* Compact, crisp mobile layout (360px - 640px) */
       @media (max-width: 640px) {
-        .sw-bar {
-          flex-wrap: wrap;
-          padding: 6px 10px;
-          gap: 6px 8px;
-        }
-        .sw-tier-matriarch .sw-bar {
-          min-height: 54px;
-          padding: 6px 10px;
-          border-left-width: 6px;
-        }
-        .sw-tier-dominant_hog .sw-bar {
-          min-height: 44px;
-          padding: 5px 10px;
-          border-left-width: 5px;
-        }
-        .sw-tier-matriarch .sw-logo-wrap {
-          width: 34px;
-          height: 34px;
-          border-radius: 10px;
-        }
-        .sw-tier-matriarch .sw-logo {
-          width: 22px;
-          height: 22px;
-        }
-        .sw-crown-badge {
-          width: 15px;
-          height: 15px;
-          top: -5px;
-        }
-        .sw-tier-matriarch .sw-name {
-          font-size: 14.5px;
-        }
-        .sw-tier-dominant_hog .sw-name {
-          font-size: 13.5px;
-        }
-        .sw-tagline {
-          font-size: 12px !important;
-          line-height: 1.3;
-        }
-        .sw-left {
-          flex: 1 1 100%;
-          align-items: flex-start;
-        }
-        .sw-right {
-          width: 100%;
-          justify-content: flex-end;
-        }
-        .sw-cta {
-          padding: 4px 10px !important;
-          font-size: 12px !important;
-        }
-        .sw-drawer {
-          padding: 11px;
-        }
-        .sw-shell.sw-edge .sw-drawer {
-          left: 6px;
-          right: 6px;
-          max-width: calc(100vw - 12px);
-          max-height: 68vh;
-          overflow-y: auto;
-        }
+        .sw-bar { flex-wrap: wrap; padding: 6px 10px; gap: 6px 8px; }
+        .sw-tier-matriarch .sw-bar { min-height: 54px; padding: 6px 10px; }
+        .sw-tier-dominant_hog .sw-bar { min-height: 44px; padding: 5px 10px; }
+        .sw-tier-matriarch .sw-logo-wrap { width: 34px; height: 34px; border-radius: 12px; }
+        .sw-tier-matriarch .sw-logo { width: 22px; height: 22px; }
+        .sw-crown-badge { width: 15px; height: 15px; top: -5px; }
+        .sw-tier-matriarch .sw-name { font-size: 14.5px; }
+        .sw-tier-dominant_hog .sw-name { font-size: 13.5px; }
+        .sw-tagline { font-size: 12px !important; line-height: 1.3; }
+        .sw-left { flex: 1 1 100%; align-items: flex-start; }
+        .sw-right { width: 100%; justify-content: flex-end; }
+        .sw-cta { padding: 4px 11px !important; font-size: 12px !important; }
+        .sw-drawer { padding: 12px; border-radius: 20px; }
+        .sw-shell.sw-edge .sw-drawer { left: 6px; right: 6px; max-width: calc(100vw - 12px); max-height: 68vh; overflow-y: auto; }
       }
     `;
   }
@@ -806,6 +731,11 @@
     if (!container) return null;
     const pool = Array.isArray(poolOrCompany) ? poolOrCompany.filter(Boolean) : [poolOrCompany].filter(Boolean);
     if (!pool.length) return null;
+
+    // Clean up any previous auto-rotate timer attached to this container
+    if (typeof container._sounderCleanup === 'function') {
+      container._sounderCleanup();
+    }
 
     const host = document.createElement('div');
     host.className = 'sounder-widget-host';
@@ -820,16 +750,56 @@
     const shell = document.createElement('div');
     shadow.appendChild(shell);
 
-    let currentIdx = options.startIndex != null ? options.startIndex : 0;
-    if (options.weightedInitial && pool.length > 1) {
-      const picked = pickWeighted(pool);
-      const found = pool.indexOf(picked);
-      if (found >= 0) currentIdx = found;
-    }
+    let currentCompany = options.weightedInitial && pool.length > 1
+      ? pickWeighted(pool)
+      : pool[options.startIndex != null ? (options.startIndex % pool.length) : 0];
+    let history = [currentCompany];
+    let historyPos = 0;
 
     let drawerOpen = Boolean(options.defaultDrawerOpen);
     let hoverCloseTimer = null;
     let showingAnnouncement = false;
+    let isHovered = false;
+    let isFocused = false;
+    let rotateTimer = null;
+    let destroyed = false;
+
+    const autoRotateEnabled = options.autoRotate !== false && pool.length > 1;
+    const rawInterval = Number(options.rotateIntervalSec);
+    const rotateMs = (Number.isFinite(rawInterval) && rawInterval > 0 ? rawInterval : DEFAULT_ROTATE_INTERVAL_SEC) * 1000;
+
+    function stopAutoRotate() {
+      if (rotateTimer) {
+        clearInterval(rotateTimer);
+        rotateTimer = null;
+      }
+    }
+
+    function shouldPause() {
+      return destroyed || isHovered || isFocused || drawerOpen || !host.isConnected;
+    }
+
+    function startAutoRotate() {
+      stopAutoRotate();
+      if (!autoRotateEnabled || destroyed) return;
+      rotateTimer = setInterval(() => {
+        if (shouldPause()) return;
+        advanceWeighted(true);
+      }, rotateMs);
+    }
+
+    function advanceWeighted(animateSwap) {
+      const next = pickNextWeighted(pool, currentCompany);
+      if (!next) return;
+      currentCompany = next;
+      showingAnnouncement = false;
+      history = history.slice(0, historyPos + 1);
+      history.push(currentCompany);
+      if (history.length > 30) history.shift();
+      historyPos = history.length - 1;
+      render(animateSwap);
+      if (typeof options.onLayoutChange === 'function') options.onLayoutChange();
+    }
 
     function resolveTheme(co) {
       const t = options.theme || co.bannerConfig?.theme || 'auto';
@@ -848,15 +818,66 @@
       return { text: list[0] || co.tagline || '', variant: 'A' };
     }
 
-    function render() {
-      const co = pool[currentIdx % pool.length];
+    shell.addEventListener('mouseenter', () => {
+      isHovered = true;
+      clearTimeout(hoverCloseTimer);
+      if (options.hoverDrawer !== false) {
+        const tier = options.forceTier || currentCompany?.tier || 'subordinate_hog';
+        if (tier === 'dominant_hog' || tier === 'matriarch') {
+          setDrawerState(true);
+        }
+      }
+    });
+
+    shell.addEventListener('mouseleave', () => {
+      isHovered = false;
+      clearTimeout(hoverCloseTimer);
+      if (options.hoverDrawer !== false) {
+        hoverCloseTimer = setTimeout(() => {
+          setDrawerState(false);
+        }, 220);
+      }
+    });
+
+    shell.addEventListener('focusin', () => {
+      isFocused = true;
+    });
+
+    shell.addEventListener('focusout', (e) => {
+      if (!shell.contains(e.relatedTarget)) {
+        isFocused = false;
+      }
+    });
+
+    function setDrawerState(openState) {
+      const drawer = shell.querySelector('.sw-drawer');
+      const toggleBtn = shell.querySelector('.sw-drawer-toggle');
+      if (!drawer) {
+        drawerOpen = false;
+        return;
+      }
+      const wasOpen = drawerOpen;
+      drawerOpen = Boolean(openState);
+      drawer.classList.toggle('open', drawerOpen);
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', drawerOpen ? 'true' : 'false');
+      if (drawerOpen && !wasOpen && !options.silentStats && currentCompany) {
+        recordInteraction({
+          type: 'drawer_open',
+          companySlug: currentCompany.slug || currentCompany.id,
+          companyName: currentCompany.name,
+          tier: options.forceTier || currentCompany.tier || 'subordinate_hog',
+          variant: 'A'
+        });
+      }
+    }
+
+    function render(animateSwap = false) {
+      const co = currentCompany || pool[0];
       const tier = options.forceTier || co.tier || 'subordinate_hog';
       const theme = resolveTheme(co);
       const cfg = co.bannerConfig || {};
-      const accent = tier === 'subordinate_hog'
-        ? '#1F7A4C'
-        : (cfg.accentColor || '#FF5A5F');
-      const bg = tier === 'matriarch' && cfg.bgColor && theme !== 'dark' ? cfg.bgColor : null;
+      const accent = tier === 'subordinate_hog' ? '#1F7A4C' : (cfg.accentColor || '#FF5A5F');
+      const bg = tier === 'matriarch' && cfg.bgColor && cfg.bgColor.toUpperCase() !== '#FFF8E7' && cfg.bgColor.toUpperCase() !== '#FFFDF5' && theme !== 'dark' ? cfg.bgColor : null;
       const fontMap = {
         fredoka: "'Fredoka', 'Nunito', sans-serif",
         bangers: "'Bangers', 'Fredoka', cursive",
@@ -898,13 +919,13 @@
         ? `<span class="sw-logo-wrap"><img class="sw-logo" src="${logoSrc}" alt="${escapeHtml(co.name)}" /><img class="sw-crown-badge" src="${crownSrc}" alt="Matriarch Crown" /></span>`
         : `<img class="sw-logo" src="${logoSrc}" alt="${escapeHtml(co.name)}" />`;
 
-      const arrowsHtml = (tier === 'dominant_hog' || tier === 'matriarch') && pool.length > 1
-        ? `<button type="button" class="sw-icon-btn sw-prev" aria-label="Previous startup" title="Previous startup">◀</button>
-           <button type="button" class="sw-icon-btn sw-next" aria-label="Next startup" title="Next startup">▶</button>`
+      const arrowsHtml = pool.length > 1
+        ? `<button type="button" class="sw-icon-btn sw-prev" aria-label="Previous partner business" title="Previous partner">◀</button>
+           <button type="button" class="sw-icon-btn sw-next" aria-label="Next partner business" title="Next partner">▶</button>`
         : '';
 
       const drawerBtnHtml = hasDrawer
-        ? `<button type="button" class="sw-drawer-toggle" aria-expanded="${drawerOpen ? 'true' : 'false'}">${tier === 'matriarch' ? 'Showcase & Ad ▾' : 'Offerings ▾'}</button>`
+        ? `<button type="button" class="sw-drawer-toggle" aria-expanded="${drawerOpen ? 'true' : 'false'}">${tier === 'matriarch' ? 'Showcase & Ad ▾' : 'Products ▾'}</button>`
         : '';
 
       const closeBtnHtml = options.closable !== false
@@ -924,7 +945,7 @@
                 <div class="sw-off-sub">${escapeHtml(o.subtitle || '')}</div>
               </a>
             `).join('')
-          : `<div style="font-size:13px;font-weight:700;color:#5A3E2D;">No products listed yet — add up to ${maxOfferings} offerings in the Sounder dashboard!</div>`;
+          : `<div style="font-size:13px;font-weight:700;color:#5A3E2D;">No products listed yet — add up to ${maxOfferings} offerings in your Sounder dashboard!</div>`;
 
         let adHtml = '';
         if (tier === 'matriarch' && adSlot) {
@@ -932,7 +953,7 @@
             adHtml = `
               <div class="sw-ad-box sponsor">
                 <div style="min-width:0;flex:1 1 200px;">
-                  <span class="sw-ad-kicker">SELF-SOLD SPONSOR · ${escapeHtml(adSlot.sponsorName || 'PARTNER')}</span>
+                  <span class="sw-ad-kicker">SPONSORED SPOT · ${escapeHtml(adSlot.sponsorName || 'PARTNER')}</span>
                   <div class="sw-ad-headline">${escapeHtml(adSlot.headline || 'Featured partner')}</div>
                 </div>
                 <a class="sw-cta sw-sponsor-link" href="${safeUrl(adSlot.url, safeUrl(co.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(adSlot.ctaLabel || 'Learn More')} →</a>
@@ -942,8 +963,8 @@
             adHtml = `
               <div class="sw-ad-box open">
                 <div style="min-width:0;flex:1 1 200px;">
-                  <span class="sw-ad-kicker">OPEN AD SPACE · ${escapeHtml(adSlot.rate || '$99/mo')}</span>
-                  <div class="sw-ad-headline">${escapeHtml(adSlot.headline || `Advertise here inside ${co.name}'s Matriarch showcase drawer — host keeps 100%.`)}</div>
+                  <span class="sw-ad-kicker">OPEN AD SPOT · ${escapeHtml(adSlot.rate || '$99/mo')}</span>
+                  <div class="sw-ad-headline">${escapeHtml(adSlot.headline || `Advertise here inside ${co.name}'s Matriarch showcase — host keeps 100%.`)}</div>
                 </div>
                 <a class="sw-cta sw-sponsor-link" href="${safeUrl(adSlot.bookingUrl || adSlot.url || cfg.sponsorBarUrl, safeUrl(co.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(adSlot.ctaLabel || 'Advertise Here')} →</a>
               </div>
@@ -962,12 +983,12 @@
                 <img src="${boarSrc}" alt="" width="20" height="20" />
                 <span>${escapeHtml(co.name)} — Products &amp; Services (${offerings.length}/${maxOfferings})</span>
               </div>
-              <span style="font-size:12px;font-weight:800;color:#7A3E1D;">${escapeHtml(co.category || 'Indie Startup')} · Weight ${TIER_WEIGHTS[tier] || 1}×</span>
+              <span style="font-size:12px;font-weight:800;color:#7A3E1D;">${escapeHtml(co.category || 'Small Business')} · ${TIER_WEIGHTS[tier] || 1}× Share</span>
             </div>
             <div class="sw-drawer-grid">${offeringsHtml}</div>
             ${adHtml}
             <div class="sw-drawer-foot">
-              <span>Powered by <a href="${assetUrl('index.html')}" target="_blank" rel="noopener noreferrer">Sounder Wild Boar Pack</a> ($0 static network)</span>
+              <span>Powered by <a href="${assetUrl('index.html')}" target="_blank" rel="noopener noreferrer">Sounder Wild Boar Pack</a></span>
               ${sponsorBarLink}
             </div>
           </div>
@@ -977,13 +998,13 @@
       const ctaText = tier === 'subordinate_hog' ? 'Visit →' : `${escapeHtml(co.ctaLabel || 'Visit')} →`;
 
       shell.innerHTML = `
-        <div class="sw-bar" data-tier="${escapeHtml(tier)}" data-company="${escapeHtml(co.slug || co.id)}">
+        <div class="sw-bar ${animateSwap ? 'sw-swap-anim' : ''}" data-tier="${escapeHtml(tier)}" data-company="${escapeHtml(co.slug || co.id)}" data-category="${escapeHtml(co.category || '')}" data-owner="${escapeHtml(co.ownerHandle || '')}">
           <div class="sw-left">
             ${logoHtml}
             <div class="sw-text-col">
               ${tierPillHtml}
               <strong class="sw-name">${escapeHtml(co.name)}</strong>
-              ${hasAnnouncement ? '<span class="sw-announce-pill">HOST NEWS</span>' : ''}
+              ${hasAnnouncement ? '<span class="sw-announce-pill">NEWS</span>' : ''}
               <span class="sw-tagline">${escapeHtml(displayCopy)}</span>
               ${perkHtml}
             </div>
@@ -1003,46 +1024,18 @@
           type: 'impression',
           companySlug: co.slug || co.id,
           companyName: co.name,
+          category: co.category || '',
+          ownerHandle: co.ownerHandle || '',
           tier,
           variant: taglineObj.variant
         });
       }
 
-      const drawer = shell.querySelector('.sw-drawer');
       const toggleBtn = shell.querySelector('.sw-drawer-toggle');
-
-      function setDrawer(openState) {
-        if (!drawer) return;
-        const wasOpen = drawerOpen;
-        drawerOpen = openState;
-        drawer.classList.toggle('open', drawerOpen);
-        if (toggleBtn) toggleBtn.setAttribute('aria-expanded', drawerOpen ? 'true' : 'false');
-        if (drawerOpen && !wasOpen && !options.silentStats) {
-          recordInteraction({
-            type: 'drawer_open',
-            companySlug: co.slug || co.id,
-            companyName: co.name,
-            tier,
-            variant: taglineObj.variant
-          });
-        }
-      }
-
       if (toggleBtn) {
         toggleBtn.addEventListener('click', (e) => {
           e.stopPropagation();
-          setDrawer(!drawerOpen);
-        });
-      }
-
-      if (hasDrawer && options.hoverDrawer !== false) {
-        shell.addEventListener('mouseenter', () => {
-          clearTimeout(hoverCloseTimer);
-          setDrawer(true);
-        });
-        shell.addEventListener('mouseleave', () => {
-          clearTimeout(hoverCloseTimer);
-          hoverCloseTimer = setTimeout(() => setDrawer(false), 220);
+          setDrawerState(!drawerOpen);
         });
       }
 
@@ -1053,6 +1046,7 @@
             type: 'click',
             companySlug: co.slug || co.id,
             companyName: co.name,
+            category: co.category || '',
             tier,
             variant: taglineObj.variant,
             target: co.url
@@ -1089,9 +1083,15 @@
       const prevBtn = shell.querySelector('.sw-prev');
       if (prevBtn) {
         prevBtn.addEventListener('click', () => {
-          currentIdx = (currentIdx - 1 + pool.length) % pool.length;
+          if (historyPos > 0) {
+            historyPos--;
+            currentCompany = history[historyPos];
+          } else {
+            currentCompany = pickNextWeighted(pool, currentCompany);
+          }
           showingAnnouncement = false;
-          render();
+          render(true);
+          startAutoRotate();
           if (typeof options.onLayoutChange === 'function') options.onLayoutChange();
         });
       }
@@ -1101,52 +1101,61 @@
         nextBtn.addEventListener('click', () => {
           if (tier === 'matriarch' && cfg.announcement && !showingAnnouncement) {
             showingAnnouncement = true;
+            render(true);
           } else {
-            showingAnnouncement = false;
-            currentIdx = (currentIdx + 1) % pool.length;
+            advanceWeighted(true);
           }
-          render();
-          if (typeof options.onLayoutChange === 'function') options.onLayoutChange();
+          startAutoRotate();
         });
       }
 
       const closeBtn = shell.querySelector('.sw-close');
       if (closeBtn) {
         closeBtn.addEventListener('click', () => {
-          host.remove();
+          destroy();
           if (typeof options.onClose === 'function') options.onClose();
         });
       }
     }
 
-    render();
+    function destroy() {
+      destroyed = true;
+      stopAutoRotate();
+      clearTimeout(hoverCloseTimer);
+      host.remove();
+    }
+
+    container._sounderCleanup = destroy;
+    render(false);
+    startAutoRotate();
 
     return {
       host,
       shadow,
-      setDrawer(open) {
-        drawerOpen = Boolean(open);
-        const d = shadow.querySelector('.sw-drawer');
-        const b = shadow.querySelector('.sw-drawer-toggle');
-        if (d) d.classList.toggle('open', drawerOpen);
-        if (b) b.setAttribute('aria-expanded', drawerOpen ? 'true' : 'false');
-      },
-      destroy() {
-        host.remove();
-      }
+      setDrawer: setDrawerState,
+      stopAutoRotate,
+      startAutoRotate,
+      advanceNow() { advanceWeighted(true); },
+      getCurrentCompany() { return currentCompany; },
+      getPool() { return pool.slice(); },
+      destroy
     };
   }
 
   async function mountPageBanner(opts = {}) {
+    if (_activePageInstance) {
+      _activePageInstance.destroy();
+      _activePageInstance = null;
+    }
     const existing = document.getElementById('sounder-fixed-banner-root');
     if (existing) existing.remove();
     restoreHostOffsets();
 
-    const pool = await fetchActivePool();
-    if (!pool.length) return null;
+    const allCompanies = await fetchActivePool();
+    if (!allCompanies.length) return null;
 
     const hostCompanySlug = (opts.company || '').toLowerCase();
-    const hostCompany = pool.find(c => (c.slug || '').toLowerCase() === hostCompanySlug) || null;
+    const hostCompany = allCompanies.find(c => (c.slug || '').toLowerCase() === hostCompanySlug) || null;
     const hostCfg = hostCompany?.bannerConfig || {};
 
     const hidePaths = Array.isArray(opts.hidePaths) ? opts.hidePaths : (hostCfg.hidePaths || []);
@@ -1154,34 +1163,40 @@
       return null;
     }
 
+    // Selected categories: explicit option/script attribute takes priority, then host company's saved categories
+    const explicitCats = opts.categories !== undefined ? parseCategories(opts.categories) : parseCategories(hostCfg.selectedCategories);
     const exclCats = new Set((opts.excludeCategories || hostCfg.excludeCategories || []).map(s => s.toLowerCase()));
     const exclCos = new Set((opts.excludeCompanies || hostCfg.excludeCompanies || []).map(s => s.toLowerCase()));
 
-    let filtered = pool.filter(co => {
-      if (hostCompany && co.slug === hostCompany.slug && pool.length > 1 && !opts.includeSelf) return false;
+    let filtered = filterByCategories(allCompanies, explicitCats).filter(co => {
       if (exclCats.has(String(co.category || '').toLowerCase())) return false;
       if (exclCos.has(String(co.slug || '').toLowerCase())) return false;
       if (opts.forceTier && co.tier !== opts.forceTier) return false;
       return true;
     });
-    if (!filtered.length) filtered = pool;
 
-    const chosen = pickWeighted(filtered);
-    const ordered = [chosen, ...filtered.filter(c => c !== chosen)];
+    // Exclude host company itself only if other matching partner businesses exist
+    if (hostCompany && !opts.includeSelf) {
+      const withoutSelf = filtered.filter(co => co.slug !== hostCompany.slug);
+      if (withoutSelf.length > 0) filtered = withoutSelf;
+    }
+
+    // If user chose categories that currently have 0 matches, gracefully fall back to full pack
+    if (!filtered.length) filtered = allCompanies;
 
     const pos = opts.position || hostCfg.position || 'top';
     const delayMs = Number(opts.delayMs ?? hostCfg.delayMs ?? 0);
     const scrollPx = Number(opts.scrollPx ?? hostCfg.scrollPx ?? 0);
+    const rotateIntervalSec = Number(opts.rotateIntervalSec ?? hostCfg.rotateIntervalSec ?? DEFAULT_ROTATE_INTERVAL_SEC);
 
     const doMount = () => {
       const wrapper = document.createElement('div');
       wrapper.id = 'sounder-fixed-banner-root';
       wrapper.setAttribute('data-sounder-position', pos);
+      wrapper.setAttribute('data-sounder-categories', explicitCats.join(','));
       wrapper.style.zIndex = '2147483000';
 
       if (pos === 'top') {
-        // Prepend as FIRST element of document.body in real document flow (sticky top: 0)
-        // so host website headers & top widgets ALWAYS render below with zero overlap!
         wrapper.style.position = 'sticky';
         wrapper.style.top = '0';
         wrapper.style.left = '0';
@@ -1204,21 +1219,26 @@
         document.body.appendChild(wrapper);
       }
 
-      const inst = renderInto(wrapper, ordered, {
+      const inst = renderInto(wrapper, filtered, {
         edge: pos !== 'corner',
         position: pos,
         theme: opts.theme || hostCfg.theme || 'auto',
         forceTier: opts.forceTier || null,
+        weightedInitial: true,
+        autoRotate: opts.autoRotate !== false,
+        rotateIntervalSec,
         closable: true,
         onLayoutChange() {
           if (pos === 'top') syncTopBarHeight(wrapper);
         },
         onClose() {
           wrapper.remove();
+          _activePageInstance = null;
           restoreHostOffsets();
         }
       });
 
+      _activePageInstance = inst;
       if (pos === 'top') {
         syncTopBarHeight(wrapper);
         if (typeof global.ResizeObserver === 'function') {
@@ -1229,35 +1249,41 @@
       return inst;
     };
 
-    const scheduleMount = () => {
-      if (scrollPx > 0 && global.scrollY < scrollPx) {
-        const onScroll = () => {
-          if (global.scrollY >= scrollPx) {
-            global.removeEventListener('scroll', onScroll);
-            doMount();
-          }
-        };
-        global.addEventListener('scroll', onScroll, { passive: true });
-      } else {
-        doMount();
-      }
-    };
+    return new Promise((resolve) => {
+      const scheduleMount = () => {
+        if (scrollPx > 0 && global.scrollY < scrollPx) {
+          const onScroll = () => {
+            if (global.scrollY >= scrollPx) {
+              global.removeEventListener('scroll', onScroll);
+              resolve(doMount());
+            }
+          };
+          global.addEventListener('scroll', onScroll, { passive: true });
+        } else {
+          resolve(doMount());
+        }
+      };
 
-    if (delayMs > 0) {
-      setTimeout(scheduleMount, delayMs);
-    } else {
-      scheduleMount();
-    }
-    return true;
+      if (delayMs > 0) {
+        setTimeout(scheduleMount, delayMs);
+      } else {
+        scheduleMount();
+      }
+    });
   }
 
   global.SounderWidget = {
     BASE_URL,
     TIER_WEIGHTS,
+    DEFAULT_ROTATE_INTERVAL_SEC,
+    parseCategories,
+    filterByCategories,
     pickWeighted,
+    pickNextWeighted,
     fetchActivePool,
     renderInto,
     mountPageBanner,
+    getActiveInstance() { return _activePageInstance; },
     getLocalStats,
     clearLocalStats() {
       localStorage.removeItem(LOCAL_STATS_KEY);
@@ -1270,6 +1296,8 @@
       position: currentScriptEl.getAttribute('data-position') || '',
       theme: currentScriptEl.getAttribute('data-theme') || '',
       forceTier: currentScriptEl.getAttribute('data-force-tier') || '',
+      categories: currentScriptEl.hasAttribute('data-categories') ? currentScriptEl.getAttribute('data-categories') : undefined,
+      rotateIntervalSec: currentScriptEl.getAttribute('data-rotate-interval') ? Number(currentScriptEl.getAttribute('data-rotate-interval')) : undefined,
       delayMs: currentScriptEl.getAttribute('data-delay-ms') ? Number(currentScriptEl.getAttribute('data-delay-ms')) : undefined,
       scrollPx: currentScriptEl.getAttribute('data-scroll-px') ? Number(currentScriptEl.getAttribute('data-scroll-px')) : undefined
     };
