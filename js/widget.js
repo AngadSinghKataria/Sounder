@@ -352,7 +352,8 @@
         font-size: 12px;
         background: #1B4332;
         color: #FBF8F2;
-        border-color: #1B4332;
+        border: 2px solid #1F1B16;
+        box-shadow: 2.5px 2.5px 0 #1F1B16;
       }
 
       /* ===== TIER 2: DOMINANT HOGS (~48px rich Deep Forest Pine banner) ===== */
@@ -372,24 +373,27 @@
         font-size: 13px;
         background: #C4553A;
         color: #FBF8F2;
-        border-color: #C4553A;
+        border: 2px solid #0E0A07;
+        box-shadow: 2.5px 2.5px 0 #0E0A07;
       }
       .sw-tier-dominant_hog .sw-drawer-toggle {
-        background: rgba(251, 248, 242, 0.12);
-        color: #FBF8F2;
-        border-color: rgba(251, 248, 242, 0.32);
+        background: #FBF8F2;
+        color: #1F1B16;
+        border: 2px solid #0E0A07;
+        box-shadow: 2.5px 2.5px 0 #0E0A07;
       }
       .sw-tier-dominant_hog .sw-drawer-toggle:hover,
       .sw-tier-dominant_hog .sw-drawer-toggle[aria-expanded="true"] {
-        background: #FBF8F2;
-        color: #1B4332;
+        background: #F4EAD3;
+        color: #1F1B16;
       }
       .sw-tier-dominant_hog .sw-icon-btn {
-        background: rgba(251, 248, 242, 0.12);
-        color: #FBF8F2;
-        border-color: rgba(251, 248, 242, 0.28);
+        background: #FBF8F2;
+        color: #1F1B16;
+        border: 2px solid #0E0A07;
+        box-shadow: 2px 2px 0 #0E0A07;
       }
-      .sw-tier-dominant_hog .sw-icon-btn:hover { background: #C4553A; border-color: #C4553A; }
+      .sw-tier-dominant_hog .sw-icon-btn:hover { background: #C5933B; color: #1F1B16; }
 
       /* ===== TIER 3: MATRIARCHS (~64px Espresso-Walnut & Brass-Gold spotlight) ===== */
       .sw-tier-matriarch .sw-bar {
@@ -429,13 +433,15 @@
         font-size: 13px;
         background: #C5933B;
         color: #1F1B16;
-        border-color: #C5933B;
+        border: 2px solid #0E0A07;
+        box-shadow: 2.5px 2.5px 0 #0E0A07;
       }
-      .sw-tier-matriarch .sw-cta:hover { background: #D9A950; }
+      .sw-tier-matriarch .sw-cta:hover { background: #DAA94E; }
       .sw-tier-matriarch .sw-drawer-toggle {
-        background: transparent;
-        color: #F4DFA8;
-        border-color: rgba(197, 147, 59, 0.55);
+        background: #FBF8F2;
+        color: #1F1B16;
+        border: 2px solid #0E0A07;
+        box-shadow: 2.5px 2.5px 0 #0E0A07;
       }
       .sw-tier-matriarch .sw-drawer-toggle:hover,
       .sw-tier-matriarch .sw-drawer-toggle[aria-expanded="true"] {
@@ -443,9 +449,10 @@
         color: #1F1B16;
       }
       .sw-tier-matriarch .sw-icon-btn {
-        background: transparent;
-        color: #F4DFA8;
-        border-color: rgba(197, 147, 59, 0.45);
+        background: #FBF8F2;
+        color: #1F1B16;
+        border: 2px solid #0E0A07;
+        box-shadow: 2px 2px 0 #0E0A07;
       }
       .sw-tier-matriarch .sw-icon-btn:hover { background: #C5933B; color: #1F1B16; }
 
@@ -517,45 +524,54 @@
         gap: 4px;
         text-decoration: none;
         font-family: 'DM Sans', sans-serif;
-        font-weight: 600;
-        border-radius: 6px;
-        border: 1px solid transparent;
+        font-weight: 700;
+        border-radius: 999px;
+        border: 2px solid #1F1B16;
+        box-shadow: 2.5px 2.5px 0 #1F1B16;
         white-space: nowrap;
         cursor: pointer;
-        transition: opacity 0.15s ease, background 0.15s ease;
+        transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, background 0.14s ease;
       }
-      .sw-cta:hover { opacity: 0.92; }
+      .sw-cta:hover { transform: translate(-1.5px, -1.5px); box-shadow: 4px 4px 0 #0E0A07; }
+      .sw-cta:active { transform: translate(1.5px, 1.5px); box-shadow: 1px 1px 0 #0E0A07; }
 
       .sw-icon-btn {
-        background: #F6F1E7;
+        background: #FBF8F2;
         color: #1F1B16;
-        border: 1px solid rgba(31, 27, 22, 0.22);
-        border-radius: 6px;
-        width: 26px;
-        height: 26px;
+        border: 2px solid #1F1B16;
+        border-radius: 999px;
+        box-shadow: 2px 2px 0 #1F1B16;
+        width: 27px;
+        height: 27px;
         display: grid;
         place-items: center;
-        font-weight: 700;
+        font-weight: 800;
         font-size: 11px;
         cursor: pointer;
         padding: 0;
         line-height: 1;
         flex-shrink: 0;
+        transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, background 0.14s ease;
       }
-      .sw-icon-btn:hover { background: #1B4332; color: #FBF8F2; }
+      .sw-icon-btn:hover { background: #C5933B; color: #1F1B16; transform: translate(-1px, -1px); box-shadow: 3px 3px 0 #0E0A07; }
+      .sw-icon-btn:active { transform: translate(1px, 1px); box-shadow: 0.5px 0.5px 0 #0E0A07; }
 
       .sw-drawer-toggle {
-        background: #F6F1E7;
+        background: #FBF8F2;
         color: #1F1B16;
-        border: 1px solid rgba(31, 27, 22, 0.24);
-        border-radius: 6px;
-        padding: 5px 10px;
+        border: 2px solid #1F1B16;
+        border-radius: 999px;
+        box-shadow: 2.5px 2.5px 0 #1F1B16;
+        padding: 4px 11px;
         font-family: 'DM Sans', sans-serif;
-        font-weight: 600;
+        font-weight: 700;
         font-size: 12px;
         cursor: pointer;
         white-space: nowrap;
+        transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, background 0.14s ease;
       }
+      .sw-drawer-toggle:hover { transform: translate(-1.5px, -1.5px); box-shadow: 4px 4px 0 #0E0A07; }
+      .sw-drawer-toggle:active { transform: translate(1.5px, 1.5px); box-shadow: 1px 1px 0 #0E0A07; }
 
       .sw-announce-pill {
         background: #C4553A;

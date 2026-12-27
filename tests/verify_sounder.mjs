@@ -263,7 +263,7 @@ async function runBrowserChecks() {
     await page.waitForTimeout(400);
 
     fs.mkdirSync(MEDIA_DIR, { recursive: true });
-    await page.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v4-editorial-landing.png'), fullPage: false });
+    await page.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v5-landing-3d-buttons.png'), fullPage: false });
 
     const simResult = await page.evaluate(() => {
       const weights = window.SounderWidget.TIER_WEIGHTS;
@@ -371,7 +371,7 @@ async function runBrowserChecks() {
 
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await page.waitForTimeout(150);
-    await page.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v4-editorial-dashboard.png'), fullPage: false });
+    await page.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v5-dashboard-3d-buttons.png'), fullPage: false });
 
     // Test direct tier switching on "2. Pack Tiers" tab (no PayPal / no payment)
     await page.click('.tab-btn[data-tab="billing"]');
@@ -411,7 +411,7 @@ async function runBrowserChecks() {
           await assertTopBannerAboveHostHeader(mPage, tag);
         }
         if (p === 'index.html' && vp.width === 375) {
-          await mPage.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v4-editorial-mobile.png'), fullPage: false });
+          await mPage.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v5-mobile-3d-buttons.png'), fullPage: false });
         }
         if (p === 'dashboard.html') {
           for (const tab of ['companies', 'billing', 'analytics']) {
