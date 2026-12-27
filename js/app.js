@@ -16,8 +16,8 @@
   }
 
   function tierLabel(tier) {
-    if (tier === 'matriarch') return 'Matriarchs (1.3×)';
-    if (tier === 'dominant_hog') return 'Dominant Hogs (1.2×)';
+    if (tier === 'matriarch') return 'Matriarchs (3×)';
+    if (tier === 'dominant_hog') return 'Dominant Hogs (2×)';
     return 'Subordinate Hog (1×)';
   }
 
@@ -57,19 +57,21 @@
     const mascot = document.getElementById('boar-mascot-trigger');
     if (!bubble) return;
     const lines = [
-      'Oink! Matriarchs get 1.3× visibility & keep 100% of sponsor ad spots!',
-      'Paste one simple line on your website — partner businesses rotate automatically!',
-      'Pick the exact business categories you want shown on your banner!',
-      'Hover any Dominant or Matriarch bar to see their products & special deals!',
-      'Promote all your websites & shops from one simple Sounder account!'
+      '“Matriarchs lead the sounder with 3× rotation share & keep 100% of their own sponsor plate.”',
+      '“Paste one short line on your site — partner businesses rotate automatically every few seconds.”',
+      '“Choose the exact business categories you want featured on your banner.”',
+      '“Hover any Dominant or Matriarch bar to browse their products & special deals.”',
+      '“Manage all your websites and shops from one calm Sounder account.”'
     ];
     let idx = 0;
     const cycle = () => {
       idx = (idx + 1) % lines.length;
       bubble.textContent = lines[idx];
     };
-    const timer = setInterval(cycle, 4200);
+    const cycleBtn = document.getElementById('boar-note-next');
+    const timer = setInterval(cycle, 4600);
     if (mascot) mascot.addEventListener('click', cycle);
+    if (cycleBtn) cycleBtn.addEventListener('click', cycle);
     return timer;
   }
 
@@ -80,13 +82,12 @@
       const companies = await global.SounderStore.getAllActiveCompanies();
       if (!companies.length) return;
       const itemsHtml = companies.map(co => {
-        const bg = co.tier === 'matriarch' ? '#FFB703' : (co.tier === 'dominant_hog' ? '#FF5A5F;color:#fff' : '#D9F5E5');
-        const tag = co.tier === 'matriarch' ? '1.3× MATRIARCH' : (co.tier === 'dominant_hog' ? '1.2× DOMINANT' : '1× HOG');
+        const tag = co.tier === 'matriarch' ? 'Matriarch · 3×' : (co.tier === 'dominant_hog' ? 'Dominant · 2×' : 'Subordinate · 1×');
         return `
           <a class="marquee-chip" href="./directory.html#${esc(co.slug)}">
-            <img src="./assets/img/${esc(co.logo || 'boar.svg')}" alt="" width="20" height="20" />
+            <img src="./assets/img/${esc(co.logo || 'boar.svg')}" alt="" width="18" height="18" />
             <span>${esc(co.name)}</span>
-            <span class="tier-dot" style="background:${bg}">${tag}</span>
+            <span class="tier-dot">${tag}</span>
           </a>
         `;
       }).join('');
@@ -187,13 +188,17 @@
       });
 
       if (simSummary) {
-        simSummary.textContent = `Simulated ${spins.toLocaleString()} banner turns (1× / 1.2× / 1.3×): Matriarchs appeared ${counts.matriarch} times, Dominant Hogs ${counts.dominant_hog} times, and Subordinate Hog ${counts.subordinate_hog} times.`;
+        simSummary.textContent = `Simulated ${spins.toLocaleString()} banner turns (1× / 2× / 3×): Matriarchs appeared ${counts.matriarch} times, Dominant Hogs ${counts.dominant_hog} times, and Subordinate Hog ${counts.subordinate_hog} times.`;
       }
 
       if (simLog) {
         simLog.innerHTML = recent.map((c, idx) => {
-          const bg = c.tier === 'matriarch' ? '#FFB703' : (c.tier === 'dominant_hog' ? '#FF5A5F;color:#fff' : '#D9F5E5');
-          return `<span class="sim-spin-chip" style="background:${bg}">#${idx + 1} ${esc(c.name)}</span>`;
+          const style = c.tier === 'matriarch'
+            ? 'background:#241C16;color:#F4DFA8;border-color:#C5933B;'
+            : (c.tier === 'dominant_hog'
+                ? 'background:#1B4332;color:#FBF8F2;border-color:#1B4332;'
+                : 'background:#E8EFE7;color:#1B4332;border-color:rgba(27,67,50,0.25);');
+          return `<span class="sim-spin-chip" style="${style}">#${idx + 1} ${esc(c.name)}</span>`;
         }).join('');
       }
     }
@@ -263,7 +268,7 @@
               ${co.offerings.slice(0, 3).map(o => `
                 <a class="offering-mini-item" href="${esc(o.url || co.url)}" target="_blank" rel="noopener noreferrer">
                   <span>${esc(o.title)}</span>
-                  <span style="color:#7A3E1D;">${esc(o.price || o.tag || '')}</span>
+                  <span style="color:#C4553A;">${esc(o.price || o.tag || '')}</span>
                 </a>
               `).join('')}
             </div>`
@@ -272,7 +277,7 @@
         const adBadge = co.tier === 'matriarch' && co.adSlot
           ? (co.adSlot.mode === 'sponsor'
               ? `<span class="pill pill-teal">Sponsor: ${esc(co.adSlot.sponsorName)}</span>`
-              : `<span class="pill" style="background:#FFE8E9;">Open Ad Spot · ${esc(co.adSlot.rate || 'Available')}</span>`)
+              : `<span class="pill pill-teal">Open Ad Spot · ${esc(co.adSlot.rate || 'Available')}</span>`)
           : '';
 
         return `
@@ -280,7 +285,7 @@
             <div>
               <div class="company-card-top">
                 <div class="company-logo-box">
-                  <img src="./assets/img/${esc(co.logo || 'boar.svg')}" alt="${esc(co.name)}" width="30" height="30" />
+                  <img src="./assets/img/${esc(co.logo || 'boar.svg')}" alt="${esc(co.name)}" width="28" height="28" />
                 </div>
                 <div>
                   <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px;">
@@ -290,15 +295,15 @@
                   <h3 style="margin:0;">${esc(co.name)}</h3>
                 </div>
               </div>
-              <p style="margin:12px 0 8px;font-weight:700;color:var(--ink-muted);">${esc(co.tagline)}</p>
+              <p style="margin:12px 0 8px;color:var(--ink-muted);">${esc(co.tagline)}</p>
               <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
                 ${co.perk ? `<span class="pill pill-teal">Deal: ${esc(co.perk)}</span>` : ''}
                 ${adBadge}
               </div>
               ${offeringsHtml}
             </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding-top:10px;border-top:1.5px dashed rgba(139,92,246,0.2);">
-              <span style="font-size:0.84rem;font-weight:800;color:var(--ink-muted);">Founder: ${esc(co.ownerName)}</span>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding-top:10px;border-top:1px solid rgba(31,27,22,0.14);">
+              <span style="font-size:0.84rem;font-weight:600;color:var(--ink-soft);">Founder: ${esc(co.ownerName)}</span>
               <a class="btn btn-sm btn-primary" href="${esc(co.url)}" target="_blank" rel="noopener noreferrer">${esc(co.ctaLabel || 'Visit')} →</a>
             </div>
           </article>
@@ -310,24 +315,6 @@
     tierSelect?.addEventListener('change', renderGrid);
     catSelect?.addEventListener('change', renderGrid);
     renderGrid();
-  }
-
-  async function initPricingPayPalLinks() {
-    if (!global.SounderStore) return;
-    const domSub = document.querySelectorAll('[data-paypal="dominant_hog_sub"]');
-    const domOne = document.querySelectorAll('[data-paypal="dominant_hog_one"]');
-    const matSub = document.querySelectorAll('[data-paypal="matriarch_sub"]');
-    const matOne = document.querySelectorAll('[data-paypal="matriarch_one"]');
-    if (!domSub.length && !matSub.length) return;
-
-    const config = await global.SounderStore.loadConfig();
-    const dom = config.tiers?.dominant_hog || {};
-    const mat = config.tiers?.matriarch || {};
-
-    domSub.forEach(el => { if (dom.paypalSubscriptionUrl) el.href = dom.paypalSubscriptionUrl; });
-    domOne.forEach(el => { if (dom.paypalOneTimeUrl) el.href = dom.paypalOneTimeUrl; });
-    matSub.forEach(el => { if (mat.paypalSubscriptionUrl) el.href = mat.paypalSubscriptionUrl; });
-    matOne.forEach(el => { if (mat.paypalOneTimeUrl) el.href = mat.paypalOneTimeUrl; });
   }
 
   function initLoginPage() {
@@ -429,7 +416,6 @@
     initMarquee();
     initTierShowcaseAndSimulator();
     initDirectoryPage();
-    initPricingPayPalLinks();
     initLoginPage();
     initRegisterPage();
   });

@@ -404,21 +404,14 @@
     }
   }
 
-  /* ================= Billing Tab ================= */
+  /* ================= Pack Tiers Tab (Direct Selection, No Payment Required) ================= */
   function renderBilling() {
-    const dom = configData?.tiers?.dominant_hog || {};
-    const mat = configData?.tiers?.matriarch || {};
-    const setHref = (id, url) => { const el = document.getElementById(id); if (el && url) el.href = url; };
-
-    setHref('dash-paypal-dom-sub', dom.paypalSubscriptionUrl);
-    setHref('dash-paypal-dom-one', dom.paypalOneTimeUrl);
-    setHref('dash-paypal-mat-sub', mat.paypalSubscriptionUrl);
-    setHref('dash-paypal-mat-one', mat.paypalOneTimeUrl);
-
     document.querySelectorAll('[data-preview-tier]').forEach(btn => {
       const t = btn.getAttribute('data-preview-tier');
-      btn.classList.toggle('btn-gold', currentUser.tier === t);
-      btn.classList.toggle('btn-ghost', currentUser.tier !== t);
+      const isCurrent = currentUser.tier === t;
+      btn.classList.toggle('btn-primary', isCurrent);
+      btn.classList.toggle('btn-ghost', !isCurrent);
+      btn.textContent = isCurrent ? 'Active Tier ✓' : `Select ${t === 'matriarch' ? 'Matriarchs (3×)' : t === 'dominant_hog' ? 'Dominant Hogs (2×)' : 'Subordinate Hog (1×)'}`;
     });
   }
 

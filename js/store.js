@@ -14,8 +14,8 @@
 
   const DEFAULT_TIERS = {
     subordinate_hog: { id: 'subordinate_hog', name: 'Subordinate Hog', weight: 1, bannerHeightPx: 36, maxOfferings: 0, hasDrawer: false, hasAdSlot: false, hasAbTaglines: false },
-    dominant_hog: { id: 'dominant_hog', name: 'Dominant Hogs', weight: 1.2, bannerHeightPx: 48, maxOfferings: 3, hasDrawer: true, hasAdSlot: false, hasAbTaglines: false },
-    matriarch: { id: 'matriarch', name: 'Matriarchs', weight: 1.3, bannerHeightPx: 64, maxOfferings: 4, hasDrawer: true, hasAdSlot: true, hasAbTaglines: true }
+    dominant_hog: { id: 'dominant_hog', name: 'Dominant Hogs', weight: 2, bannerHeightPx: 48, maxOfferings: 3, hasDrawer: true, hasAdSlot: false, hasAbTaglines: false },
+    matriarch: { id: 'matriarch', name: 'Matriarchs', weight: 3, bannerHeightPx: 64, maxOfferings: 4, hasDrawer: true, hasAdSlot: true, hasAbTaglines: true }
   };
 
   const VALID_TIERS = ['subordinate_hog', 'dominant_hog', 'matriarch'];
@@ -48,7 +48,7 @@
       console.warn('[SounderStore] Falling back to default config:', err.message);
       _configCache = {
         site: { name: 'Sounder', publicBaseUrl: 'https://angadsinghkataria.github.io/Sounder/' },
-        tierWeights: { subordinate_hog: 1, dominant_hog: 1.2, matriarch: 1.3 },
+        tierWeights: { subordinate_hog: 1, dominant_hog: 2, matriarch: 3 },
         defaultRotateIntervalSec: 7,
         tiers: DEFAULT_TIERS,
         categories: ['Developer Tools', 'Business & Productivity', 'Design & Creative', 'Marketing & Growth', 'Payments & Finance']

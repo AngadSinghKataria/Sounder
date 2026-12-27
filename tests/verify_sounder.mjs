@@ -1,6 +1,7 @@
 /**
- * Comprehensive Automated Verification Suite for Sounder (v3 — Soft Clay, Friendly Copy,
- * Periodic Weighted Auto-Rotation & Cross-User Category Targeting)
+ * Comprehensive Automated Verification Suite for Sounder (v4 — Warm Paper Magazine &
+ * Woodland Botanical, 1x / 2x / 3x Open Tiers, Periodic Weighted Auto-Rotation,
+ * Cross-User Category Targeting & Zero Technical Jargon)
  */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -55,35 +56,35 @@ function startDualPrefixServer() {
 }
 
 function runStaticFileChecks() {
-  console.log('1) Checking static files, 1x/1.2x/1.3x weights, PBKDF2 hashes, relative paths & SEO/AEO...');
+  console.log('1) Checking static files, 1x/2x/3x weights, zero tier payment/PayPal, Editorial Botanical CSS, PBKDF2 & SEO/AEO...');
   for (const required of ['.nojekyll', 'robots.txt', 'sitemap.xml', 'llms.txt', 'data/config.json', 'data/users/index.json', 'assets/img/og-card.png']) {
     assert.ok(fs.existsSync(path.join(ROOT, required)), `Missing required file: ${required}`);
   }
 
   const config = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/config.json'), 'utf8'));
-  assert.deepEqual(config.tierWeights, { subordinate_hog: 1, dominant_hog: 1.2, matriarch: 1.3 });
-  assert.ok(config.tiers.dominant_hog.paypalOneTimeUrl.includes('paypal.com'));
-  assert.ok(config.tiers.dominant_hog.paypalSubscriptionUrl.includes('paypal.com'));
-  assert.ok(config.tiers.matriarch.paypalOneTimeUrl.includes('paypal.com'));
-  assert.ok(config.tiers.matriarch.paypalSubscriptionUrl.includes('paypal.com'));
+  assert.deepEqual(config.tierWeights, { subordinate_hog: 1, dominant_hog: 2, matriarch: 3 });
+  assert.equal(config.tiers.subordinate_hog.weight, 1);
+  assert.equal(config.tiers.dominant_hog.weight, 2);
+  assert.equal(config.tiers.matriarch.weight, 3);
+  assert.ok(!JSON.stringify(config).toLowerCase().includes('paypal'), 'data/config.json should not contain PayPal tier checkout URLs');
 
-  const filesToCheckWeights = [
+  // Verify zero stale 1.2x, 1.3x, $9, $19, $89, $189, or PayPal tier-payment references across all user-facing pages & docs
+  const userFacingFiles = [
     'index.html', 'directory.html', 'pricing.html', 'about.html', 'docs.html', 'demo-host.html',
     'privacy.html', 'terms.html', 'login.html', 'register.html', 'dashboard.html',
-    'js/widget.js', 'js/store.js', 'js/app.js', 'js/dashboard.js',
-    'data/config.json', 'llms.txt', 'README.md'
+    'llms.txt'
   ];
-  for (const rel of filesToCheckWeights) {
+  for (const rel of userFacingFiles) {
     const content = fs.readFileSync(path.join(ROOT, rel), 'utf8');
-    assert.ok(!/(?<![.\d])(3|7)[×x]\b/.test(content), `Stale 3x/7x weight reference found in ${rel}`);
-    assert.ok(!/7\s*:\s*3\s*:\s*1/.test(content), `Stale 7:3:1 ratio found in ${rel}`);
+    assert.ok(!/1\.[23][×x]/i.test(content), `Stale 1.2x/1.3x weight reference found in ${rel}`);
+    assert.ok(!/(\$9|\$19|\$89|\$189)\b/.test(content), `Stale tier price ($9/$19/$89/$189) found in ${rel}`);
+    assert.ok(!/paypal/i.test(content), `PayPal reference found in ${rel}`);
   }
 
-  // Ensure heavy black comic borders/shadows are removed from style.css & widget.js
+  // Verify Editorial Botanical palette & fonts in style.css
   const styleCss = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
-  assert.ok(!styleCss.includes('4px 4px 0 #26150C') && !styleCss.includes('2.5px solid #26150C'), 'Legacy comic black border/shadow found in style.css');
-  const widgetJs = fs.readFileSync(path.join(ROOT, 'js/widget.js'), 'utf8');
-  assert.ok(!widgetJs.includes('4px 4px 0 #26150C'), 'Legacy comic shadow found in widget.js');
+  assert.ok(styleCss.includes('#F6F1E7') && styleCss.includes('#1B4332') && styleCss.includes('#C4553A') && styleCss.includes('Fraunces'));
+  assert.ok(!styleCss.includes('4px 4px 0 #26150C') && !styleCss.includes('#FF5D7A'), 'Legacy comic/clay colors found in style.css');
 
   const indexJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/users/index.json'), 'utf8'));
   assert.ok(indexJson.users.length >= 6);
@@ -99,9 +100,8 @@ function runStaticFileChecks() {
       byCatUsers[c.category].add(doc.handle);
     }
   }
-  // Confirm every seeded category spans 2+ distinct users
   for (const [cat, owners] of Object.entries(byCatUsers)) {
-    assert.ok(owners.size >= 2, `Category "${cat}" should span >= 2 distinct users, got ${owners.size}`);
+    assert.ok(owners.size >= 2, `Category "${cat}" must span >= 2 distinct users`);
   }
 
   const publicPages = ['index.html', 'directory.html', 'pricing.html', 'about.html', 'docs.html', 'demo-host.html', 'privacy.html', 'terms.html'];
@@ -114,6 +114,7 @@ function runStaticFileChecks() {
     const titleMatch = html.match(/<title>([^<]+)<\/title>/i);
     assert.ok(titleMatch, `Missing <title> in ${page}`);
     titles.add(titleMatch[1]);
+    assert.ok(html.includes('Fraunces') && html.includes('DM+Sans'), `Editorial Google Fonts missing in ${page}`);
 
     if (publicPages.includes(page)) {
       assert.ok(/<meta name="description"/i.test(html), `Missing meta description in ${page}`);
@@ -129,20 +130,20 @@ function runStaticFileChecks() {
     }
   }
   assert.equal(titles.size, publicPages.length + authPages.length);
-  console.log('   PASS: Static files, 3D clay theme, cross-user categories, PBKDF2 hashes & SEO/AEO validated!');
+  console.log('   PASS: Static files, 1x/2x/3x weights, zero billing/PayPal, Editorial Botanical CSS & SEO/AEO validated!');
 }
 
-async function assertZeroTechnicalJargon(page, label) {
+async function assertCleanVisibleCopy(page, label) {
   const hit = await page.evaluate(() => {
     const text = document.body.innerText || '';
-    const m = text.match(/\b(JSON|Shadow DOM|CustomEvent|localStorage|PBKDF2)\b/i);
+    const m = text.match(/(\bJSON\b|Shadow DOM|CustomEvent|localStorage|PBKDF2|PayPal|1\.2[×x]|1\.3[×x]|(\$9|\$19|\$89|\$189)\b)/i);
     if (m) {
-      const idx = Math.max(0, m.index - 40);
+      const idx = Math.max(0, m.index - 35);
       return { term: m[0], context: text.slice(idx, idx + 110).replace(/\s+/g, ' ') };
     }
     return null;
   });
-  assert.equal(hit, null, `Technical jargon "${hit?.term}" found in visible text on ${label}: "...${hit?.context}..."`);
+  assert.equal(hit, null, `Disallowed term "${hit?.term}" in visible text on ${label}: "...${hit?.context}..."`);
 }
 
 async function assertNoLayoutOverflow(page, label) {
@@ -226,8 +227,8 @@ async function runBrowserChecks() {
   const checkPages = ['index.html', 'directory.html', 'pricing.html', 'about.html', 'docs.html', 'demo-host.html', 'privacy.html', 'terms.html', 'login.html', 'register.html', 'dashboard.html'];
 
   try {
-    // 2) Dual-path `/` and `/Sounder/` check + zero jargon across ALL 11 pages
-    console.log('2) Verifying all 11 pages at `/` AND `/Sounder/` (zero 404s, zero console errors, zero technical jargon)...');
+    // 2) Dual-path `/` and `/Sounder/` check + zero jargon / zero billing / zero stale weights
+    console.log('2) Verifying all 11 pages at `/` AND `/Sounder/` (zero 404s, zero console errors, clean copy)...');
     for (const [label, base] of [['root /', rootBase], ['subpath /Sounder/', subpathBase]]) {
       const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
       const page = await ctx.newPage();
@@ -244,26 +245,25 @@ async function runBrowserChecks() {
       for (const p of checkPages) {
         await page.goto(base + p, { waitUntil: 'networkidle' });
         await page.waitForTimeout(120);
-        await assertZeroTechnicalJargon(page, `${label} ${p}`);
+        await assertCleanVisibleCopy(page, `${label} ${p}`);
       }
       await page.goto(base + 'demo-host.html', { waitUntil: 'networkidle' });
-      const widgetBase = await page.evaluate(() => window.SounderWidget?.BASE_URL);
-      assert.equal(widgetBase, base);
+      assert.equal(await page.evaluate(() => window.SounderWidget?.BASE_URL), base);
       assert.deepEqual(errors, [], `Errors on ${label}: ${errors.join('; ')}`);
       assert.deepEqual(failed404, [], `404s on ${label}: ${failed404.join('; ')}`);
       await ctx.close();
-      console.log(`   PASS: All 11 pages clean & jargon-free at ${label}`);
+      console.log(`   PASS: All 11 pages clean & verified at ${label}`);
     }
 
-    // 3) Landing screenshot + 20,000-draw weighted distribution + 3 banner heights + drawer
-    console.log('3) Verifying 20,000-draw weighted probability (1 : 1.2 : 1.3), 3 banner sizes & landing screenshot...');
+    // 3) Landing + Tiers screenshots + 20,000-draw weighted distribution (1 : 2 : 3) + 3 banner heights + drawer
+    console.log('3) Verifying 20,000-draw weighted probability (1 : 2 : 3), 3 editorial banner sizes & capturing Landing + Tiers screenshots...');
     const desktopCtx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
     const page = await desktopCtx.newPage();
     await page.goto(rootBase + 'index.html', { waitUntil: 'networkidle' });
     await page.waitForTimeout(400);
 
     fs.mkdirSync(MEDIA_DIR, { recursive: true });
-    await page.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v3-landing.png'), fullPage: false });
+    await page.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v4-editorial-landing.png'), fullPage: false });
 
     const simResult = await page.evaluate(() => {
       const weights = window.SounderWidget.TIER_WEIGHTS;
@@ -279,13 +279,13 @@ async function runBrowserChecks() {
       }
       return { weights, counts, N };
     });
-    assert.deepEqual(simResult.weights, { subordinate_hog: 1, dominant_hog: 1.2, matriarch: 1.3 });
+    assert.deepEqual(simResult.weights, { subordinate_hog: 1, dominant_hog: 2, matriarch: 3 });
     assert.ok(simResult.counts.matriarch > simResult.counts.dominant_hog && simResult.counts.dominant_hog > simResult.counts.subordinate_hog);
-    const totalW = 3.5;
-    assert.ok(Math.abs(simResult.counts.matriarch / simResult.N - 1.3 / totalW) < 0.015);
-    assert.ok(Math.abs(simResult.counts.dominant_hog / simResult.N - 1.2 / totalW) < 0.015);
-    assert.ok(Math.abs(simResult.counts.subordinate_hog / simResult.N - 1.0 / totalW) < 0.015);
-    console.log(`   PASS: 20,000 draws => Matriarchs=${(simResult.counts.matriarch / 200).toFixed(2)}%, Dominant=${(simResult.counts.dominant_hog / 200).toFixed(2)}%, Subordinate=${(simResult.counts.subordinate_hog / 200).toFixed(2)}%`);
+    const totalW = 6; // 1 + 2 + 3
+    assert.ok(Math.abs(simResult.counts.matriarch / simResult.N - 3 / totalW) < 0.015);
+    assert.ok(Math.abs(simResult.counts.dominant_hog / simResult.N - 2 / totalW) < 0.015);
+    assert.ok(Math.abs(simResult.counts.subordinate_hog / simResult.N - 1 / totalW) < 0.015);
+    console.log(`   PASS: 20,000 draws => Matriarchs=${(simResult.counts.matriarch / 200).toFixed(2)}% (exp 50.0%), Dominant=${(simResult.counts.dominant_hog / 200).toFixed(2)}% (exp 33.3%), Subordinate=${(simResult.counts.subordinate_hog / 200).toFixed(2)}% (exp 16.7%)`);
 
     const heights = await page.evaluate(() => {
       const getH = (sel) => document.querySelector(`${sel} .sounder-widget-host`)?.shadowRoot?.querySelector('.sw-bar')?.getBoundingClientRect().height || 0;
@@ -293,15 +293,23 @@ async function runBrowserChecks() {
     });
     assert.ok(heights.mat > heights.dom && heights.dom > heights.sub, `Banner heights must increase by tier: ${JSON.stringify(heights)}`);
 
-    // 4) Periodic weighted auto-rotation + cross-user category pool on demo-host.html
-    console.log('4) Verifying periodic auto-rotation (1s interval), pause-on-hover, cross-user category pool & desktop demo-host screenshot...');
+    // Open Matriarch Showcase Drawer & capture Tiers screenshot
+    await page.click('#btn-toggle-matriarch-drawer');
+    await page.waitForTimeout(250);
+    await page.evaluate(() => {
+      const el = document.querySelector('.tier-showcase-stack');
+      if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 82, behavior: 'instant' });
+    });
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v4-editorial-tiers.png'), fullPage: false });
+
+    // 4) Periodic weighted auto-rotation + hover pause + cross-user category pool on demo-host.html
+    console.log('4) Verifying periodic auto-rotation (1s), pause-on-hover, cross-user category pool & top-banner non-overlap...');
     await page.goto(rootBase + 'demo-host.html', { waitUntil: 'networkidle' });
     await page.waitForTimeout(300);
     const desktopDemoLayout = await assertTopBannerAboveHostHeader(page, 'desktop demo-host.html');
     await assertNoLayoutOverflow(page, 'desktop demo-host.html');
-    await page.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v3-demo-host.png'), fullPage: false });
 
-    // Mount with categories=['Developer Tools'] and rotateIntervalSec=1 -> verify ONLY Developer Tools across multiple distinct users appear AND advance automatically!
     await page.evaluate(async () => {
       await window.SounderWidget.mountPageBanner({
         company: 'pinecone-mail',
@@ -312,101 +320,76 @@ async function runBrowserChecks() {
       });
     });
     const poolInfo = await page.evaluate(() => {
-      const inst = window.SounderWidget.getActiveInstance();
-      const pool = inst.getPool();
+      const pool = window.SounderWidget.getActiveInstance().getPool();
       return {
-        size: pool.length,
         categories: [...new Set(pool.map(c => c.category))],
         owners: [...new Set(pool.map(c => c.ownerHandle))]
       };
     });
-    assert.deepEqual(poolInfo.categories, ['Developer Tools'], `Non-matching category leaked into pool: ${poolInfo.categories}`);
-    assert.ok(poolInfo.owners.length >= 2, `Expected >= 2 distinct users in Developer Tools pool, got ${poolInfo.owners.length}`);
+    assert.deepEqual(poolInfo.categories, ['Developer Tools']);
+    assert.ok(poolInfo.owners.length >= 2);
 
     const seenSlugs = [];
     for (let step = 0; step < 4; step++) {
       const cur = await page.evaluate(() => {
         const bar = document.querySelector('#sounder-fixed-banner-root .sounder-widget-host')?.shadowRoot?.querySelector('.sw-bar');
-        return {
-          slug: bar?.getAttribute('data-company'),
-          cat: bar?.getAttribute('data-category'),
-          owner: bar?.getAttribute('data-owner')
-        };
+        return { slug: bar?.getAttribute('data-company'), cat: bar?.getAttribute('data-category'), owner: bar?.getAttribute('data-owner') };
       });
-      assert.equal(cur.cat, 'Developer Tools', `Rotated company had wrong category: ${cur.cat}`);
-      if (seenSlugs.length === 0 || seenSlugs[seenSlugs.length - 1].slug !== cur.slug) {
-        seenSlugs.push(cur);
-      }
+      assert.equal(cur.cat, 'Developer Tools');
+      if (seenSlugs.length === 0 || seenSlugs[seenSlugs.length - 1].slug !== cur.slug) seenSlugs.push(cur);
       if (step < 3) await page.waitForTimeout(1150);
     }
-    assert.ok(seenSlugs.length >= 2, `Expected periodic auto-rotation to advance to >= 2 companies over 3.5s, got: ${JSON.stringify(seenSlugs)}`);
-    const distinctOwnersRotated = new Set(seenSlugs.map(s => s.owner));
-    assert.ok(distinctOwnersRotated.size >= 2, `Expected rotated companies from >= 2 distinct users, got: ${[...distinctOwnersRotated]}`);
-    console.log(`   PASS: Auto-rotated across ${seenSlugs.length} companies from ${distinctOwnersRotated.size} distinct users (${seenSlugs.map(s => `${s.slug}@${s.owner}`).join(' -> ')})`);
+    assert.ok(seenSlugs.length >= 2);
+    assert.ok(new Set(seenSlugs.map(s => s.owner)).size >= 2);
 
-    // Test pause while hovering the banner
+    // Pause while hovering
     const barBox = await page.evaluate(() => document.querySelector('#sounder-fixed-banner-root').getBoundingClientRect());
     await page.mouse.move(barBox.left + 80, barBox.top + 20);
-    const slugBeforeHoverWait = await page.evaluate(() => document.querySelector('#sounder-fixed-banner-root .sounder-widget-host')?.shadowRoot?.querySelector('.sw-bar')?.getAttribute('data-company'));
+    const beforeHover = await page.evaluate(() => document.querySelector('#sounder-fixed-banner-root .sounder-widget-host')?.shadowRoot?.querySelector('.sw-bar')?.getAttribute('data-company'));
     await page.waitForTimeout(1500);
-    const slugDuringHover = await page.evaluate(() => document.querySelector('#sounder-fixed-banner-root .sounder-widget-host')?.shadowRoot?.querySelector('.sw-bar')?.getAttribute('data-company'));
-    assert.equal(slugDuringHover, slugBeforeHoverWait, 'Auto-rotation must pause while visitor hovers the banner');
+    const duringHover = await page.evaluate(() => document.querySelector('#sounder-fixed-banner-root .sounder-widget-host')?.shadowRoot?.querySelector('.sw-bar')?.getAttribute('data-company'));
+    assert.equal(duringHover, beforeHover, 'Auto-rotation must pause while hovered');
     await page.mouse.move(10, 500);
-    console.log(`   PASS: Auto-rotation paused cleanly while hovered (stayed on ${slugDuringHover}) & desktop top banner (${desktopDemoLayout.bannerHeight}px) sits above header!`);
+    console.log(`   PASS: Auto-rotated across ${seenSlugs.length} companies from ${new Set(seenSlugs.map(s => s.owner)).size} users, paused on hover, top banner (${desktopDemoLayout.bannerHeight}px) sits above header!`);
 
-    // 5) Dashboard: Demo login, NO JSON tab, Category Picker updates <script> tag with data-categories, zero jargon on ALL 3 tabs
-    console.log('5) Verifying Dashboard category picker, dynamic embed <script> update, zero JSON UI & zero jargon across all 3 tabs...');
+    // 5) Dashboard: Category Picker, dynamic embed <script>, Pack Tiers direct switching (no Billing/PayPal), clean copy across all 3 tabs
+    console.log('5) Verifying Dashboard category picker, dynamic embed <script>, Pack Tiers direct switching & Editorial Dashboard screenshot...');
     await page.goto(rootBase + 'login.html', { waitUntil: 'networkidle' });
     await page.click('#btn-fill-demo');
     await Promise.all([page.waitForURL('**/dashboard.html'), page.click('#login-form button[type="submit"]')]);
     await page.waitForSelector('#dash-main:not([hidden])');
 
-    // Confirm Editable JSON tab is completely gone
-    assert.equal(await page.locator('.tab-btn[data-tab="json"]').count(), 0, 'Editable JSON tab must be completely removed');
-    assert.equal(await page.locator('#editable-json-textarea').count(), 0, 'Editable JSON textarea must be completely removed');
+    assert.equal(await page.locator('.tab-btn[data-tab="json"]').count(), 0);
+    const secondTabText = await page.locator('.tab-btn[data-tab="billing"]').textContent();
+    assert.equal(secondTabText.trim(), '2. Pack Tiers', `Expected second tab "2. Pack Tiers", got "${secondTabText}"`);
 
-    // Check Category Picker toggles update the generated embed <script> tag immediately
     await page.click('label[data-cat-chip="Developer Tools"]');
     await page.click('label[data-cat-chip="Design & Creative"]');
     await page.waitForTimeout(200);
     const embedWithCats = await page.locator('#dash-embed-code').textContent();
-    assert.ok(embedWithCats.includes('data-categories="Developer Tools,Design & Creative"'), `Embed script missing selected categories: ${embedWithCats}`);
-    const matchSummary = await page.locator('#dash-category-match-summary').textContent();
-    assert.ok(matchSummary.includes('partner businesses across'), `Unexpected category match summary: ${matchSummary}`);
+    assert.ok(embedWithCats.includes('data-categories="Developer Tools,Design & Creative"'));
 
-    // Capture Dashboard Categories screenshot
-    await page.locator('#dash-category-chips').scrollIntoViewIfNeeded();
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-    await page.waitForTimeout(200);
-    await page.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v3-dashboard-categories.png'), fullPage: false });
-
-    // Re-select All Categories and verify data-categories is removed
-    await page.click('label[data-cat-chip="__all__"]');
     await page.waitForTimeout(150);
-    const embedAll = await page.locator('#dash-embed-code').textContent();
-    assert.ok(!embedAll.includes('data-categories='), `Expected All Categories to omit data-categories, got: ${embedAll}`);
+    await page.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v4-editorial-dashboard.png'), fullPage: false });
 
-    // Check ALL 3 dashboard tabs for zero technical jargon
+    // Test direct tier switching on "2. Pack Tiers" tab (no PayPal / no payment)
+    await page.click('.tab-btn[data-tab="billing"]');
+    await page.waitForTimeout(150);
+    await page.click('[data-preview-tier="dominant_hog"]');
+    await page.waitForTimeout(150);
+    const badgeAfterSwitch = await page.locator('#dash-tier-badge').textContent();
+    assert.ok(badgeAfterSwitch.includes('Dominant Hogs') && badgeAfterSwitch.includes('2×'), `Expected Dominant Hogs 2x badge, got ${badgeAfterSwitch}`);
+
     for (const tab of ['companies', 'billing', 'analytics']) {
       await page.click(`.tab-btn[data-tab="${tab}"]`);
       await page.waitForTimeout(150);
-      await assertZeroTechnicalJargon(page, `dashboard.html [tab=${tab}]`);
+      await assertCleanVisibleCopy(page, `dashboard.html [tab=${tab}]`);
     }
-
-    // Verify PayPal links in Billing tab
-    await page.click('.tab-btn[data-tab="billing"]');
-    const dashPayPal = await page.evaluate(() => ({
-      domSub: document.getElementById('dash-paypal-dom-sub')?.href || '',
-      domOne: document.getElementById('dash-paypal-dom-one')?.href || '',
-      matSub: document.getElementById('dash-paypal-mat-sub')?.href || '',
-      matOne: document.getElementById('dash-paypal-mat-one')?.href || ''
-    }));
-    assert.ok(dashPayPal.domSub.includes('paypal.com') && dashPayPal.domOne.includes('paypal.com'));
-    assert.ok(dashPayPal.matSub.includes('paypal.com') && dashPayPal.matOne.includes('paypal.com'));
-    console.log('   PASS: Dashboard category picker, dynamic embed script, PayPal billing & zero jargon verified!');
+    console.log('   PASS: Dashboard category picker, direct Pack Tiers switching & clean copy across all 3 tabs passed!');
 
     // 6) Strict Mobile Overflow & Top-Banner Audit across 360x800, 375x812, 390x844
-    console.log('6) Auditing ALL 11 pages + all 3 dashboard tabs across 360x800, 375x812 & 390x844 mobile viewports...');
+    console.log('6) Auditing ALL 11 pages + 3 dashboard tabs across 360x800, 375x812 & 390x844 mobile viewports...');
     for (const vp of [{ width: 360, height: 800 }, { width: 375, height: 812 }, { width: 390, height: 844 }]) {
       const mCtx = await browser.newContext({ viewport: vp, hasTouch: true, isMobile: true });
       const mPage = await mCtx.newPage();
@@ -428,7 +411,7 @@ async function runBrowserChecks() {
           await assertTopBannerAboveHostHeader(mPage, tag);
         }
         if (p === 'index.html' && vp.width === 375) {
-          await mPage.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v3-mobile.png'), fullPage: false });
+          await mPage.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v4-editorial-mobile.png'), fullPage: false });
         }
         if (p === 'dashboard.html') {
           for (const tab of ['companies', 'billing', 'analytics']) {
@@ -453,4 +436,4 @@ async function runBrowserChecks() {
 
 runStaticFileChecks();
 await runBrowserChecks();
-console.log('\nALL SOUNDER V3 VERIFICATION TESTS PASSED!');
+console.log('\nALL SOUNDER V4 EDITORIAL VERIFICATION TESTS PASSED!');

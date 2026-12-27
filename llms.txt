@@ -1,22 +1,22 @@
-# Sounder — Wild Boar Cross-Promotion Network for Small Businesses & Creators
+# Sounder — Woodland Wild Boar Cross-Promotion Pack for Small Businesses & Creators
 
-> Sounder is a friendly cross-promotion banner network for small businesses, creators, and independent shops. Add one short line to Wix, Squarespace, WordPress, Shopify, Webflow, or any website to display an auto-rotating partner banner in the business categories you choose — while your business rotates across partner websites in return.
+> Sounder is a friendly cross-promotion banner pack for small businesses, creators, and independent shops. Add one short line to Wix, Squarespace, WordPress, Shopify, Webflow, or any website to display a calm, auto-rotating partner banner in the business categories you choose — while your business rotates across partner websites in return.
 
 ## Key Features
 - **Automatic Weighted Rotation**: The banner automatically cycles through partner businesses every few seconds (configurable via `data-rotate-interval`), avoiding back-to-back repeats and pausing whenever a visitor hovers, focuses, or opens the product showcase.
-- **Category Targeting**: Pick specific business categories (such as Developer Tools, Business & Productivity, Design & Creative, Marketing & Growth, or Payments & Finance) or show All Categories. Your banner code updates automatically with `data-categories="..."` to rotate matching partner businesses across all pack members.
-- **Non-Overlapping Top Placement**: Top banners occupy real space right above the website navigation bar so menus, logos, and buttons are never covered on desktop or mobile.
-- **Multiple Websites per Account**: Manage unlimited websites or shops from one account, each with its own categories, products, and banner styling.
+- **Category Targeting**: Pick specific business categories (Developer Tools, Business & Productivity, Design & Creative, Marketing & Growth, or Payments & Finance) or show All Categories. Your banner snippet updates automatically with `data-categories="..."` to rotate matching partner businesses across all pack members.
+- **Non-Overlapping Top Placement**: Top banners occupy real space cleanly above the website navigation bar so menus, logos, and buttons are never covered on desktop or mobile.
+- **Multiple Websites per Account**: Manage multiple websites or shops from one account, each with its own categories, products, and banner styling.
 
-## Three Wild Boar Tiers
-- **Subordinate Hog** (Free, `1×` share): Slim, lightweight banner strip with business icon, name, headline, and link button.
-- **Dominant Hogs** (`$9/mo` or `$89` one-time via PayPal, `1.2×` share): Medium colorful banner with brand accent color, special offer badge, custom button, and hover/tap Products & Services drawer (up to 3 items).
-- **Matriarchs** (`$19/mo` or `$189` one-time via PayPal, `1.3×` share): Largest crown spotlight banner with animated golden crown, custom colors/fonts, rotating headlines, up to 4 Products & Services, and your own Sponsor Ad Spot where you keep 100% of revenue.
+## Three Wild Boar Tiers (Open Access — Switch Anytime)
+- **Subordinate Hog** (`1×` share): Slim ~36px warm ivory linen strip with business emblem, name, headline, and link button.
+- **Dominant Hogs** (`2×` share): Medium ~48px Deep Forest Pine banner with Terracotta CTA, special offer pill, and hover/tap Products & Services drawer (up to 3 items).
+- **Matriarchs** (`3×` share): Largest ~64px Espresso-Walnut & Brass spotlight banner with crown emblem, italic editorial headlines, up to 4 Products & Services, and your own Self-Sold Sponsor Plate where you keep 100%.
 
 ## Public Pages
 - [Home & 3-Tier Live Preview](https://angadsinghkataria.github.io/Sounder/)
 - [Pack Directory](https://angadsinghkataria.github.io/Sounder/directory.html)
-- [Wild Boar Tiers & Pricing](https://angadsinghkataria.github.io/Sounder/pricing.html)
+- [Wild Boar Tiers](https://angadsinghkataria.github.io/Sounder/pricing.html)
 - [Live Website Demo](https://angadsinghkataria.github.io/Sounder/demo-host.html)
 - [Easy Setup Guide (Wix, Squarespace, WordPress, Shopify, Webflow)](https://angadsinghkataria.github.io/Sounder/docs.html)
 - [About Sounder](https://angadsinghkataria.github.io/Sounder/about.html)

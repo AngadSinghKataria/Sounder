@@ -4,24 +4,24 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Live Website Demo — Try Sounder’s Auto-Rotating Banner</title>
-  <meta name="description" content="Try Sounder’s live auto-rotating cross-promotion banner on a sample small business website. Pick business categories, adjust rotation speed, switch themes, and test all 3 Wild Boar tiers." />
+  <meta name="description" content="Try Sounder’s live auto-rotating cross-promotion banner on a sample website. Pick business categories, adjust rotation speed, switch themes, and test all 3 Wild Boar tiers." />
   <link rel="canonical" href="https://angadsinghkataria.github.io/Sounder/demo-host.html" />
   <link rel="icon" type="image/svg+xml" href="./assets/img/favicon.svg" />
 
   <meta property="og:site_name" content="Sounder" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Sounder Live Website Demo" />
-  <meta property="og:description" content="Test Sounder’s auto-rotating partner banner with category targeting right at the top of a sample website." />
+  <meta property="og:description" content="Test Sounder’s auto-rotating partner banner with category targeting right above a sample website header." />
   <meta property="og:url" content="https://angadsinghkataria.github.io/Sounder/demo-host.html" />
   <meta property="og:image" content="https://angadsinghkataria.github.io/Sounder/assets/img/og-card.png" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Sounder Live Website Demo" />
-  <meta name="twitter:description" content="Pick categories, switch banner themes, and watch partner businesses rotate live." />
+  <meta name="twitter:description" content="Pick categories, switch banner styles, and watch partner businesses rotate live." />
   <meta name="twitter:image" content="https://angadsinghkataria.github.io/Sounder/assets/img/og-card.png" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Bangers&family=Fredoka:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Nunito:wght@600;700;800;900&family=Shantell+Sans:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=Fraunces:ital,opsz,wght@0,9..144,500..700;1,9..144,400..600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/style.css" />
 
   <script type="application/ld+json">
@@ -49,14 +49,14 @@
   <header class="site-header">
     <div class="container nav-bar">
       <a class="brand-logo" href="./index.html">
-        <span class="brand-badge"><img src="./assets/img/boar.svg" alt="Sounder Boar" width="32" height="32" /></span>
+        <span class="brand-badge"><img src="./assets/img/boar.svg" alt="Sounder Boar" width="24" height="24" /></span>
         <span>Sounder</span>
         <span class="brand-tag">LIVE DEMO</span>
       </a>
       <nav aria-label="Primary navigation">
         <ul class="nav-links">
           <li><a href="./index.html">Home</a></li>
-          <li><a href="./directory.html">Pack Directory</a></li>
+          <li><a href="./directory.html">Directory</a></li>
           <li><a href="./pricing.html">Boar Tiers</a></li>
           <li><a class="active" href="./demo-host.html">Live Demo</a></li>
           <li><a href="./docs.html">Setup Guide</a></li>
@@ -72,7 +72,7 @@
     <div class="mobile-drawer" id="mobile-drawer">
       <a href="./index.html">Home</a>
       <a href="./directory.html">Pack Directory</a>
-      <a href="./pricing.html">Boar Tiers &amp; Pricing</a>
+      <a href="./pricing.html">Wild Boar Tiers</a>
       <a class="active" href="./demo-host.html">Live Website Demo</a>
       <a href="./docs.html">Easy Setup Guide</a>
       <a href="./about.html">About Sounder</a>
@@ -85,33 +85,33 @@
 
   <main class="section">
     <div class="container">
-      <div class="section-header" style="margin-bottom:26px;">
-        <span class="ribbon ribbon-coral">LIVE AUTO-ROTATING BANNER ABOVE</span>
-        <h1 style="margin-top:12px;">See Sounder Live on a Sample Website</h1>
+      <div class="section-header" style="margin-bottom:28px;">
+        <span class="kicker ribbon-coral">LIVE AUTO-ROTATING BANNER ABOVE</span>
+        <h1 style="margin-top:12px;">See Sounder live on a <em>sample</em> website.</h1>
         <p>
-          Notice how the Sounder banner sits cleanly <strong>above</strong> the website navigation bar so nothing is ever covered — and automatically rotates through partner businesses every few seconds (pausing while you hover or browse!).
+          Notice how the Sounder banner sits cleanly <strong>above</strong> the masthead navigation bar so nothing is ever covered — and rotates through partner businesses every few seconds (pausing automatically while you hover or browse).
         </p>
       </div>
 
       <div class="grid-2">
         <div class="comic-card comic-card-gold">
-          <h2>Customize This Live Demo Banner</h2>
+          <h2>Customize this live demo banner</h2>
           <p class="form-help" style="margin-bottom:12px;">Pick categories, change rotation speed, or switch styles to test how Sounder looks on your own website.</p>
 
           <div class="form-field">
             <label>Filter by Business Categories (pulls matching partners across all pack members)</label>
             <div class="category-chip-grid" id="demo-category-chips" role="group" aria-label="Demo banner categories"></div>
-            <p class="form-help" id="demo-cat-summary" style="margin:2px 0 0;color:var(--emerald-dark);font-weight:800;"></p>
+            <p class="form-help" id="demo-cat-summary" style="margin:2px 0 0;color:var(--pine);font-weight:600;"></p>
           </div>
 
           <div class="form-grid">
             <div class="form-field">
               <label for="demo-tier">Banner Tier Filter</label>
               <select id="demo-tier">
-                <option value="" selected>All Tiers (Weighted 1× / 1.2× / 1.3×)</option>
-                <option value="matriarch">Matriarchs Only (Largest + Sponsor Spot)</option>
-                <option value="dominant_hog">Dominant Hogs Only (Medium + Products)</option>
-                <option value="subordinate_hog">Subordinate Hog Only (Slim Strip)</option>
+                <option value="" selected>All Tiers (Weighted 1× / 2× / 3×)</option>
+                <option value="matriarch">Matriarchs Only (Espresso &amp; Brass + Sponsor Plate)</option>
+                <option value="dominant_hog">Dominant Hogs Only (Forest Pine + Products)</option>
+                <option value="subordinate_hog">Subordinate Hog Only (Slim Ivory Strip)</option>
               </select>
             </div>
             <div class="form-field">
@@ -134,9 +134,9 @@
             <div class="form-field">
               <label for="demo-theme">Color Style</label>
               <select id="demo-theme">
-                <option value="woodland" selected>Woodland Comic</option>
-                <option value="light">Bright Light</option>
-                <option value="dark">Cozy Dark</option>
+                <option value="woodland" selected>Woodland Editorial</option>
+                <option value="light">Warm Ivory Paper</option>
+                <option value="dark">Deep Espresso</option>
                 <option value="auto">Match Device</option>
               </select>
             </div>
@@ -144,11 +144,11 @@
 
           <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;">
             <button type="button" class="btn btn-primary" id="btn-apply-demo">Update Live Banner</button>
-            <a class="btn btn-ghost" href="./dashboard.html">Customize Yours in Dashboard →</a>
+            <a class="btn btn-ghost" href="./dashboard.html">Customize in Dashboard →</a>
           </div>
         </div>
 
-        <div class="comic-card comic-card-teal">
+        <div class="comic-card comic-card-emerald">
           <h2>Live Banner Activity Feed</h2>
           <p class="form-help" style="margin-bottom:10px;">
             Watch partner businesses rotate automatically at the top of the page, or click buttons and hover the showcase drawer to see live interactions appear below.
@@ -161,11 +161,11 @@
         </div>
       </div>
 
-      <article class="comic-card" style="margin-top:26px;">
-        <span class="ribbon ribbon-emerald">SAMPLE HOST WEBSITE</span>
-        <h2 style="margin-top:12px;">Pinecone Mail — Sample Small Business Page</h2>
-        <p style="font-weight:700;color:var(--ink-muted);">
-          Your website’s own fonts, colors, menus, and buttons stay completely untouched when you add Sounder. Visitors can browse featured partner businesses right at the top, open product showcases on hover, or close the banner anytime with one tap.
+      <article class="comic-card" style="margin-top:24px;">
+        <span class="kicker">SAMPLE HOST WEBSITE</span>
+        <h2 style="margin-top:10px;">Pinecone Mail — Sample Small Business Page</h2>
+        <p style="color:var(--ink-muted);margin:0;">
+          Your website’s own typography, colors, menus, and buttons stay completely untouched when you add Sounder. Visitors can browse featured partner businesses right above the header, open product showcases on hover, or close the banner anytime with one tap.
         </p>
       </article>
     </div>

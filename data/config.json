@@ -1,15 +1,15 @@
 {
   "site": {
     "name": "Sounder",
-    "tagline": "The wild boar cross-promotion pack that helps small businesses and creators grow together.",
+    "tagline": "The wild boar cross-promotion pack helping small businesses and creators grow together.",
     "publicBaseUrl": "https://angadsinghkataria.github.io/Sounder/",
     "contactEmail": "hello@sounder.demo",
     "repositoryUrl": "https://github.com/AngadSinghKataria/Sounder"
   },
   "tierWeights": {
     "subordinate_hog": 1,
-    "dominant_hog": 1.2,
-    "matriarch": 1.3
+    "dominant_hog": 2,
+    "matriarch": 3
   },
   "defaultRotateIntervalSec": 7,
   "tiers": {
@@ -17,79 +17,67 @@
       "id": "subordinate_hog",
       "name": "Subordinate Hog",
       "shortName": "Subordinate Hog",
-      "ribbon": "FREE PACK MEMBER",
+      "ribbon": "1× SHARE · SLIM STRIP",
       "weight": 1,
       "bannerHeightPx": 36,
       "maxOfferings": 0,
       "hasDrawer": false,
       "hasAdSlot": false,
       "hasAbTaglines": false,
-      "priceMonthly": "$0",
-      "priceOneTime": "Free forever",
-      "accentColor": "#1F7A4C",
+      "accentColor": "#1B4332",
       "badgeIcon": "boar.svg",
-      "summary": "A neat, slim banner strip for small businesses and creators joining the Sounder pack for free.",
+      "summary": "A neat, slim ivory linen banner strip for small businesses and creators joining the Sounder pack.",
       "features": [
         "1× rotation share across partner websites",
         "Slim, lightweight top or bottom banner strip",
-        "Your business icon, name, tagline & link button",
-        "Light, dark, or automatic color matching",
-        "Add multiple websites under one account"
-      ],
-      "paypalOneTimeUrl": null,
-      "paypalSubscriptionUrl": null
+        "Your business emblem, name, headline & link button",
+        "Light, dark, or automatic theme matching",
+        "Manage multiple websites under one account"
+      ]
     },
     "dominant_hog": {
       "id": "dominant_hog",
       "name": "Dominant Hogs",
       "shortName": "Dominant Hogs",
-      "ribbon": "1.2× PACK WEIGHT",
-      "weight": 1.2,
+      "ribbon": "2× SHARE · FOREST PINE BANNER",
+      "weight": 2,
       "bannerHeightPx": 48,
       "maxOfferings": 3,
       "hasDrawer": true,
       "hasAdSlot": false,
       "hasAbTaglines": false,
-      "priceMonthly": "$9/mo",
-      "priceOneTime": "$89 one-time pass",
-      "accentColor": "#FF5A5F",
+      "accentColor": "#C4553A",
       "badgeIcon": "trophy.svg",
-      "summary": "A taller, colorful medium banner with 1.2× visibility, a special offer badge, custom button label, and a hover showcase for up to 3 products or services.",
+      "summary": "A rich Deep Forest Pine medium banner with 2× rotation share, a special offer badge, custom button label, and a hover showcase for up to 3 products or services.",
       "features": [
-        "1.2× boosted rotation share across the pack",
-        "Medium banner with your own brand accent color",
-        "Special deal badge & custom call-to-action button",
-        "Next/Previous arrows & category targeting controls",
+        "2× rotation share across the pack",
+        "Medium Deep Forest Pine banner with Terracotta CTA",
+        "Special offer badge & custom call-to-action button",
+        "Category targeting & manual next/previous arrows",
         "Hover/tap Products & Services drawer (up to 3 items)"
-      ],
-      "paypalOneTimeUrl": "https://www.paypal.com/ncp/payment/SOUNDER_DOMINANT_HOG_ONETIME",
-      "paypalSubscriptionUrl": "https://www.paypal.com/webapps/billing/plans/subscribe?plan_id=P-SOUNDER_DOMINANT_HOG_MONTHLY"
+      ]
     },
     "matriarch": {
       "id": "matriarch",
       "name": "Matriarchs",
       "shortName": "Matriarchs",
-      "ribbon": "1.3× LEADER SPOTLIGHT",
-      "weight": 1.3,
+      "ribbon": "3× SHARE · BRASS SPOTLIGHT",
+      "weight": 3,
       "bannerHeightPx": 64,
       "maxOfferings": 4,
       "hasDrawer": true,
       "hasAdSlot": true,
       "hasAbTaglines": true,
-      "priceMonthly": "$19/mo",
-      "priceOneTime": "$189 one-time pass",
-      "accentColor": "#FFB703",
+      "accentColor": "#C5933B",
       "badgeIcon": "crown.svg",
-      "summary": "Our largest spotlight banner with 1.3× top visibility, animated crown badge, rotating headlines, 4 product cards, and your own sponsor ad spot where you keep 100%.",
+      "summary": "Our largest Espresso-Walnut & Brass spotlight banner with 3× visibility, crown emblem, rotating headlines, 4 product cards, and your own self-sold sponsor ad spot where you keep 100%.",
       "features": [
-        "1.3× highest rotation share across the pack",
-        "Largest spotlight banner with animated golden crown & custom style",
+        "3× highest rotation share across the pack",
+        "Largest Espresso & Brass-framed spotlight banner with crown emblem",
         "Hover/tap Showcase Drawer for up to 4 Products & Services",
-        "Your own Sponsor Ad Spot or 'Advertise Here' box (keep 100%)",
+        "Your own Sponsor Ad Spot or 'Advertise Here' plate (keep 100%)",
         "Rotate up to 3 headlines, share announcements & hide on checkout pages"
-      ],
-      "paypalOneTimeUrl": "https://www.paypal.com/ncp/payment/SOUNDER_MATRIARCH_ONETIME",
-      "paypalSubscriptionUrl": "https://www.paypal.com/webapps/billing/plans/subscribe?plan_id=P-SOUNDER_MATRIARCH_MONTHLY"
+      ]
     }
   },
   "categories": [

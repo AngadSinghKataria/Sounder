@@ -42,7 +42,7 @@
         {
           "title": "Email Template Pack",
           "subtitle": "40 ready-to-send colorful layouts",
-          "price": "$19/mo",
+          "price": "$15/mo",
           "url": "https://pineconemail.demo/templates",
           "tag": "Product"
         },
@@ -101,7 +101,7 @@
       "tagline": "Calm, plain-English bookkeeping & tax jars built for solo business owners.",
       "taglines": [
         "Calm, plain-English bookkeeping & tax jars built for solo business owners.",
-        "Automatically sort PayPal, Stripe & bank payouts into clean monthly buckets.",
+        "Automatically sort Stripe, Wise & bank payouts into clean monthly buckets.",
         "Know your real business profit & runway in 10 seconds flat."
       ],
       "perk": "First quarter free",
@@ -110,7 +110,7 @@
       "offerings": [
         {
           "title": "Automatic Payout Sync",
-          "subtitle": "PayPal, Stripe & bank connections",
+          "subtitle": "Stripe, Wise & bank connections",
           "price": "$12/mo",
           "url": "https://acornledger.demo/sync",
           "tag": "Product"
@@ -196,7 +196,7 @@
         {
           "title": "Smart Search Widget",
           "subtitle": "Answers right inside your website",
-          "price": "$9/mo",
+          "price": "$10/mo",
           "url": "https://bristleguides.demo/search",
           "tag": "Product"
         }

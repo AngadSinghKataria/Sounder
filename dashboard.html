@@ -3,71 +3,71 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Business Dashboard — Manage Websites &amp; Categories | Sounder</title>
+  <title>Business Dashboard — Websites, Categories &amp; Pack Tiers | Sounder</title>
   <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" type="image/svg+xml" href="./assets/img/favicon.svg" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Bangers&family=Fredoka:wght@600;700&family=JetBrains+Mono:wght@500;700&family=Nunito:wght@600;700;800;900&family=Shantell+Sans:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&family=Fraunces:ital,opsz,wght@0,9..144,500..700;1,9..144,400..600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/style.css" />
 </head>
 <body>
   <header class="site-header">
     <div class="container nav-bar">
       <a class="brand-logo" href="./index.html">
-        <span class="brand-badge"><img src="./assets/img/boar.svg" alt="Sounder Boar" width="32" height="32" /></span>
+        <span class="brand-badge"><img src="./assets/img/boar.svg" alt="Sounder Boar" width="24" height="24" /></span>
         <span>Sounder</span>
         <span class="brand-tag">DASHBOARD</span>
       </a>
       <nav aria-label="Primary navigation">
         <ul class="nav-links">
           <li><a href="./index.html">Home</a></li>
-          <li><a href="./directory.html">Pack Directory</a></li>
+          <li><a href="./directory.html">Directory</a></li>
           <li><a href="./pricing.html">Boar Tiers</a></li>
           <li><a href="./demo-host.html">Live Demo</a></li>
           <li><a href="./docs.html">Setup Guide</a></li>
         </ul>
       </nav>
       <div class="nav-actions">
-        <button type="button" class="btn btn-sm btn-coral" id="btn-logout">Log Out</button>
+        <button type="button" class="btn btn-sm btn-ghost" id="btn-logout">Log Out</button>
       </div>
       <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-expanded="false" aria-controls="mobile-drawer">Menu ☰</button>
     </div>
     <div class="mobile-drawer" id="mobile-drawer">
       <a href="./index.html">Home</a>
       <a href="./directory.html">Pack Directory</a>
-      <a href="./pricing.html">Boar Tiers</a>
+      <a href="./pricing.html">Wild Boar Tiers</a>
       <a href="./demo-host.html">Live Website Demo</a>
-      <a href="./docs.html">Setup Guide</a>
+      <a href="./docs.html">Easy Setup Guide</a>
     </div>
   </header>
 
   <main class="section">
     <div class="container">
       <!-- Auth Gate when signed out -->
-      <div id="dash-auth-gate" class="comic-card comic-card-gold" style="max-width:620px;margin:0 auto;text-align:center;" hidden>
-        <img src="./assets/img/crown.svg" alt="Sounder Dashboard" width="60" height="60" />
-        <h1 style="font-size:2rem;margin:8px 0;">Sign In to Your Sounder Dashboard</h1>
-        <p style="font-weight:700;color:var(--ink-muted);">
-          Manage all your websites in one place, pick which partner categories appear on your banner, customize your product showcase, and grab your one-line website code.
+      <div id="dash-auth-gate" class="comic-card comic-card-gold" style="max-width:600px;margin:0 auto;text-align:center;" hidden>
+        <img src="./assets/img/crown.svg" alt="Sounder Dashboard" width="48" height="48" />
+        <h1 style="font-size:2rem;margin:10px 0 8px;">Sign in to your Sounder dashboard</h1>
+        <p style="color:var(--ink-muted);">
+          Manage multiple websites in one place, pick which partner categories appear on your banner, switch pack tiers anytime, and copy your one-line website code.
         </p>
-        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:18px;">
-          <button type="button" class="btn btn-gold" id="btn-quick-demo-login">1-Click Demo Account Login (3 Businesses)</button>
-          <a class="btn btn-primary" href="./login.html">Log In</a>
-          <a class="btn btn-ghost" href="./register.html">Create Free Account</a>
+        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:20px;">
+          <button type="button" class="btn btn-primary" id="btn-quick-demo-login">1-Click Demo Account (3 Businesses)</button>
+          <a class="btn btn-ghost" href="./login.html">Log In</a>
+          <a class="btn btn-ghost" href="./register.html">Join Free</a>
         </div>
       </div>
 
       <!-- Main Authenticated Dashboard -->
       <div id="dash-main" hidden>
-        <div class="comic-card comic-card-gold" style="margin-bottom:22px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;">
+        <div class="comic-card comic-card-gold" style="margin-bottom:22px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;">
           <div>
             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:4px;">
               <h1 id="dash-user-name" style="font-size:1.85rem;margin:0;">Business Dashboard</h1>
-              <span id="dash-tier-badge" class="pill pill-matriarch">Matriarchs · 1.3× Share</span>
+              <span id="dash-tier-badge" class="pill pill-matriarch">Matriarchs · 3× Share</span>
             </div>
-            <p id="dash-user-meta" style="margin:0;font-weight:700;color:var(--ink-muted);font-size:0.93rem;"></p>
+            <p id="dash-user-meta" style="margin:0;color:var(--ink-soft);font-size:0.92rem;"></p>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:10px;">
             <button type="button" class="btn btn-primary" id="btn-add-company">+ Add Website / Business</button>
@@ -77,10 +77,10 @@
 
         <div id="dash-toast" hidden></div>
 
-        <!-- 3 Clean, Friendly Tabs -->
+        <!-- 3 Clean Editorial Tabs (No Payment/Billing, No JSON) -->
         <div class="tab-bar" role="tablist">
           <button type="button" class="tab-btn active" data-tab="companies">1. My Websites &amp; Banner</button>
-          <button type="button" class="tab-btn" data-tab="billing">2. Pack Tiers &amp; Billing</button>
+          <button type="button" class="tab-btn" data-tab="billing">2. Pack Tiers</button>
           <button type="button" class="tab-btn" data-tab="analytics">3. Banner Activity</button>
         </div>
 
@@ -89,13 +89,12 @@
           <div class="company-pills" id="company-pills"></div>
 
           <div id="company-editor-wrap">
-            <!-- Category Picker + Auto-Updating Website Banner Snippet + Live Preview -->
-            <div class="comic-card comic-card-teal" style="margin-bottom:20px;">
-              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+            <div class="comic-card comic-card-emerald" style="margin-bottom:20px;">
+              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;">
                 <div>
-                  <span class="ribbon ribbon-emerald">STEP 1 · PICK PARTNER CATEGORIES</span>
-                  <h2 style="font-size:1.4rem;margin:8px 0 4px;">Choose Which Businesses Appear on Your Website</h2>
-                  <p class="form-help" style="margin:0;">Select one or more categories below (or keep <strong>All Categories</strong>). Your banner code updates automatically and rotates matching partner businesses from across the Sounder pack!</p>
+                  <span class="kicker">01 — PICK PARTNER CATEGORIES</span>
+                  <h2 style="font-size:1.45rem;margin:8px 0 4px;">Choose which businesses appear on your website</h2>
+                  <p class="form-help" style="margin:0;">Select one or more categories below (or keep <strong>All Categories</strong>). Your banner code updates automatically and rotates matching partner businesses from across the pack.</p>
                 </div>
                 <div style="display:flex;flex-wrap:wrap;gap:8px;">
                   <button type="button" class="btn btn-sm btn-ghost" id="btn-toggle-pause">Pause Listing</button>
@@ -104,31 +103,31 @@
               </div>
 
               <div class="category-chip-grid" id="dash-category-chips" role="group" aria-label="Choose partner business categories"></div>
-              <p id="dash-category-match-summary" style="font-weight:800;font-size:0.9rem;color:var(--emerald-dark);margin:4px 0 14px;"></p>
+              <p id="dash-category-match-summary" style="font-weight:600;font-size:0.89rem;color:var(--pine);margin:4px 0 16px;"></p>
 
-              <div style="margin-bottom:14px;">
-                <strong style="display:block;font-size:0.92rem;margin-bottom:6px;">Live Preview of Partner Banner on Your Website (auto-rotates every few seconds):</strong>
+              <div style="margin-bottom:16px;">
+                <strong style="display:block;font-size:0.88rem;margin-bottom:8px;color:var(--ink-muted);">Live preview of partner banner on your website (auto-rotates every few seconds):</strong>
                 <div id="dash-live-preview"></div>
               </div>
 
               <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
-                <strong style="font-size:0.92rem;">Your Ready-to-Paste Website Banner Code:</strong>
-                <button type="button" class="btn btn-sm btn-gold" id="btn-copy-embed">Copy Banner Code</button>
+                <strong style="font-size:0.9rem;">Your ready-to-paste website banner code:</strong>
+                <button type="button" class="btn btn-sm btn-primary" id="btn-copy-embed">Copy Banner Code</button>
               </div>
               <pre class="code-block" id="dash-embed-code" style="margin-bottom:6px;"></pre>
               <p class="form-help" style="margin:0;">Need help pasting this into Wix, Squarespace, WordPress, or Shopify? Follow our <a href="./docs.html">Easy 1-Minute Setup Guide →</a></p>
             </div>
 
-            <!-- Preview of how YOUR business looks on partner websites -->
             <div class="comic-card" style="margin-bottom:20px;">
-              <h2 style="font-size:1.3rem;margin:0 0 8px;">How Your Business Looks on Partner Websites</h2>
-              <p class="form-help" style="margin:0 0 12px;">Hover or tap the preview below to inspect your product showcase and sponsor spot.</p>
+              <span class="kicker">02 — YOUR PARTNER PREVIEW</span>
+              <h2 style="font-size:1.35rem;margin:8px 0 6px;">How your business looks on partner websites</h2>
+              <p class="form-help" style="margin:0 0 12px;">Hover or tap the banner below to inspect your product showcase and sponsor plate.</p>
               <div id="dash-own-card-preview"></div>
             </div>
 
-            <!-- Company Editor Form -->
             <form id="company-edit-form" class="comic-card">
-              <h2 style="font-size:1.45rem;margin-bottom:14px;">Edit Your Business Profile &amp; Headlines</h2>
+              <span class="kicker">03 — BUSINESS DETAILS</span>
+              <h2 style="font-size:1.45rem;margin:8px 0 16px;">Edit profile, headlines &amp; offerings</h2>
 
               <div class="form-grid">
                 <div class="form-field">
@@ -144,7 +143,7 @@
                   <select id="co-category"></select>
                 </div>
                 <div class="form-field">
-                  <label for="co-logo">Cartoon Icon Badge</label>
+                  <label for="co-logo">Botanical Emblem</label>
                   <select id="co-logo"></select>
                 </div>
               </div>
@@ -174,26 +173,26 @@
                   <input type="text" id="co-cta" placeholder="e.g. Shop Now or Try Free" />
                 </div>
                 <div class="form-field">
-                  <label for="co-badge">Custom Spotlight Ribbon (Matriarchs)</label>
+                  <label for="co-badge">Custom Spotlight Label (Matriarchs)</label>
                   <input type="text" id="co-badge" placeholder="e.g. PACK LEADER" />
                 </div>
               </div>
 
-              <hr style="border:none;border-top:1.5px dashed rgba(139,92,246,0.22);margin:20px 0;" />
+              <hr style="border:none;border-top:1px solid rgba(31,27,22,0.14);margin:22px 0;" />
               <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
                 <div>
                   <h3 style="margin:0;">Products &amp; Services Showcase (up to 4 items)</h3>
                   <p class="form-help" id="offerings-tier-hint" style="margin:2px 0 0;"></p>
                 </div>
-                <button type="button" class="btn btn-sm btn-gold" id="btn-add-offering">+ Add Product / Service</button>
+                <button type="button" class="btn btn-sm btn-teal" id="btn-add-offering">+ Add Product / Service</button>
               </div>
               <div id="offerings-list"></div>
 
-              <hr style="border:none;border-top:1.5px dashed rgba(139,92,246,0.22);margin:20px 0;" />
-              <h3 style="margin-bottom:8px;">Your Own Sponsor Ad Spot (Matriarchs — Keep 100% of Revenue)</h3>
+              <hr style="border:none;border-top:1px solid rgba(31,27,22,0.14);margin:22px 0;" />
+              <h3 style="margin-bottom:8px;">Your Own Sponsor Ad Plate (Matriarchs — Keep 100%)</h3>
               <div class="form-grid">
                 <div class="form-field">
-                  <label for="ad-mode">Sponsor Spot Mode</label>
+                  <label for="ad-mode">Sponsor Plate Mode</label>
                   <select id="ad-mode">
                     <option value="sponsor">Show an Active Sponsor Ad</option>
                     <option value="open">Show an Open "Advertise Here" Invitation</option>
@@ -216,7 +215,7 @@
                   <input type="url" id="ad-url" placeholder="https://..." />
                 </div>
                 <div class="form-field">
-                  <label for="ad-rate">Monthly Price &amp; Booking Page</label>
+                  <label for="ad-rate">Monthly Rate &amp; Booking Page</label>
                   <div class="rate-booking-grid">
                     <input type="text" id="ad-rate" placeholder="$120/mo" />
                     <input type="url" id="ad-booking-url" placeholder="https://yoursite.com/sponsor" />
@@ -224,8 +223,8 @@
                 </div>
               </div>
 
-              <hr style="border:none;border-top:1.5px dashed rgba(139,92,246,0.22);margin:20px 0;" />
-              <h3 style="margin-bottom:8px;">Banner Placement, Speed &amp; Look</h3>
+              <hr style="border:none;border-top:1px solid rgba(31,27,22,0.14);margin:22px 0;" />
+              <h3 style="margin-bottom:8px;">Banner Placement, Speed &amp; Style</h3>
               <div class="form-grid">
                 <div class="form-field">
                   <label for="cfg-position">Where the Banner Appears</label>
@@ -239,9 +238,9 @@
                   <label for="cfg-theme">Color Style</label>
                   <select id="cfg-theme">
                     <option value="auto">Match Visitor’s Device</option>
-                    <option value="light">Bright Light</option>
-                    <option value="dark">Cozy Dark</option>
-                    <option value="woodland">Woodland Comic</option>
+                    <option value="light">Warm Ivory Paper</option>
+                    <option value="dark">Deep Espresso</option>
+                    <option value="woodland">Woodland Editorial</option>
                   </select>
                 </div>
                 <div class="form-field">
@@ -254,18 +253,17 @@
                   </select>
                 </div>
                 <div class="form-field">
-                  <label for="cfg-font">Spotlight Font Style (Matriarchs)</label>
+                  <label for="cfg-font">Headline Font Style</label>
                   <select id="cfg-font">
-                    <option value="fredoka">Friendly Rounded</option>
-                    <option value="bangers">Playful Comic</option>
-                    <option value="nunito">Clean Everyday</option>
+                    <option value="fredoka">Editorial Serif</option>
+                    <option value="nunito">Clean Sans</option>
                   </select>
                 </div>
                 <div class="form-field">
-                  <label>Brand Accent &amp; Background Colors</label>
+                  <label>Custom Accent &amp; Paper Tint</label>
                   <div style="display:flex;align-items:center;gap:14px;">
-                    <label style="display:flex;align-items:center;gap:6px;margin:0;font-size:0.82rem;">Accent <input type="color" id="cfg-accent" value="#FF5A5F" /></label>
-                    <label style="display:flex;align-items:center;gap:6px;margin:0;font-size:0.82rem;">Background <input type="color" id="cfg-bg" value="#FFF8E7" /></label>
+                    <label style="display:flex;align-items:center;gap:6px;margin:0;font-size:0.82rem;">Accent <input type="color" id="cfg-accent" value="#C4553A" /></label>
+                    <label style="display:flex;align-items:center;gap:6px;margin:0;font-size:0.82rem;">Paper <input type="color" id="cfg-bg" value="#FBF8F2" /></label>
                   </div>
                 </div>
                 <div class="form-field">
@@ -274,7 +272,7 @@
                 </div>
                 <div class="form-field">
                   <label for="cfg-announcement">Quick News Note (Matriarchs)</label>
-                  <input type="text" id="cfg-announcement" placeholder="Optional launch or sale announcement" />
+                  <input type="text" id="cfg-announcement" placeholder="Optional launch or sale note" />
                 </div>
                 <div class="form-field">
                   <label for="cfg-sponsor-bar">"Sponsor this bar" Link (optional)</label>
@@ -282,52 +280,55 @@
                 </div>
               </div>
 
-              <div style="margin-top:16px;display:flex;flex-wrap:wrap;gap:12px;">
+              <div style="margin-top:18px;display:flex;flex-wrap:wrap;gap:12px;">
                 <button type="submit" class="btn btn-lg btn-primary">Save Website Changes</button>
               </div>
             </form>
           </div>
         </section>
 
-        <!-- TAB 2: Billing & Direct PayPal Links -->
+        <!-- TAB 2: Direct Wild Boar Pack Tiers (No Payment Required) -->
         <section class="tab-panel" data-panel="billing">
-          <div class="comic-card comic-card-gold" style="margin-bottom:20px;">
-            <h2 style="margin-bottom:6px;">Preview Any Wild Boar Tier Instantly</h2>
-            <p class="form-help" style="margin-bottom:12px;">Click a tier below to preview how your business banner looks at each rank, or choose a direct PayPal monthly or one-time option to upgrade.</p>
-            <div style="display:flex;flex-wrap:wrap;gap:10px;">
-              <button type="button" class="btn btn-ghost" data-preview-tier="subordinate_hog">Subordinate Hog (1× · Slim)</button>
-              <button type="button" class="btn btn-ghost" data-preview-tier="dominant_hog">Dominant Hogs (1.2× · Medium)</button>
-              <button type="button" class="btn btn-ghost" data-preview-tier="matriarch">Matriarchs (1.3× · Largest)</button>
-            </div>
+          <div class="comic-card" style="margin-bottom:22px;">
+            <span class="kicker">OPEN WILD BOAR RANKS</span>
+            <h2 style="margin:8px 0 6px;">Choose your account’s Wild Boar tier</h2>
+            <p class="form-help" style="margin:0;">Switch freely between all three tiers right now with no checkout or payment needed. Your active rank applies immediately to all websites in your Sounder account.</p>
           </div>
 
-          <div class="grid-2">
-            <div class="comic-card comic-card-coral">
-              <span class="ribbon ribbon-coral">1.2× SHARE · MEDIUM BANNER</span>
-              <h3 style="margin-top:10px;">Dominant Hogs</h3>
-              <p style="font-weight:700;color:var(--ink-muted);">Colorful medium banner with your brand color, special offer badge, custom button, and hover showcase for up to 3 products or services.</p>
-              <div class="paypal-btn-group">
-                <a class="btn btn-paypal" id="dash-paypal-dom-sub" href="https://www.paypal.com/webapps/billing/plans/subscribe?plan_id=P-SOUNDER_DOMINANT_HOG_MONTHLY" target="_blank" rel="noopener noreferrer">PayPal Monthly ($9/mo)</a>
-                <a class="btn btn-paypal-gold" id="dash-paypal-dom-one" href="https://www.paypal.com/ncp/payment/SOUNDER_DOMINANT_HOG_ONETIME" target="_blank" rel="noopener noreferrer">PayPal One-Time Pass ($89)</a>
+          <div class="grid-3">
+            <article class="pricing-card">
+              <div>
+                <span class="kicker">1× SHARE · SLIM STRIP</span>
+                <h3 style="margin:10px 0 6px;">Subordinate Hog</h3>
+                <p style="color:var(--ink-muted);font-size:0.92rem;">Clean ~36px warm ivory linen banner strip with your business emblem, headline, and link button.</p>
               </div>
-            </div>
+              <button type="button" class="btn btn-ghost" data-preview-tier="subordinate_hog">Select Subordinate Hog (1×)</button>
+            </article>
 
-            <div class="comic-card comic-card-gold">
-              <span class="ribbon">1.3× SHARE · CROWN SPOTLIGHT</span>
-              <h3 style="margin-top:10px;">Matriarchs</h3>
-              <p style="font-weight:700;color:var(--ink-muted);">Our largest spotlight banner with animated crown, rotating headlines, 4 product cards, and your own Sponsor Ad Spot (keep 100%).</p>
-              <div class="paypal-btn-group">
-                <a class="btn btn-paypal" id="dash-paypal-mat-sub" href="https://www.paypal.com/webapps/billing/plans/subscribe?plan_id=P-SOUNDER_MATRIARCH_MONTHLY" target="_blank" rel="noopener noreferrer">PayPal Monthly ($19/mo)</a>
-                <a class="btn btn-paypal-gold" id="dash-paypal-mat-one" href="https://www.paypal.com/ncp/payment/SOUNDER_MATRIARCH_ONETIME" target="_blank" rel="noopener noreferrer">PayPal One-Time Pass ($189)</a>
+            <article class="pricing-card">
+              <div>
+                <span class="kicker ribbon-coral">2× SHARE · FOREST PINE</span>
+                <h3 style="margin:10px 0 6px;">Dominant Hogs</h3>
+                <p style="color:var(--ink-muted);font-size:0.92rem;">Rich ~48px Deep Forest Pine banner with Terracotta button, deal pill, and hover showcase for up to 3 products.</p>
               </div>
-            </div>
+              <button type="button" class="btn btn-ghost" data-preview-tier="dominant_hog">Select Dominant Hogs (2×)</button>
+            </article>
+
+            <article class="pricing-card featured">
+              <div>
+                <span class="kicker">3× SHARE · ESPRESSO &amp; BRASS</span>
+                <h3 style="margin:10px 0 6px;color:var(--ivory);">Matriarchs</h3>
+                <p style="font-size:0.92rem;">Largest ~64px Espresso &amp; Brass spotlight banner with crown emblem, 4 product cards, rotating headlines, and your own Sponsor Plate.</p>
+              </div>
+              <button type="button" class="btn btn-gold" data-preview-tier="matriarch" style="color:var(--walnut);">Select Matriarchs (3×)</button>
+            </article>
           </div>
         </section>
 
         <!-- TAB 3: Friendly Banner Activity -->
         <section class="tab-panel" data-panel="analytics">
           <div class="alert alert-info">
-            <strong>Privacy-First Activity Summary:</strong> Sounder never tracks visitors across the internet or uses invasive ad cookies. Numbers below reflect banner views and clicks seen right here in your browser session.
+            <strong>Privacy-First Activity Summary:</strong> Sounder never tracks visitors across the internet or drops invasive ad cookies. Numbers below reflect banner views and clicks observed right here in your browser session.
           </div>
 
           <div class="grid-4" style="margin-bottom:20px;">
@@ -358,14 +359,14 @@
               <div style="display:flex;flex-wrap:wrap;gap:8px;">
                 <button type="button" class="btn btn-sm btn-teal" id="btn-sim-stats">Add Sample Activity</button>
                 <button type="button" class="btn btn-sm btn-primary" id="btn-export-stats-csv">Download Spreadsheet (CSV)</button>
-                <button type="button" class="btn btn-sm btn-coral" id="btn-clear-stats">Clear Numbers</button>
+                <button type="button" class="btn btn-sm btn-ghost" id="btn-clear-stats">Clear Numbers</button>
               </div>
             </div>
 
             <div class="analytics-table-wrap">
               <table class="analytics-table">
                 <thead>
-                  <tr style="background:rgba(139,92,246,0.08);border-bottom:1.5px solid rgba(139,92,246,0.18);">
+                  <tr style="background:var(--parchment);border-bottom:1px solid rgba(31,27,22,0.18);">
                     <th style="padding:10px;text-align:left;">Business</th>
                     <th style="padding:10px;text-align:left;">Tier</th>
                     <th style="padding:10px;text-align:right;">Views</th>
