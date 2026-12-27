@@ -13,6 +13,7 @@
   let configData = null;
   let allActiveCompanies = [];
   let selectedCompanyId = null;
+  let categoryChangeSeq = 0;
 
   function esc(str) {
     return String(str == null ? '' : str)
@@ -135,6 +136,7 @@
 
     wrap.querySelectorAll('input[type="checkbox"]').forEach(cb => {
       cb.addEventListener('change', async () => {
+        const mySeq = ++categoryChangeSeq;
         co.bannerConfig = co.bannerConfig || {};
         if (cb.value === '__all__') {
           co.bannerConfig.selectedCategories = [];
@@ -145,7 +147,9 @@
           co.bannerConfig.selectedCategories = Array.from(cur);
         }
         currentUser = Store.saveUserOverride(currentUser);
-        allActiveCompanies = await Store.getAllActiveCompanies();
+        const latestCompanies = await Store.getAllActiveCompanies();
+        if (mySeq !== categoryChangeSeq) return;
+        allActiveCompanies = latestCompanies;
         renderCategoryPicker();
         renderLivePreviewAndEmbed();
       });

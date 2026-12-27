@@ -222,10 +222,25 @@
     return companies;
   }
 
-  /* ================= Top Flow Height & Host Fixed/Sticky Offset Manager ================= */
+  /* ================= Top Flow Height & Single-Instance Mount Manager ================= */
   let _activeResizeObserver = null;
   let _activePageInstance = null;
+  let _cancelPendingMount = null;
+  let _fixedMountSeq = 0;
   let _offsetFixedEls = [];
+
+  function removeAllFixedBannerRoots() {
+    if (_cancelPendingMount) {
+      _cancelPendingMount();
+      _cancelPendingMount = null;
+    }
+    if (_activePageInstance) {
+      _activePageInstance.destroy();
+      _activePageInstance = null;
+    }
+    document.querySelectorAll('#sounder-fixed-banner-root, [data-sounder-fixed-root]').forEach(el => el.remove());
+    restoreHostOffsets();
+  }
 
   function restoreHostOffsets() {
     if (_activeResizeObserver) {
@@ -1145,15 +1160,11 @@
   }
 
   async function mountPageBanner(opts = {}) {
-    if (_activePageInstance) {
-      _activePageInstance.destroy();
-      _activePageInstance = null;
-    }
-    const existing = document.getElementById('sounder-fixed-banner-root');
-    if (existing) existing.remove();
-    restoreHostOffsets();
+    const mySeq = ++_fixedMountSeq;
+    removeAllFixedBannerRoots();
 
     const allCompanies = await fetchActivePool();
+    if (mySeq !== _fixedMountSeq) return null;
     if (!allCompanies.length) return null;
 
     const hostCompanySlug = (opts.company || '').toLowerCase();
@@ -1192,8 +1203,12 @@
     const rotateIntervalSec = Number(opts.rotateIntervalSec ?? hostCfg.rotateIntervalSec ?? DEFAULT_ROTATE_INTERVAL_SEC);
 
     const doMount = () => {
+      if (mySeq !== _fixedMountSeq) return null;
+      removeAllFixedBannerRoots();
+
       const wrapper = document.createElement('div');
       wrapper.id = 'sounder-fixed-banner-root';
+      wrapper.setAttribute('data-sounder-fixed-root', 'true');
       wrapper.setAttribute('data-sounder-position', pos);
       wrapper.setAttribute('data-sounder-categories', explicitCats.join(','));
       wrapper.style.zIndex = '2147483000';
@@ -1231,11 +1246,11 @@
         rotateIntervalSec,
         closable: true,
         onLayoutChange() {
-          if (pos === 'top') syncTopBarHeight(wrapper);
+          if (pos === 'top' && mySeq === _fixedMountSeq) syncTopBarHeight(wrapper);
         },
         onClose() {
           wrapper.remove();
-          _activePageInstance = null;
+          if (_activePageInstance === inst) _activePageInstance = null;
           restoreHostOffsets();
         }
       });
@@ -1252,22 +1267,39 @@
     };
 
     return new Promise((resolve) => {
+      let delayTimer = null;
+      let scrollHandler = null;
+
+      _cancelPendingMount = () => {
+        if (delayTimer) { clearTimeout(delayTimer); delayTimer = null; }
+        if (scrollHandler) { global.removeEventListener('scroll', scrollHandler); scrollHandler = null; }
+      };
+
       const scheduleMount = () => {
+        if (mySeq !== _fixedMountSeq) { resolve(null); return; }
         if (scrollPx > 0 && global.scrollY < scrollPx) {
-          const onScroll = () => {
+          scrollHandler = () => {
+            if (mySeq !== _fixedMountSeq) {
+              global.removeEventListener('scroll', scrollHandler);
+              resolve(null);
+              return;
+            }
             if (global.scrollY >= scrollPx) {
-              global.removeEventListener('scroll', onScroll);
+              global.removeEventListener('scroll', scrollHandler);
+              scrollHandler = null;
+              _cancelPendingMount = null;
               resolve(doMount());
             }
           };
-          global.addEventListener('scroll', onScroll, { passive: true });
+          global.addEventListener('scroll', scrollHandler, { passive: true });
         } else {
+          _cancelPendingMount = null;
           resolve(doMount());
         }
       };
 
       if (delayMs > 0) {
-        setTimeout(scheduleMount, delayMs);
+        delayTimer = setTimeout(scheduleMount, delayMs);
       } else {
         scheduleMount();
       }

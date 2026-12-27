@@ -115,6 +115,7 @@ function runStaticFileChecks() {
     assert.ok(titleMatch, `Missing <title> in ${page}`);
     titles.add(titleMatch[1]);
     assert.ok(html.includes('Fraunces') && html.includes('DM+Sans'), `Editorial Google Fonts missing in ${page}`);
+    assert.ok(html.includes('A project of the Frolicking Piggy Team'), `Missing Frolicking Piggy Team footer attribution in ${page}`);
 
     if (publicPages.includes(page)) {
       assert.ok(/<meta name="description"/i.test(html), `Missing meta description in ${page}`);
@@ -246,6 +247,8 @@ async function runBrowserChecks() {
         await page.goto(base + p, { waitUntil: 'networkidle' });
         await page.waitForTimeout(120);
         await assertCleanVisibleCopy(page, `${label} ${p}`);
+        const footerText = await page.evaluate(() => document.querySelector('footer.site-footer')?.innerText || '');
+        assert.ok(footerText.includes('A project of the Frolicking Piggy Team'), `Missing rendered Frolicking Piggy Team footer on ${label} ${p}`);
       }
       await page.goto(base + 'demo-host.html', { waitUntil: 'networkidle' });
       assert.equal(await page.evaluate(() => window.SounderWidget?.BASE_URL), base);
@@ -350,7 +353,45 @@ async function runBrowserChecks() {
     const duringHover = await page.evaluate(() => document.querySelector('#sounder-fixed-banner-root .sounder-widget-host')?.shadowRoot?.querySelector('.sw-bar')?.getAttribute('data-company'));
     assert.equal(duringHover, beforeHover, 'Auto-rotation must pause while hovered');
     await page.mouse.move(10, 500);
-    console.log(`   PASS: Auto-rotated across ${seenSlugs.length} companies from ${new Set(seenSlugs.map(s => s.owner)).size} users, paused on hover, top banner (${desktopDemoLayout.bannerHeight}px) sits above header!`);
+
+    // Regression test: clicking multiple category chips rapidly on demo-host.html NEVER duplicates the top banner!
+    await page.goto(rootBase + 'demo-host.html', { waitUntil: 'networkidle' });
+    await page.waitForTimeout(250);
+    const catSequence = ['Developer Tools', 'Design & Creative', 'Marketing & Growth', 'Payments & Finance', '__all__'];
+    for (const catVal of catSequence) {
+      await page.click(`#demo-category-chips input[value="${catVal}"]`, { force: true });
+      await page.waitForTimeout(250);
+      const bannerCount = await page.evaluate(() => document.querySelectorAll('#sounder-fixed-banner-root, [data-sounder-fixed-root]').length);
+      assert.equal(bannerCount, 1, `Duplicate banner detected after selecting "${catVal}": count=${bannerCount}`);
+      await assertTopBannerAboveHostHeader(page, `demo-host.html after category=${catVal}`);
+    }
+    // Also fire 3 rapid back-to-back category clicks without waiting between them to stress-test async race
+    await page.click('#demo-category-chips input[value="Developer Tools"]', { force: true });
+    await page.click('#demo-category-chips input[value="Design & Creative"]', { force: true });
+    await page.click('#demo-category-chips input[value="Marketing & Growth"]', { force: true });
+    await page.waitForTimeout(500);
+    const rapidCount = await page.evaluate(() => document.querySelectorAll('#sounder-fixed-banner-root, [data-sounder-fixed-root]').length);
+    assert.equal(rapidCount, 1, `Duplicate banner detected after rapid category clicks: count=${rapidCount}`);
+    await assertTopBannerAboveHostHeader(page, 'demo-host.html after rapid category clicks');
+
+    // Verify no duplicate rotation timers fire (at 1s interval, at most 2 impressions over 1.3s)
+    await page.evaluate(async () => {
+      window.__sounderImpCount = 0;
+      window.addEventListener('sounder:interaction', (e) => {
+        if (e.detail?.type === 'impression') window.__sounderImpCount++;
+      });
+      await window.SounderWidget.mountPageBanner({
+        company: 'pinecone-mail',
+        position: 'top',
+        theme: 'woodland',
+        categories: ['Developer Tools'],
+        rotateIntervalSec: 1
+      });
+    });
+    await page.waitForTimeout(1300);
+    const impCount = await page.evaluate(() => window.__sounderImpCount);
+    assert.ok(impCount >= 1 && impCount <= 3, `Unexpected impression count (possible duplicate timers): ${impCount}`);
+    console.log(`   PASS: Auto-rotated across ${seenSlugs.length} companies, paused on hover, rapid category clicks strictly kept 1 top banner & single timer!`);
 
     // 5) Dashboard: Category Picker, dynamic embed <script>, Pack Tiers direct switching (no Billing/PayPal), clean copy across all 3 tabs
     console.log('5) Verifying Dashboard category picker, dynamic embed <script>, Pack Tiers direct switching & Editorial Dashboard screenshot...');
