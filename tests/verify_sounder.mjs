@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import analyticsWorker from '../analytics-worker/src/index.js';
 
 const require = createRequire(import.meta.url);
 const playwrightPath = fs.existsSync('/tmp/sounder-tools/node_modules/playwright-core')
@@ -57,7 +58,12 @@ function startDualPrefixServer() {
 
 function runStaticFileChecks() {
   console.log('1) Checking static files, 1x/2x/3x weights, zero tier payment/PayPal, Editorial Botanical CSS, PBKDF2 & SEO/AEO...');
-  for (const required of ['.nojekyll', 'robots.txt', 'sitemap.xml', 'llms.txt', 'data/config.json', 'data/users/index.json', 'assets/img/og-card.png']) {
+  for (const required of [
+    '.nojekyll', 'robots.txt', 'sitemap.xml', 'llms.txt',
+    'data/config.json', 'data/users/index.json', 'data/stats/summary.json', 'data/stats/summary.csv',
+    'analytics-worker/wrangler.toml', 'analytics-worker/schema.sql', 'analytics-worker/src/index.js', 'analytics-worker/README.md',
+    'assets/img/og-card.png'
+  ]) {
     assert.ok(fs.existsSync(path.join(ROOT, required)), `Missing required file: ${required}`);
   }
 
@@ -134,10 +140,134 @@ function runStaticFileChecks() {
   console.log('   PASS: Static files, 1x/2x/3x weights, zero billing/PayPal, Editorial Botanical CSS & SEO/AEO validated!');
 }
 
+async function runWorkerUnitTests() {
+  console.log('1b) Running Cloudflare Worker + in-memory D1 unit tests (POST /hit, 400 validation, 429 rate limit, GET /stats.json & /stats.csv, scheduled)...');
+  const dailyStats = new Map();
+  const rateLimits = new Map();
+
+  const mockDb = {
+    prepare(sql) {
+      let args = [];
+      return {
+        bind(...params) {
+          args = params;
+          return this;
+        },
+        async first() {
+          if (sql.includes('INSERT INTO rate_limits')) {
+            const [dayHour, actorHash] = args;
+            const key = `${dayHour}|${actorHash}`;
+            const next = (rateLimits.get(key) || 0) + 1;
+            rateLimits.set(key, next);
+            return { count: next };
+          }
+          return null;
+        },
+        async run() {
+          if (sql.includes('INSERT INTO daily_stats')) {
+            const colMatch = sql.match(/day, company_slug, tier, (\w+)\)/);
+            const col = colMatch[1];
+            const [day, slug, tier] = args;
+            const key = `${day}|${slug}|${tier}`;
+            const cur = dailyStats.get(key) || {
+              day, company_slug: slug, tier,
+              impressions: 0, clicks: 0, drawer_opens: 0, offering_clicks: 0, sponsor_clicks: 0
+            };
+            cur[col] = (cur[col] || 0) + 1;
+            dailyStats.set(key, cur);
+          } else if (sql.includes('DELETE FROM rate_limits')) {
+            const [cutoff] = args;
+            for (const k of [...rateLimits.keys()]) {
+              if (k.split('|')[0] < cutoff) rateLimits.delete(k);
+            }
+          }
+          return { success: true };
+        },
+        async all() {
+          const grouped = new Map();
+          for (const row of dailyStats.values()) {
+            const g = grouped.get(row.company_slug) || {
+              company_slug: row.company_slug,
+              tier: row.tier,
+              impressions: 0, clicks: 0, drawer_opens: 0, offering_clicks: 0, sponsor_clicks: 0
+            };
+            g.tier = row.tier;
+            g.impressions += row.impressions;
+            g.clicks += row.clicks;
+            g.drawer_opens += row.drawer_opens;
+            g.offering_clicks += row.offering_clicks;
+            g.sponsor_clicks += row.sponsor_clicks;
+            grouped.set(row.company_slug, g);
+          }
+          return { results: [...grouped.values()] };
+        }
+      };
+    }
+  };
+
+  const env = { SOUNDER_DB: mockDb, RATE_LIMIT_PER_HOUR: '5', HASH_SALT: 'test-salt', ALLOWED_ORIGINS: '*' };
+
+  const postHit = (body, ip = '203.0.113.10') =>
+    analyticsWorker.fetch(
+      new Request('https://analytics.sounder.test/hit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8', 'CF-Connecting-IP': ip, 'User-Agent': 'SounderTest/1.0', Origin: 'https://host.demo' },
+        body: typeof body === 'string' ? body : JSON.stringify(body)
+      }),
+      env
+    );
+
+  // Valid hits across all 5 event types -> 204
+  assert.equal((await postHit({ event: 'impression', company: 'pinecone-mail', tier: 'matriarch', host: 'host.demo' })).status, 204);
+  assert.equal((await postHit({ event: 'click', company: 'pinecone-mail', tier: 'matriarch', host: 'host.demo' })).status, 204);
+  assert.equal((await postHit({ event: 'drawer_open', company: 'pinecone-mail', tier: 'matriarch', host: 'host.demo' })).status, 204);
+  assert.equal((await postHit({ event: 'offering_click', company: 'pinecone-mail', tier: 'matriarch', host: 'host.demo' })).status, 204);
+  assert.equal((await postHit({ event: 'sponsor_click', company: 'pinecone-mail', tier: 'matriarch', host: 'host.demo' })).status, 204);
+
+  // 6th hit from same actor exceeds RATE_LIMIT_PER_HOUR=5 -> 429
+  assert.equal((await postHit({ event: 'impression', company: 'pinecone-mail', tier: 'matriarch' })).status, 429);
+
+  // Ensure zero raw IPs stored in rateLimits keys
+  for (const key of rateLimits.keys()) {
+    assert.ok(!key.includes('203.0.113.10'), 'Raw IP must never be stored in rate_limits');
+  }
+
+  // Bad payloads -> 400
+  assert.equal((await postHit('not-json', '203.0.113.11')).status, 400);
+  assert.equal((await postHit({ event: 'drop_table', company: 'pinecone-mail', tier: 'matriarch' }, '203.0.113.11')).status, 400);
+  assert.equal((await postHit({ event: 'click', company: 'bad slug!', tier: 'matriarch' }, '203.0.113.11')).status, 400);
+  assert.equal((await postHit({ event: 'click', company: 'pinecone-mail', tier: 'invalid_tier' }, '203.0.113.11')).status, 400);
+  assert.equal((await postHit('x'.repeat(1500), '203.0.113.11')).status, 400);
+
+  // GET /stats.json
+  const jsonRes = await analyticsWorker.fetch(new Request('https://analytics.sounder.test/stats.json'), env);
+  assert.equal(jsonRes.status, 200);
+  assert.equal(jsonRes.headers.get('Access-Control-Allow-Origin'), '*');
+  const stats = await jsonRes.json();
+  assert.equal(stats.byCompany['pinecone-mail'].impressions, 1);
+  assert.equal(stats.byCompany['pinecone-mail'].clicks, 1);
+  assert.equal(stats.byCompany['pinecone-mail'].drawerOpens, 1);
+  assert.equal(stats.byCompany['pinecone-mail'].offeringClicks, 1);
+  assert.equal(stats.byCompany['pinecone-mail'].sponsorClicks, 1);
+  assert.equal(stats.byCompany['pinecone-mail'].ctrPct, 100);
+
+  // GET /stats.csv
+  const csvRes = await analyticsWorker.fetch(new Request('https://analytics.sounder.test/stats.csv'), env);
+  assert.equal(csvRes.status, 200);
+  const csvText = await csvRes.text();
+  assert.ok(csvText.startsWith('company_slug,tier,impressions,clicks,ctr_pct,drawer_opens,offering_clicks,sponsor_clicks'));
+  assert.ok(csvText.includes('pinecone-mail,matriarch,1,1,100.00,1,1,1'));
+
+  // scheduled() rollup runs cleanly
+  const sched = await analyticsWorker.scheduled({}, env);
+  assert.equal(sched.ok, true);
+  console.log('   PASS: Cloudflare Worker + D1 unit tests passed (204/400/429, /stats.json, /stats.csv, zero raw IP, scheduled)!');
+}
+
 async function assertCleanVisibleCopy(page, label) {
   const hit = await page.evaluate(() => {
     const text = document.body.innerText || '';
-    const m = text.match(/(\bJSON\b|Shadow DOM|CustomEvent|localStorage|PBKDF2|PayPal|1\.2[×x]|1\.3[×x]|(\$9|\$19|\$89|\$189)\b)/i);
+    const m = text.match(/(\bJSON\b|Shadow DOM|CustomEvent|localStorage|PBKDF2|PayPal|\bD1\b|sendBeacon|Cloudflare Worker|1\.2[×x]|1\.3[×x]|(\$9|\$19|\$89|\$189)\b)/i);
     if (m) {
       const idx = Math.max(0, m.index - 35);
       return { term: m[0], context: text.slice(idx, idx + 110).replace(/\s+/g, ' ') };
@@ -260,7 +390,7 @@ async function runBrowserChecks() {
 
     // 3) Landing + Tiers screenshots + 20,000-draw weighted distribution (1 : 2 : 3) + 3 banner heights + drawer
     console.log('3) Verifying 20,000-draw weighted probability (1 : 2 : 3), 3 editorial banner sizes & capturing Landing + Tiers screenshots...');
-    const desktopCtx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+    const desktopCtx = await browser.newContext({ viewport: { width: 1360, height: 900 }, acceptDownloads: true });
     const page = await desktopCtx.newPage();
     await page.goto(rootBase + 'index.html', { waitUntil: 'networkidle' });
     await page.waitForTimeout(400);
@@ -296,9 +426,26 @@ async function runBrowserChecks() {
     });
     assert.ok(heights.mat > heights.dom && heights.dom > heights.sub, `Banner heights must increase by tier: ${JSON.stringify(heights)}`);
 
-    // Open Matriarch Showcase Drawer & capture Tiers screenshot
+    // Open Matriarch Showcase Drawer, verify automatic outbound UTM tags, & capture Tiers screenshot
     await page.click('#btn-toggle-matriarch-drawer');
     await page.waitForTimeout(250);
+    const utmCheck = await page.evaluate(() => {
+      const host = document.querySelector('#tier-mount-matriarch .sounder-widget-host');
+      const sr = host?.shadowRoot;
+      const mainHref = sr?.querySelector('.sw-main-cta')?.getAttribute('href') || '';
+      const offHref = sr?.querySelector('.sw-offering-card')?.getAttribute('href') || '';
+      const sponsorHref = sr?.querySelector('.sw-sponsor-link')?.getAttribute('href') || '';
+      const preserveSample = window.SounderWidget.buildUtmUrl('https://example.com/shop?ref=abc#deals', {
+        medium: 'banner', hostCampaign: 'my-shop', companySlug: 'acorn-ledger', tier: 'matriarch'
+      });
+      return { mainHref, offHref, sponsorHref, preserveSample };
+    });
+    assert.ok(utmCheck.mainHref.includes('utm_source=sounder') && utmCheck.mainHref.includes('utm_medium=banner') && utmCheck.mainHref.includes('utm_content='), `Bad banner UTM: ${utmCheck.mainHref}`);
+    assert.ok(utmCheck.offHref.includes('utm_source=sounder') && utmCheck.offHref.includes('utm_medium=showcase'), `Bad offering UTM: ${utmCheck.offHref}`);
+    assert.ok(utmCheck.sponsorHref.includes('utm_source=sounder') && utmCheck.sponsorHref.includes('utm_medium=sponsor'), `Bad sponsor UTM: ${utmCheck.sponsorHref}`);
+    assert.ok(utmCheck.preserveSample.includes('ref=abc') && utmCheck.preserveSample.includes('utm_source=sounder') && utmCheck.preserveSample.endsWith('#deals'), `UTM URL builder dropped query/hash: ${utmCheck.preserveSample}`);
+    console.log('   PASS: Outbound UTM tagging verified on banner CTA, showcase offerings, sponsor links & query/hash preservation!');
+
     await page.evaluate(() => {
       const el = document.querySelector('.tier-showcase-stack');
       if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 82, behavior: 'instant' });
@@ -424,10 +571,30 @@ async function runBrowserChecks() {
 
     for (const tab of ['companies', 'billing', 'analytics']) {
       await page.click(`.tab-btn[data-tab="${tab}"]`);
-      await page.waitForTimeout(150);
+      await page.waitForTimeout(200);
       await assertCleanVisibleCopy(page, `dashboard.html [tab=${tab}]`);
     }
-    console.log('   PASS: Dashboard category picker, direct Pack Tiers switching & clean copy across all 3 tabs passed!');
+
+    // Verify 3. Banner Activity renders file-backed summary stats + CSV export + v6 screenshot
+    await page.click('.tab-btn[data-tab="analytics"]');
+    await page.waitForTimeout(300);
+    const statImps = await page.locator('#stat-impressions').textContent();
+    const statDrawers = await page.locator('#stat-drawers').textContent();
+    assert.ok(Number(statImps.replace(/,/g, '')) >= 14820, `Expected seeded summary impressions >= 14820, got ${statImps}`);
+    assert.ok(Number(statDrawers.replace(/,/g, '')) >= 1184, `Expected seeded showcase opens >= 1184, got ${statDrawers}`);
+
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v6-analytics.png'), fullPage: false });
+
+    const [csvDl] = await Promise.all([
+      page.waitForEvent('download'),
+      page.click('#btn-export-stats-csv')
+    ]);
+    assert.equal(csvDl.suggestedFilename(), 'sounder-banner-activity.csv');
+    const csvContent = fs.readFileSync(await csvDl.path(), 'utf8');
+    assert.ok(csvContent.includes('pinecone-mail') && csvContent.includes('showcase_opens'), 'CSV export missing expected columns/rows');
+    console.log('   PASS: Dashboard category picker, Pack Tiers switching, file-backed Banner Activity & CSV export passed!');
 
     // 6) Strict Mobile Overflow & Top-Banner Audit across 360x800, 375x812, 390x844
     console.log('6) Auditing ALL 11 pages + 3 dashboard tabs across 360x800, 375x812 & 390x844 mobile viewports...');
@@ -476,5 +643,6 @@ async function runBrowserChecks() {
 }
 
 runStaticFileChecks();
+await runWorkerUnitTests();
 await runBrowserChecks();
-console.log('\nALL SOUNDER V4 EDITORIAL VERIFICATION TESTS PASSED!');
+console.log('\nALL SOUNDER V6 VERIFICATION TESTS PASSED!');

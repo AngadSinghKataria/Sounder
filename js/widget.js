@@ -59,6 +59,85 @@
     return fallback;
   }
 
+  function sanitizeCampaign(str) {
+    return String(str || '')
+      .toLowerCase()
+      .replace(/^https?:\/\//, '')
+      .replace(/[^a-z0-9._-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 64) || 'sounder-host';
+  }
+
+  function buildUtmUrl(rawUrl, { medium = 'banner', hostCampaign = '', companySlug = '', tier = 'subordinate_hog' } = {}) {
+    const safe = safeUrl(rawUrl, '');
+    if (!safe) return '#';
+    try {
+      const u = new URL(safe);
+      const campaign = sanitizeCampaign(hostCampaign || global.location.hostname || 'sounder-host');
+      const content = `${sanitizeCampaign(companySlug || 'partner')}_${tier || 'subordinate_hog'}`;
+      if (!u.searchParams.has('utm_source')) u.searchParams.set('utm_source', 'sounder');
+      if (!u.searchParams.has('utm_medium')) u.searchParams.set('utm_medium', medium);
+      if (!u.searchParams.has('utm_campaign')) u.searchParams.set('utm_campaign', campaign);
+      if (!u.searchParams.has('utm_content')) u.searchParams.set('utm_content', content);
+      return u.href;
+    } catch {
+      return safe;
+    }
+  }
+
+  let _analyticsConfigPromise = null;
+  let _resolvedAnalyticsEndpoint = null;
+
+  async function resolveAnalyticsEndpoint(explicitUrl) {
+    if (explicitUrl !== undefined && explicitUrl !== null) {
+      return String(explicitUrl).trim().replace(/\/+$/, '');
+    }
+    if (_resolvedAnalyticsEndpoint !== null) return _resolvedAnalyticsEndpoint;
+    if (!_analyticsConfigPromise) {
+      _analyticsConfigPromise = fetch(assetUrl('data/config.json'), { cache: 'no-cache' })
+        .then(r => (r.ok ? r.json() : {}))
+        .then(cfg => {
+          _resolvedAnalyticsEndpoint = String(cfg?.analyticsEndpoint || '').trim().replace(/\/+$/, '');
+          return _resolvedAnalyticsEndpoint;
+        })
+        .catch(() => {
+          _resolvedAnalyticsEndpoint = '';
+          return '';
+        });
+    }
+    return _analyticsConfigPromise;
+  }
+
+  function sendBeaconHit(endpoint, payload) {
+    const base = String(endpoint || '').trim().replace(/\/+$/, '');
+    if (!base) return false;
+    const hitUrl = `${base}/hit`;
+    const body = JSON.stringify({
+      event: payload.type,
+      company: payload.companySlug,
+      tier: payload.tier || 'subordinate_hog',
+      host: payload.hostCampaign || global.location.hostname || 'local'
+    });
+    try {
+      if (global.navigator && typeof global.navigator.sendBeacon === 'function') {
+        const blob = new Blob([body], { type: 'text/plain;charset=UTF-8' });
+        if (global.navigator.sendBeacon(hitUrl, blob)) return true;
+      }
+    } catch {}
+    try {
+      fetch(hitUrl, {
+        method: 'POST',
+        body,
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        keepalive: true,
+        mode: 'no-cors'
+      }).catch(() => {});
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   function matchWildcardPath(pattern, pathname) {
     const p = String(pattern || '').trim();
     if (!p) return false;
@@ -176,6 +255,10 @@
     try {
       global.dispatchEvent(new CustomEvent('sounder:interaction', { detail: payload }));
     } catch {}
+
+    if (payload.analyticsEndpoint) {
+      sendBeaconHit(payload.analyticsEndpoint, payload);
+    }
   }
 
   async function fetchActivePool() {
@@ -781,6 +864,11 @@
     let rotateTimer = null;
     let destroyed = false;
 
+    const hostCampaign = sanitizeCampaign(options.hostCampaign || global.location.hostname || 'sounder-host');
+    let analyticsEndpoint = options.analyticsEndpoint !== undefined ? String(options.analyticsEndpoint || '').trim().replace(/\/+$/, '') : '';
+    if (options.analyticsEndpoint === undefined && !options.silentStats) {
+      resolveAnalyticsEndpoint().then(ep => { analyticsEndpoint = ep; });
+    }
     const autoRotateEnabled = options.autoRotate !== false && pool.length > 1;
     const rawInterval = Number(options.rotateIntervalSec);
     const rotateMs = (Number.isFinite(rawInterval) && rawInterval > 0 ? rawInterval : DEFAULT_ROTATE_INTERVAL_SEC) * 1000;
@@ -883,6 +971,8 @@
           companySlug: currentCompany.slug || currentCompany.id,
           companyName: currentCompany.name,
           tier: options.forceTier || currentCompany.tier || 'subordinate_hog',
+          hostCampaign,
+          analyticsEndpoint,
           variant: 'A'
         });
       }
@@ -949,11 +1039,16 @@
         ? `<button type="button" class="sw-icon-btn sw-close" aria-label="Close Sounder banner" title="Close">✕</button>`
         : '';
 
+      const coSlug = co.slug || co.id;
+      const mainCtaHref = buildUtmUrl(co.url, { medium: 'banner', hostCampaign, companySlug: coSlug, tier });
+
       let drawerHtml = '';
       if (hasDrawer) {
         const offeringsHtml = offerings.length
-          ? offerings.map(o => `
-              <a class="sw-offering-card" href="${safeUrl(o.url, safeUrl(co.url))}" target="_blank" rel="noopener noreferrer" data-offering-title="${escapeHtml(o.title)}">
+          ? offerings.map(o => {
+              const offHref = buildUtmUrl(o.url || co.url, { medium: 'showcase', hostCampaign, companySlug: coSlug, tier });
+              return `
+              <a class="sw-offering-card" href="${escapeHtml(offHref)}" target="_blank" rel="noopener noreferrer" data-offering-title="${escapeHtml(o.title)}">
                 <div class="sw-off-top">
                   <span class="sw-off-tag">${escapeHtml(o.tag || 'Product')}</span>
                   <span class="sw-off-price">${escapeHtml(o.price || '')}</span>
@@ -961,36 +1056,40 @@
                 <div class="sw-off-title">${escapeHtml(o.title)}</div>
                 <div class="sw-off-sub">${escapeHtml(o.subtitle || '')}</div>
               </a>
-            `).join('')
+            `;
+            }).join('')
           : `<div style="font-size:13px;font-weight:700;color:#5A3E2D;">No products listed yet — add up to ${maxOfferings} offerings in your Sounder dashboard!</div>`;
 
         let adHtml = '';
         if (tier === 'matriarch' && adSlot) {
           if (adSlot.mode === 'sponsor' && (adSlot.sponsorName || adSlot.headline)) {
+            const sponsorHref = buildUtmUrl(adSlot.url || co.url, { medium: 'sponsor', hostCampaign, companySlug: coSlug, tier });
             adHtml = `
               <div class="sw-ad-box sponsor">
                 <div style="min-width:0;flex:1 1 200px;">
                   <span class="sw-ad-kicker">SPONSORED SPOT · ${escapeHtml(adSlot.sponsorName || 'PARTNER')}</span>
                   <div class="sw-ad-headline">${escapeHtml(adSlot.headline || 'Featured partner')}</div>
                 </div>
-                <a class="sw-cta sw-sponsor-link" href="${safeUrl(adSlot.url, safeUrl(co.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(adSlot.ctaLabel || 'Learn More')} →</a>
+                <a class="sw-cta sw-sponsor-link" href="${escapeHtml(sponsorHref)}" target="_blank" rel="noopener noreferrer">${escapeHtml(adSlot.ctaLabel || 'Learn More')} →</a>
               </div>
             `;
           } else {
+            const openAdHref = buildUtmUrl(adSlot.bookingUrl || adSlot.url || cfg.sponsorBarUrl || co.url, { medium: 'sponsor', hostCampaign, companySlug: coSlug, tier });
             adHtml = `
               <div class="sw-ad-box open">
                 <div style="min-width:0;flex:1 1 200px;">
                   <span class="sw-ad-kicker">OPEN AD SPOT · ${escapeHtml(adSlot.rate || '$99/mo')}</span>
                   <div class="sw-ad-headline">${escapeHtml(adSlot.headline || `Advertise here inside ${co.name}'s Matriarch showcase — host keeps 100%.`)}</div>
                 </div>
-                <a class="sw-cta sw-sponsor-link" href="${safeUrl(adSlot.bookingUrl || adSlot.url || cfg.sponsorBarUrl, safeUrl(co.url))}" target="_blank" rel="noopener noreferrer">${escapeHtml(adSlot.ctaLabel || 'Advertise Here')} →</a>
+                <a class="sw-cta sw-sponsor-link" href="${escapeHtml(openAdHref)}" target="_blank" rel="noopener noreferrer">${escapeHtml(adSlot.ctaLabel || 'Advertise Here')} →</a>
               </div>
             `;
           }
         }
 
-        const sponsorBarLink = tier === 'matriarch' && cfg.sponsorBarUrl
-          ? `<a class="sw-sponsor-link" href="${safeUrl(cfg.sponsorBarUrl)}" target="_blank" rel="noopener noreferrer">Sponsor this bar →</a>`
+        const sponsorBarHref = cfg.sponsorBarUrl ? buildUtmUrl(cfg.sponsorBarUrl, { medium: 'sponsor', hostCampaign, companySlug: coSlug, tier }) : '';
+        const sponsorBarLink = tier === 'matriarch' && sponsorBarHref
+          ? `<a class="sw-sponsor-link" href="${escapeHtml(sponsorBarHref)}" target="_blank" rel="noopener noreferrer">Sponsor this bar →</a>`
           : '';
 
         drawerHtml = `
@@ -1028,7 +1127,7 @@
           </div>
           <div class="sw-right">
             ${drawerBtnHtml}
-            <a class="sw-cta sw-main-cta" href="${safeUrl(co.url)}" target="_blank" rel="noopener noreferrer">${ctaText}</a>
+            <a class="sw-cta sw-main-cta" href="${escapeHtml(mainCtaHref)}" target="_blank" rel="noopener noreferrer">${ctaText}</a>
             ${arrowsHtml}
             ${closeBtnHtml}
           </div>
@@ -1039,11 +1138,13 @@
       if (!options.silentStats) {
         recordInteraction({
           type: 'impression',
-          companySlug: co.slug || co.id,
+          companySlug: coSlug,
           companyName: co.name,
           category: co.category || '',
           ownerHandle: co.ownerHandle || '',
           tier,
+          hostCampaign,
+          analyticsEndpoint,
           variant: taglineObj.variant
         });
       }
@@ -1061,12 +1162,14 @@
         mainCta.addEventListener('click', () => {
           recordInteraction({
             type: 'click',
-            companySlug: co.slug || co.id,
+            companySlug: coSlug,
             companyName: co.name,
             category: co.category || '',
             tier,
+            hostCampaign,
+            analyticsEndpoint,
             variant: taglineObj.variant,
-            target: co.url
+            target: mainCtaHref
           });
         });
       }
@@ -1075,9 +1178,11 @@
         card.addEventListener('click', () => {
           recordInteraction({
             type: 'offering_click',
-            companySlug: co.slug || co.id,
+            companySlug: coSlug,
             companyName: co.name,
             tier,
+            hostCampaign,
+            analyticsEndpoint,
             variant: taglineObj.variant,
             target: card.getAttribute('data-offering-title') || ''
           });
@@ -1088,9 +1193,11 @@
         link.addEventListener('click', () => {
           recordInteraction({
             type: 'sponsor_click',
-            companySlug: co.slug || co.id,
+            companySlug: coSlug,
             companyName: co.name,
             tier,
+            hostCampaign,
+            analyticsEndpoint,
             variant: taglineObj.variant,
             target: link.getAttribute('href') || ''
           });
@@ -1197,10 +1304,14 @@
     // If user chose categories that currently have 0 matches, gracefully fall back to full pack
     if (!filtered.length) filtered = allCompanies;
 
+    const resolvedAnalyticsUrl = await resolveAnalyticsEndpoint(opts.analyticsUrl);
+    if (mySeq !== _fixedMountSeq) return null;
+
     const pos = opts.position || hostCfg.position || 'top';
     const delayMs = Number(opts.delayMs ?? hostCfg.delayMs ?? 0);
     const scrollPx = Number(opts.scrollPx ?? hostCfg.scrollPx ?? 0);
     const rotateIntervalSec = Number(opts.rotateIntervalSec ?? hostCfg.rotateIntervalSec ?? DEFAULT_ROTATE_INTERVAL_SEC);
+    const hostCampaign = hostCompany?.slug || opts.company || global.location.hostname || 'sounder-host';
 
     const doMount = () => {
       if (mySeq !== _fixedMountSeq) return null;
@@ -1241,6 +1352,8 @@
         position: pos,
         theme: opts.theme || hostCfg.theme || 'auto',
         forceTier: opts.forceTier || null,
+        hostCampaign,
+        analyticsEndpoint: resolvedAnalyticsUrl,
         weightedInitial: true,
         autoRotate: opts.autoRotate !== false,
         rotateIntervalSec,
@@ -1310,6 +1423,7 @@
     BASE_URL,
     TIER_WEIGHTS,
     DEFAULT_ROTATE_INTERVAL_SEC,
+    buildUtmUrl,
     parseCategories,
     filterByCategories,
     pickWeighted,
@@ -1330,6 +1444,7 @@
       position: currentScriptEl.getAttribute('data-position') || '',
       theme: currentScriptEl.getAttribute('data-theme') || '',
       forceTier: currentScriptEl.getAttribute('data-force-tier') || '',
+      analyticsUrl: currentScriptEl.hasAttribute('data-analytics-url') ? currentScriptEl.getAttribute('data-analytics-url') : undefined,
       categories: currentScriptEl.hasAttribute('data-categories') ? currentScriptEl.getAttribute('data-categories') : undefined,
       rotateIntervalSec: currentScriptEl.getAttribute('data-rotate-interval') ? Number(currentScriptEl.getAttribute('data-rotate-interval')) : undefined,
       delayMs: currentScriptEl.getAttribute('data-delay-ms') ? Number(currentScriptEl.getAttribute('data-delay-ms')) : undefined,

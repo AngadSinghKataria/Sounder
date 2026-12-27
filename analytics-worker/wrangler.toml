@@ -1,0 +1,18 @@
+name = "sounder-analytics-worker"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "SOUNDER_DB"
+database_name = "sounder-analytics"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+[triggers]
+# Daily midnight UTC rollup & optional GitHub file commit (data/stats/summary.json & summary.csv)
+crons = ["0 0 * * *"]
+
+[vars]
+GITHUB_REPO = "AngadSinghKataria/Sounder"
+GITHUB_BRANCH = "main"
+RATE_LIMIT_PER_HOUR = "180"
+ALLOWED_ORIGINS = "*"

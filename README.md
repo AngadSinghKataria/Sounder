@@ -52,6 +52,14 @@ Engineered for zero-configuration GitHub Pages hosting at both `/Sounder/` proje
 
 ---
 
+## UTM Tracking & Optional Free Cloudflare Worker + D1 Analytics
+
+- **Automatic Outbound UTM Tagging**: `js/widget.js` automatically appends `utm_source=sounder`, `utm_medium=banner|showcase|sponsor`, `utm_campaign=<hostSlugOrDomain>`, and `utm_content=<companySlug>_<tier>` to every outbound partner link while preserving existing query parameters and URL hashes.
+- **File-Backed + Live Read-Back**: `dashboard.html` reads `data/stats/summary.json` out of the box (merged with current session events) — and switches automatically to live aggregated network stats when `"analyticsEndpoint"` is configured in `data/config.json` (or `data-analytics-url` on the embed `<script>`).
+- **Self-Owned $0 Cloudflare Worker + D1 Collector**: See [`analytics-worker/README.md`](./analytics-worker/README.md) for 5-minute free deployment (`POST /hit` secret-free `sendBeacon` collector with non-PII daily-salted hash rate limiting, `GET /stats.json`, `GET /stats.csv`, and a daily midnight cron that can commit rolled-up `data/stats/summary.json` and `data/stats/summary.csv` directly into your repository).
+
+---
+
 ## Local Preview & Verification
 
 ```bash

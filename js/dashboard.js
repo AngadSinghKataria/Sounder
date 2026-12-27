@@ -420,36 +420,52 @@
   }
 
   /* ================= Friendly Banner Activity Tab ================= */
-  function renderAnalytics() {
-    const stats = Store.getLocalStats();
+  let latestMergedStats = null;
+
+  async function renderAnalytics() {
+    const stats = await Store.loadNetworkStats(configData);
+    latestMergedStats = stats;
     const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
     const imps = stats.totals.impressions || 0;
     const clicks = stats.totals.clicks || 0;
     const ctr = imps > 0 ? `${((clicks / imps) * 100).toFixed(1)}%` : '0.0%';
 
-    setTxt('stat-impressions', imps);
-    setTxt('stat-clicks', clicks);
-    setTxt('stat-offerings', stats.totals.offeringClicks || 0);
-    setTxt('stat-sponsors', stats.totals.sponsorClicks || 0);
+    const entries = Object.entries(stats.byCompany || {})
+      .sort((a, b) => (b[1].impressions || 0) - (a[1].impressions || 0));
+
+    setTxt('stat-impressions', imps.toLocaleString());
+    setTxt('stat-clicks', clicks.toLocaleString());
+    setTxt('stat-drawers', (stats.totals.drawerOpens || 0).toLocaleString());
+    setTxt('stat-offerings', (stats.totals.offeringClicks || 0).toLocaleString());
+    setTxt('stat-sponsors', (stats.totals.sponsorClicks || 0).toLocaleString());
+    setTxt('stat-active-sites', entries.length.toLocaleString());
     setTxt('stat-ctr', ctr);
-    setTxt('stat-variants', `Headline A: ${stats.variants.A || 0} · B: ${stats.variants.B || 0} · C: ${stats.variants.C || 0}`);
+
+    const noteEl = document.getElementById('stat-source-note');
+    if (noteEl) {
+      noteEl.textContent = stats.source === 'live-network'
+        ? 'Showing live pack-wide numbers combined with your current browser activity.'
+        : 'Showing daily pack-wide totals combined with your current browser activity.';
+    }
 
     const tbody = document.getElementById('analytics-table-body');
     if (tbody) {
-      const entries = Object.entries(stats.byCompany || {});
       if (!entries.length) {
-        tbody.innerHTML = `<tr><td colspan="6" style="padding:14px;text-align:center;font-weight:700;color:var(--ink-muted);">No banner activity recorded in this browser yet. Visit the <a href="./demo-host.html">Live Demo</a> or click "Add Sample Activity" below!</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" style="padding:14px;text-align:center;font-weight:600;color:var(--ink-muted);">No banner activity recorded yet. Visit the <a href="./demo-host.html">Live Demo</a> or click "Add Sample Activity" above.</td></tr>`;
       } else {
         tbody.innerHTML = entries.map(([slug, r]) => {
           const rowCtr = r.impressions > 0 ? `${((r.clicks / r.impressions) * 100).toFixed(1)}%` : '0.0%';
+          const tierName = r.tier === 'matriarch' ? 'Matriarchs' : r.tier === 'dominant_hog' ? 'Dominant Hogs' : 'Subordinate Hog';
           return `
             <tr>
-              <td data-label="Business" style="font-weight:800;">${esc(r.name)}</td>
-              <td data-label="Tier">${esc(r.tier === 'matriarch' ? 'Matriarchs' : r.tier === 'dominant_hog' ? 'Dominant Hogs' : 'Subordinate Hog')}</td>
-              <td data-label="Views" style="font-weight:800;">${r.impressions}</td>
-              <td data-label="Clicks" style="font-weight:800;">${r.clicks}</td>
-              <td data-label="Products / Ads">${r.offeringClicks} / ${r.sponsorClicks}</td>
-              <td data-label="Click Rate" style="font-weight:800;">${rowCtr}</td>
+              <td data-label="Business" style="font-weight:700;">${esc(r.name || slug)}</td>
+              <td data-label="Tier">${esc(tierName)}</td>
+              <td data-label="Views" style="font-weight:700;">${(r.impressions || 0).toLocaleString()}</td>
+              <td data-label="Clicks" style="font-weight:700;">${(r.clicks || 0).toLocaleString()}</td>
+              <td data-label="Click Rate" style="font-weight:700;">${rowCtr}</td>
+              <td data-label="Showcase Opens">${(r.drawerOpens || 0).toLocaleString()}</td>
+              <td data-label="Products">${(r.offeringClicks || 0).toLocaleString()}</td>
+              <td data-label="Sponsors">${(r.sponsorClicks || 0).toLocaleString()}</td>
             </tr>
           `;
         }).join('');
@@ -588,13 +604,13 @@
       });
     });
 
-    document.getElementById('btn-export-stats-csv')?.addEventListener('click', () => Store.exportLocalStatsCsv());
-    document.getElementById('btn-clear-stats')?.addEventListener('click', () => {
+    document.getElementById('btn-export-stats-csv')?.addEventListener('click', () => Store.exportLocalStatsCsv(latestMergedStats));
+    document.getElementById('btn-clear-stats')?.addEventListener('click', async () => {
       Store.clearLocalStats();
-      renderAnalytics();
-      showToast('Cleared browser activity numbers.', 'info');
+      await renderAnalytics();
+      showToast('Reset your current browser session activity numbers.', 'info');
     });
-    document.getElementById('btn-sim-stats')?.addEventListener('click', () => {
+    document.getElementById('btn-sim-stats')?.addEventListener('click', async () => {
       const co = getSelectedCompany() || { slug: 'pinecone-mail', name: 'Pinecone Mail' };
       const variants = ['A', 'B', 'C'];
       for (let i = 0; i < 12; i++) {
@@ -602,10 +618,11 @@
       }
       Store.recordLocalEvent({ type: 'click', companySlug: co.slug, companyName: co.name, tier: currentUser.tier, variant: 'A' });
       Store.recordLocalEvent({ type: 'click', companySlug: co.slug, companyName: co.name, tier: currentUser.tier, variant: 'B' });
+      Store.recordLocalEvent({ type: 'drawer_open', companySlug: co.slug, companyName: co.name, tier: currentUser.tier, variant: 'A' });
       Store.recordLocalEvent({ type: 'offering_click', companySlug: co.slug, companyName: co.name, tier: currentUser.tier, variant: 'A', target: 'Email Template Pack' });
       Store.recordLocalEvent({ type: 'sponsor_click', companySlug: co.slug, companyName: co.name, tier: currentUser.tier, variant: 'A', target: 'Timber Cloud' });
-      renderAnalytics();
-      showToast('Added sample banner views & clicks so you can see how reporting looks!', 'success');
+      await renderAnalytics();
+      showToast('Added sample views, clicks & showcase opens to your report!', 'success');
     });
 
     document.getElementById('btn-logout')?.addEventListener('click', () => {

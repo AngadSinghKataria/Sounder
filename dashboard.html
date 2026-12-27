@@ -328,17 +328,21 @@
         <!-- TAB 3: Friendly Banner Activity -->
         <section class="tab-panel" data-panel="analytics">
           <div class="alert alert-info">
-            <strong>Privacy-First Activity Summary:</strong> Sounder never tracks visitors across the internet or drops invasive ad cookies. Numbers below reflect banner views and clicks observed right here in your browser session.
+            <strong>Privacy-First Activity Report:</strong> Every Sounder link automatically carries clean referral tags so you can spot Sounder visitors in your own website analytics, alongside the pack-wide counts below — with zero visitor cookies or personal tracking.
           </div>
 
-          <div class="grid-4" style="margin-bottom:20px;">
+          <div class="grid-3" style="margin-bottom:20px;">
             <div class="stat-card">
               <div class="stat-value" id="stat-impressions">0</div>
               <div class="stat-label">Banner Views</div>
             </div>
             <div class="stat-card">
               <div class="stat-value" id="stat-clicks">0</div>
-              <div class="stat-label">Button Clicks</div>
+              <div class="stat-label">Button Clicks (<span id="stat-ctr">0.0%</span>)</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value" id="stat-drawers">0</div>
+              <div class="stat-label">Showcase Opens</div>
             </div>
             <div class="stat-card">
               <div class="stat-value" id="stat-offerings">0</div>
@@ -348,18 +352,23 @@
               <div class="stat-value" id="stat-sponsors">0</div>
               <div class="stat-label">Sponsor Clicks</div>
             </div>
+            <div class="stat-card">
+              <div class="stat-value" id="stat-active-sites">0</div>
+              <div class="stat-label">Tracked Partner Sites</div>
+            </div>
           </div>
 
           <div class="comic-card">
-            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;">
               <div>
-                <h2 style="font-size:1.35rem;margin:0;">Session Activity by Business</h2>
-                <p class="form-help" style="margin:4px 0 0;">Click Rate: <strong id="stat-ctr">0.0%</strong> · <strong id="stat-variants">Headline A: 0 · B: 0 · C: 0</strong></p>
+                <span class="kicker">PACK ACTIVITY LEDGER</span>
+                <h2 style="font-size:1.4rem;margin:8px 0 4px;">Performance by Website</h2>
+                <p class="form-help" id="stat-source-note" style="margin:0;">Showing pack-wide totals combined with your current browser activity.</p>
               </div>
-              <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <div style="display:flex;flex-wrap:wrap;gap:10px;">
                 <button type="button" class="btn btn-sm btn-teal" id="btn-sim-stats">Add Sample Activity</button>
-                <button type="button" class="btn btn-sm btn-primary" id="btn-export-stats-csv">Download Spreadsheet (CSV)</button>
-                <button type="button" class="btn btn-sm btn-ghost" id="btn-clear-stats">Clear Numbers</button>
+                <button type="button" class="btn btn-sm btn-primary" id="btn-export-stats-csv">Download Report (CSV)</button>
+                <button type="button" class="btn btn-sm btn-ghost" id="btn-clear-stats">Reset Session</button>
               </div>
             </div>
 
@@ -371,8 +380,10 @@
                     <th style="padding:10px;text-align:left;">Tier</th>
                     <th style="padding:10px;text-align:right;">Views</th>
                     <th style="padding:10px;text-align:right;">Clicks</th>
-                    <th style="padding:10px;text-align:right;">Products / Ads</th>
                     <th style="padding:10px;text-align:right;">Click Rate</th>
+                    <th style="padding:10px;text-align:right;">Showcase Opens</th>
+                    <th style="padding:10px;text-align:right;">Products</th>
+                    <th style="padding:10px;text-align:right;">Sponsors</th>
                   </tr>
                 </thead>
                 <tbody id="analytics-table-body"></tbody>

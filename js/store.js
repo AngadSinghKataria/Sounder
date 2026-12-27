@@ -419,23 +419,99 @@
     return getLocalStats();
   }
 
-  function exportLocalStatsCsv() {
-    const stats = getLocalStats();
+  async function loadNetworkStats(config) {
+    const cfg = config || await loadConfig();
+    const endpoint = String(cfg?.analyticsEndpoint || '').trim().replace(/\/+$/, '');
+    const summaryUrl = String(cfg?.statsSummaryUrl || './data/stats/summary.json').trim();
+
+    let remoteSummary = null;
+    let source = 'pack-rollup';
+
+    if (endpoint) {
+      try {
+        const res = await fetch(`${endpoint}/stats.json`, { cache: 'no-cache' });
+        if (res.ok) {
+          remoteSummary = await res.json();
+          source = 'live-network';
+        }
+      } catch {}
+    }
+
+    if (!remoteSummary) {
+      try {
+        remoteSummary = await fetchJson(summaryUrl);
+        source = 'pack-rollup';
+      } catch {
+        remoteSummary = { totals: {}, byCompany: {} };
+      }
+    }
+
+    const local = getLocalStats();
+    const companies = await getAllActiveCompanies();
+    const nameBySlug = new Map(companies.map(c => [c.slug, { name: c.name, tier: c.tier }]));
+
+    const byCompany = {};
+    const addRow = (slug, srcRow) => {
+      if (!byCompany[slug]) {
+        const meta = nameBySlug.get(slug);
+        byCompany[slug] = {
+          name: srcRow.name || meta?.name || slug,
+          tier: srcRow.tier || meta?.tier || 'subordinate_hog',
+          impressions: 0,
+          clicks: 0,
+          drawerOpens: 0,
+          offeringClicks: 0,
+          sponsorClicks: 0
+        };
+      }
+      const target = byCompany[slug];
+      target.impressions += Number(srcRow.impressions) || 0;
+      target.clicks += Number(srcRow.clicks) || 0;
+      target.drawerOpens += Number(srcRow.drawerOpens ?? srcRow.drawer_opens) || 0;
+      target.offeringClicks += Number(srcRow.offeringClicks ?? srcRow.offering_clicks) || 0;
+      target.sponsorClicks += Number(srcRow.sponsorClicks ?? srcRow.sponsor_clicks) || 0;
+    };
+
+    for (const [slug, row] of Object.entries(remoteSummary.byCompany || {})) addRow(slug, row);
+    for (const [slug, row] of Object.entries(local.byCompany || {})) addRow(slug, row);
+
+    const totals = { impressions: 0, clicks: 0, drawerOpens: 0, offeringClicks: 0, sponsorClicks: 0, ctrPct: 0 };
+    for (const row of Object.values(byCompany)) {
+      row.ctrPct = row.impressions > 0 ? Number(((row.clicks / row.impressions) * 100).toFixed(2)) : 0;
+      totals.impressions += row.impressions;
+      totals.clicks += row.clicks;
+      totals.drawerOpens += row.drawerOpens;
+      totals.offeringClicks += row.offeringClicks;
+      totals.sponsorClicks += row.sponsorClicks;
+    }
+    totals.ctrPct = totals.impressions > 0 ? Number(((totals.clicks / totals.impressions) * 100).toFixed(2)) : 0;
+
+    return {
+      source,
+      generatedAt: remoteSummary.generatedAt || null,
+      totals,
+      variants: local.variants || { A: 0, B: 0, C: 0 },
+      byCompany
+    };
+  }
+
+  function exportLocalStatsCsv(mergedStats) {
+    const stats = mergedStats || getLocalStats();
     const rows = [
-      ['business_slug', 'business_name', 'tier', 'views', 'clicks', 'offering_clicks', 'sponsor_clicks', 'drawer_opens', 'click_rate_pct']
+      ['business_slug', 'business_name', 'tier', 'views', 'clicks', 'click_rate_pct', 'showcase_opens', 'product_clicks', 'sponsor_clicks']
     ];
-    for (const [slug, r] of Object.entries(stats.byCompany)) {
+    for (const [slug, r] of Object.entries(stats.byCompany || {})) {
       const ctr = r.impressions > 0 ? ((r.clicks / r.impressions) * 100).toFixed(2) : '0.00';
       rows.push([
         slug,
-        `"${String(r.name || '').replace(/"/g, '""')}"`,
+        `"${String(r.name || slug).replace(/"/g, '""')}"`,
         r.tier,
         r.impressions,
         r.clicks,
-        r.offeringClicks,
-        r.sponsorClicks,
-        r.drawerOpens,
-        ctr
+        ctr,
+        r.drawerOpens || 0,
+        r.offeringClicks || 0,
+        r.sponsorClicks || 0
       ]);
     }
     const csv = rows.map(r => r.join(',')).join('\n') + '\n';
@@ -469,6 +545,7 @@
     normalizeCompany,
     saveUserOverride,
     getLocalStats,
+    loadNetworkStats,
     recordLocalEvent,
     clearLocalStats,
     exportLocalStatsCsv,

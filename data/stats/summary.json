@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-27T00:00:00.000Z",
+  "totals": {
+    "impressions": 14820,
+    "clicks": 712,
+    "drawerOpens": 1184,
+    "offeringClicks": 389,
+    "sponsorClicks": 146,
+    "ctrPct": 4.8
+  },
+  "byCompany": {
+    "pinecone-mail": {
+      "tier": "matriarch",
+      "impressions": 2140,
+      "clicks": 118,
+      "drawerOpens": 246,
+      "offeringClicks": 84,
+      "sponsorClicks": 44,
+      "ctrPct": 5.51
+    },
+    "moss-and-pixel": {
+      "tier": "matriarch",
+      "impressions": 1985,
+      "clicks": 109,
+      "drawerOpens": 231,
+      "offeringClicks": 79,
+      "sponsorClicks": 38,
+      "ctrPct": 5.49
+    },
+    "acorn-ledger": {
+      "tier": "matriarch",
+      "impressions": 1820,
+      "clicks": 92,
+      "drawerOpens": 188,
+      "offeringClicks": 61,
+      "sponsorClicks": 26,
+      "ctrPct": 5.05
+    },
+    "truffle-fonts": {
+      "tier": "matriarch",
+      "impressions": 1690,
+      "clicks": 83,
+      "drawerOpens": 172,
+      "offeringClicks": 52,
+      "sponsorClicks": 21,
+      "ctrPct": 4.91
+    },
+    "bristle-guides": {
+      "tier": "matriarch",
+      "impressions": 1510,
+      "clicks": 71,
+      "drawerOpens": 141,
+      "offeringClicks": 36,
+      "sponsorClicks": 17,
+      "ctrPct": 4.7
+    },
+    "tusker-ci": {
+      "tier": "dominant_hog",
+      "impressions": 1120,
+      "clicks": 51,
+      "drawerOpens": 64,
+      "offeringClicks": 24,
+      "sponsorClicks": 0,
+      "ctrPct": 4.55
+    },
+    "bramble-forms": {
+      "tier": "dominant_hog",
+      "impressions": 1045,
+      "clicks": 48,
+      "drawerOpens": 55,
+      "offeringClicks": 21,
+      "sponsorClicks": 0,
+      "ctrPct": 4.59
+    },
+    "acorn-cron": {
+      "tier": "dominant_hog",
+      "impressions": 960,
+      "clicks": 41,
+      "drawerOpens": 44,
+      "offeringClicks": 16,
+      "sponsorClicks": 0,
+      "ctrPct": 4.27
+    },
+    "snout-ping": {
+      "tier": "dominant_hog",
+      "impressions": 890,
+      "clicks": 37,
+      "drawerOpens": 27,
+      "offeringClicks": 10,
+      "sponsorClicks": 0,
+      "ctrPct": 4.16
+    },
+    "acorn-boost": {
+      "tier": "dominant_hog",
+      "impressions": 810,
+      "clicks": 32,
+      "drawerOpens": 16,
+      "offeringClicks": 6,
+      "sponsorClicks": 0,
+      "ctrPct": 3.95
+    },
+    "snout-tidy": {
+      "tier": "subordinate_hog",
+      "impressions": 240,
+      "clicks": 9,
+      "drawerOpens": 0,
+      "offeringClicks": 0,
+      "sponsorClicks": 0,
+      "ctrPct": 3.75
+    },
+    "fern-notes": {
+      "tier": "subordinate_hog",
+      "impressions": 225,
+      "clicks": 8,
+      "drawerOpens": 0,
+      "offeringClicks": 0,
+      "sponsorClicks": 0,
+      "ctrPct": 3.56
+    },
+    "mudpie-sprites": {
+      "tier": "subordinate_hog",
+      "impressions": 205,
+      "clicks": 7,
+      "drawerOpens": 0,
+      "offeringClicks": 0,
+      "sponsorClicks": 0,
+      "ctrPct": 3.41
+    },
+    "mudpie-checkout": {
+      "tier": "subordinate_hog",
+      "impressions": 180,
+      "clicks": 6,
+      "drawerOpens": 0,
+      "offeringClicks": 0,
+      "sponsorClicks": 0,
+      "ctrPct": 3.33
+    }
+  }
+}

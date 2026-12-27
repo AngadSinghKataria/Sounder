@@ -12,6 +12,8 @@
     "matriarch": 3
   },
   "defaultRotateIntervalSec": 7,
+  "analyticsEndpoint": "",
+  "statsSummaryUrl": "./data/stats/summary.json",
   "tiers": {
     "subordinate_hog": {
       "id": "subordinate_hog",
