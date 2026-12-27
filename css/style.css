@@ -1531,6 +1531,126 @@ input[type="color"] {
   margin-bottom: 12px;
 }
 
+.business-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
+  gap: 16px;
+  margin-bottom: 22px;
+}
+
+.business-overview-card {
+  background: var(--ivory);
+  border: var(--rule-strong);
+  border-radius: 12px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: var(--paper-shadow);
+  min-width: 0;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.business-overview-card.active {
+  border: 2px solid var(--pine);
+  background: linear-gradient(180deg, #F3F8F4 0%, var(--ivory) 100%);
+}
+
+.business-overview-card.paused {
+  opacity: 0.72;
+}
+
+.biz-product-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.biz-product-tag {
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: var(--parchment);
+  color: var(--ink-muted);
+  border: var(--rule);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* Editorial Scoped Analytics & Responsive Charts */
+.analytics-scope-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.chart-card {
+  background: var(--ivory);
+  border: var(--rule);
+  border-radius: var(--radius-md);
+  box-shadow: var(--paper-shadow);
+  padding: 22px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px 14px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: var(--rule);
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.chart-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.chart-svg-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.chart-svg-wrap svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.chart-hover-readout {
+  margin-top: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--pine);
+  min-height: 1.3em;
+}
+
 /* Tactile 3D Category Selector Chips */
 .category-chip-grid {
   display: flex;

@@ -124,6 +124,21 @@ export async function buildAggregatedStats(db) {
     )
     .all();
 
+  const dailyQuery = await db
+    .prepare(
+      `SELECT day,
+              company_slug,
+              SUM(impressions) AS impressions,
+              SUM(clicks) AS clicks,
+              SUM(drawer_opens) AS drawer_opens,
+              SUM(offering_clicks) AS offering_clicks,
+              SUM(sponsor_clicks) AS sponsor_clicks
+         FROM daily_stats
+        GROUP BY day, company_slug
+        ORDER BY day ASC, company_slug ASC`
+    )
+    .all();
+
   const totals = {
     impressions: 0,
     clicks: 0,
@@ -163,11 +178,49 @@ export async function buildAggregatedStats(db) {
     ? Number(((totals.clicks / totals.impressions) * 100).toFixed(2))
     : 0;
 
+  // Build 14-day daily time-series (overall and per-company)
+  const dailyTotalsMap = new Map();
+  const dailyByCompany = {};
+  for (const row of dailyQuery?.results || []) {
+    const day = String(row.day || '');
+    if (!day) continue;
+    const entry = {
+      day,
+      impressions: Number(row.impressions) || 0,
+      clicks: Number(row.clicks) || 0,
+      drawerOpens: Number(row.drawer_opens) || 0,
+      offeringClicks: Number(row.offering_clicks) || 0,
+      sponsorClicks: Number(row.sponsor_clicks) || 0
+    };
+    if (!dailyByCompany[row.company_slug]) dailyByCompany[row.company_slug] = [];
+    dailyByCompany[row.company_slug].push(entry);
+
+    const agg = dailyTotalsMap.get(day) || { day, impressions: 0, clicks: 0, drawerOpens: 0, offeringClicks: 0, sponsorClicks: 0 };
+    agg.impressions += entry.impressions;
+    agg.clicks += entry.clicks;
+    agg.drawerOpens += entry.drawerOpens;
+    agg.offeringClicks += entry.offeringClicks;
+    agg.sponsorClicks += entry.sponsorClicks;
+    dailyTotalsMap.set(day, agg);
+  }
+
+  const daily = Array.from(dailyTotalsMap.values())
+    .sort((a, b) => a.day.localeCompare(b.day))
+    .slice(-14);
+
+  for (const slug of Object.keys(dailyByCompany)) {
+    dailyByCompany[slug] = dailyByCompany[slug]
+      .sort((a, b) => a.day.localeCompare(b.day))
+      .slice(-14);
+  }
+
   return {
     schemaVersion: 1,
     generatedAt: new Date().toISOString(),
     totals,
-    byCompany
+    byCompany,
+    daily,
+    dailyByCompany
   };
 }
 

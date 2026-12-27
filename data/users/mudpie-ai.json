@@ -29,7 +29,22 @@
       "perk": "",
       "ctaLabel": "Visit",
       "badgeText": "",
-      "offerings": [],
+      "offerings": [
+        {
+          "title": "Woodland Critter Stickers",
+          "subtitle": "60 expressive animated characters",
+          "price": "$16 once",
+          "url": "https://mudpiesprites.demo/critters",
+          "tag": "Product"
+        },
+        {
+          "title": "Custom Icon Commission",
+          "subtitle": "Hand-drawn mascot avatar set",
+          "price": "$85 once",
+          "url": "https://mudpiesprites.demo/custom",
+          "tag": "Service"
+        }
+      ],
       "adSlot": {
         "mode": "open",
         "sponsorName": "",
@@ -71,7 +86,22 @@
       "perk": "",
       "ctaLabel": "Visit",
       "badgeText": "",
-      "offerings": [],
+      "offerings": [
+        {
+          "title": "Creator Tip Jar Link",
+          "subtitle": "Accept coffee tips in 30 seconds",
+          "price": "Free",
+          "url": "https://mudpietips.demo/jar",
+          "tag": "Product"
+        },
+        {
+          "title": "Digital Download Shop",
+          "subtitle": "Sell prints, guides & art packs",
+          "price": "$10/mo",
+          "url": "https://mudpietips.demo/shop",
+          "tag": "Product"
+        }
+      ],
       "adSlot": {
         "mode": "open",
         "sponsorName": "",

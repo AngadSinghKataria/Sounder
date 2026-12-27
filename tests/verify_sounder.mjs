@@ -184,6 +184,19 @@ async function runWorkerUnitTests() {
           return { success: true };
         },
         async all() {
+          if (sql.includes('GROUP BY day, company_slug')) {
+            return {
+              results: [...dailyStats.values()].map(row => ({
+                day: row.day,
+                company_slug: row.company_slug,
+                impressions: row.impressions,
+                clicks: row.clicks,
+                drawer_opens: row.drawer_opens,
+                offering_clicks: row.offering_clicks,
+                sponsor_clicks: row.sponsor_clicks
+              }))
+            };
+          }
           const grouped = new Map();
           for (const row of dailyStats.values()) {
             const g = grouped.get(row.company_slug) || {
@@ -250,6 +263,8 @@ async function runWorkerUnitTests() {
   assert.equal(stats.byCompany['pinecone-mail'].offeringClicks, 1);
   assert.equal(stats.byCompany['pinecone-mail'].sponsorClicks, 1);
   assert.equal(stats.byCompany['pinecone-mail'].ctrPct, 100);
+  assert.ok(Array.isArray(stats.daily) && stats.daily.length === 1 && stats.daily[0].impressions === 1, 'Worker /stats.json must include daily time-series');
+  assert.ok(Array.isArray(stats.dailyByCompany['pinecone-mail']) && stats.dailyByCompany['pinecone-mail'].length === 1, 'Worker /stats.json must include dailyByCompany');
 
   // GET /stats.csv
   const csvRes = await analyticsWorker.fetch(new Request('https://analytics.sounder.test/stats.csv'), env);
@@ -575,26 +590,188 @@ async function runBrowserChecks() {
       await assertCleanVisibleCopy(page, `dashboard.html [tab=${tab}]`);
     }
 
-    // Verify 3. Banner Activity renders file-backed summary stats + CSV export + v6 screenshot
+    // Verify 3. Banner Activity: Account Overview exact sum, Individual Business scope, Pack Network scope, SVG graphs & CSV export
     await page.click('.tab-btn[data-tab="analytics"]');
     await page.waitForTimeout(300);
-    const statImps = await page.locator('#stat-impressions').textContent();
-    const statDrawers = await page.locator('#stat-drawers').textContent();
-    assert.ok(Number(statImps.replace(/,/g, '')) >= 14820, `Expected seeded summary impressions >= 14820, got ${statImps}`);
-    assert.ok(Number(statDrawers.replace(/,/g, '')) >= 1184, `Expected seeded showcase opens >= 1184, got ${statDrawers}`);
 
-    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-    await page.waitForTimeout(150);
-    await page.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v6-analytics.png'), fullPage: false });
+    // 1) Default Account Overview sums strictly founder's 3 websites
+    const accountImps = Number((await page.locator('#stat-impressions').textContent()).replace(/,/g, ''));
+    const accountRowSum = await page.evaluate(() => {
+      const cells = [...document.querySelectorAll('#analytics-table-body td[data-label="Views"]')];
+      return cells.reduce((sum, td) => sum + Number(td.textContent.replace(/,/g, '')), 0);
+    });
+    assert.equal(accountImps, accountRowSum, `Account Overview views (${accountImps}) must exactly equal sum of user's businesses (${accountRowSum})`);
+    assert.equal(Number(await page.locator('#stat-active-sites').textContent()), 3, 'Account Overview should cover founder’s 3 websites');
+
+    // Verify all 3 data-driven SVG charts rendered cleanly
+    const svgCounts = await page.evaluate(() => ({
+      trend: document.querySelectorAll('#chart-daily-trend svg polyline, #chart-daily-trend svg circle').length,
+      compare: document.querySelectorAll('#chart-biz-compare svg rect').length,
+      mix: document.querySelectorAll('#chart-interactions svg rect').length
+    }));
+    assert.ok(svgCounts.trend >= 14 && svgCounts.compare >= 6 && svgCounts.mix >= 8, `Expected non-empty data-driven SVG charts: ${JSON.stringify(svgCounts)}`);
+
+    // Capture v7 analytics graphs screenshot in Account Overview
+    await page.evaluate(() => {
+      const el = document.querySelector('[data-panel="analytics"]');
+      if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 76, behavior: 'instant' });
+    });
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v7-analytics-graphs.png'), fullPage: false });
+
+    // 2) Switch to Individual Business ("pinecone-mail") and verify scoped KPI + CSV download
+    await page.click('[data-analytics-scope="company:pinecone-mail"]');
+    await page.waitForTimeout(200);
+    const pineconeImps = Number((await page.locator('#stat-impressions').textContent()).replace(/,/g, ''));
+    assert.ok(pineconeImps >= 2140 && pineconeImps < accountImps, `Individual business views (${pineconeImps}) should be less than Account total (${accountImps})`);
 
     const [csvDl] = await Promise.all([
       page.waitForEvent('download'),
       page.click('#btn-export-stats-csv')
     ]);
-    assert.equal(csvDl.suggestedFilename(), 'sounder-banner-activity.csv');
+    assert.equal(csvDl.suggestedFilename(), 'sounder-pinecone-mail-activity.csv');
     const csvContent = fs.readFileSync(await csvDl.path(), 'utf8');
-    assert.ok(csvContent.includes('pinecone-mail') && csvContent.includes('showcase_opens'), 'CSV export missing expected columns/rows');
-    console.log('   PASS: Dashboard category picker, Pack Tiers switching, file-backed Banner Activity & CSV export passed!');
+    assert.ok(csvContent.includes('pinecone-mail') && csvContent.includes('showcase_opens') && !csvContent.includes('acorn-ledger'), 'Individual CSV export should contain only pinecone-mail');
+
+    // 3) Switch to Pack Network and verify pack-wide total >= 14,820
+    await page.click('[data-analytics-scope="network"]');
+    await page.waitForTimeout(200);
+    const packImps = Number((await page.locator('#stat-impressions').textContent()).replace(/,/g, ''));
+    assert.ok(packImps >= 14820, `Pack Network views (${packImps}) should be >= 14820`);
+    await page.click('[data-analytics-scope="account"]');
+    await page.waitForTimeout(150);
+
+    // 5b) Existing user multi-business + unique product isolation test + v7 screenshot
+    console.log('5b) Verifying existing user adding new business with unique products + isolation across Dashboard, Showcase Drawer & Directory...');
+    await page.click('.tab-btn[data-tab="companies"]');
+    await page.waitForTimeout(150);
+    // Switch founder back to matriarch so all 4 products show in showcase drawer
+    await page.click('.tab-btn[data-tab="billing"]');
+    await page.click('[data-preview-tier="matriarch"]');
+    await page.click('.tab-btn[data-tab="companies"]');
+    await page.waitForTimeout(150);
+
+    await page.click('#btn-add-company-inline');
+    await page.waitForTimeout(150);
+    await page.fill('#co-name', 'Cedar Roast Coffee');
+    await page.fill('#co-url', 'https://cedarroast.demo');
+    await page.fill('#co-tagline-a', 'Small-batch woodland coffee roasted every Tuesday.');
+    await page.click('#btn-add-offering');
+    await page.waitForTimeout(120);
+    await page.fill('#offerings-list .offering-editor-row:nth-child(1) .off-title', 'Whole Bean Sampler');
+    await page.fill('#offerings-list .offering-editor-row:nth-child(1) .off-price', '$22 box');
+    await page.click('#btn-add-offering');
+    await page.waitForTimeout(120);
+    await page.fill('#offerings-list .offering-editor-row:nth-child(2) .off-title', 'Pour-Over Mug');
+    await page.fill('#offerings-list .offering-editor-row:nth-child(2) .off-price', '$28 once');
+    await page.click('#company-edit-form button[type="submit"]');
+    await page.waitForTimeout(200);
+
+    // Reorder item #2 ("Pour-Over Mug") to top via ↑ button
+    await page.click('#offerings-list .offering-editor-row:nth-child(2) .off-move-up');
+    await page.waitForTimeout(200);
+
+    // Verify overview grid shows all 4 businesses with strictly isolated product tags
+    const bizOverview = await page.evaluate(() => {
+      return [...document.querySelectorAll('#business-overview-grid .business-overview-card')].map(card => ({
+        text: card.innerText
+      }));
+    });
+    assert.equal(bizOverview.length, 4, `Expected 4 businesses on founder account, got ${bizOverview.length}`);
+    const cedarCard = bizOverview.find(c => c.text.includes('Cedar Roast Coffee'));
+    const pineconeCard = bizOverview.find(c => c.text.includes('Pinecone Mail'));
+    assert.ok(cedarCard.text.includes('Pour-Over Mug') && cedarCard.text.includes('Whole Bean Sampler') && !cedarCard.text.includes('Instant Email Delivery'));
+    assert.ok(pineconeCard.text.includes('Instant Email Delivery') && !pineconeCard.text.includes('Whole Bean Sampler'));
+
+    // Capture v7 screenshot showing multiple businesses + unique product catalogs
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v7-multi-business-products.png'), fullPage: false });
+
+    // Verify Shadow DOM showcase drawer for Cedar Roast Coffee displays ONLY its own products (and in reordered order!)
+    const cedarDrawerTitles = await page.evaluate(() => {
+      const sr = document.querySelector('#dash-own-card-preview .sounder-widget-host')?.shadowRoot;
+      return [...(sr?.querySelectorAll('.sw-off-title') || [])].map(el => el.textContent.trim());
+    });
+    assert.deepEqual(cedarDrawerTitles, ['Pour-Over Mug', 'Whole Bean Sampler']);
+
+    // Verify newly added business ("Cedar Roast Coffee") appears in Analytics scope bar & updates Account Overview when sample activity is added
+    await page.click('.tab-btn[data-tab="analytics"]');
+    await page.waitForTimeout(200);
+    await page.click('[data-analytics-scope="company:cedar-roast-coffee"]');
+    await page.waitForTimeout(150);
+    assert.equal(Number((await page.locator('#stat-impressions').textContent()).replace(/,/g, '')), 0, 'Brand-new business starts at 0 views');
+    await page.click('#btn-sim-stats');
+    await page.waitForTimeout(200);
+    assert.equal(Number((await page.locator('#stat-impressions').textContent()).replace(/,/g, '')), 12, 'Sample activity should add +12 views to Cedar Roast Coffee');
+    await page.click('[data-analytics-scope="account"]');
+    await page.waitForTimeout(150);
+    assert.equal(Number(await page.locator('#stat-active-sites').textContent()), 4, 'Account Overview should now include all 4 businesses');
+
+    // Verify directory.html reflects Cedar Roast Coffee's unique products strictly isolated from Pinecone Mail
+    await page.goto(rootBase + 'directory.html', { waitUntil: 'networkidle' });
+    await page.waitForTimeout(200);
+    const dirIsolation = await page.evaluate(() => ({
+      cedar: document.getElementById('cedar-roast-coffee')?.innerText || '',
+      pinecone: document.getElementById('pinecone-mail')?.innerText || ''
+    }));
+    assert.ok(dirIsolation.cedar.includes('Pour-Over Mug') && dirIsolation.cedar.includes('Whole Bean Sampler') && !dirIsolation.cedar.includes('Instant Email Delivery'));
+    assert.ok(dirIsolation.pinecone.includes('Instant Email Delivery') && !dirIsolation.pinecone.includes('Pour-Over Mug'));
+
+    // 5c) Brand-new signed-up user adding 2 businesses each with distinct products
+    console.log('5c) Verifying brand-new signed-up user adding 2 businesses with distinct isolated products...');
+    const regCtx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+    const regPage = await regCtx.newPage();
+    await regPage.goto(rootBase + 'register.html', { waitUntil: 'networkidle' });
+    await regPage.fill('#reg-name', 'Maple Craft');
+    await regPage.fill('#reg-handle', 'maple-craft');
+    await regPage.fill('#reg-email', 'maple@craft.demo');
+    await regPage.fill('#reg-password', 'woodland-pass-7');
+    await regPage.selectOption('#reg-tier', 'dominant_hog');
+    await regPage.fill('#reg-co-name', 'Maple Candles');
+    await regPage.fill('#reg-co-url', 'https://maplecandles.demo');
+    await regPage.fill('#reg-co-tagline', 'Hand-poured soy candles scented like evergreen trails.');
+    await Promise.all([regPage.waitForURL('**/dashboard.html'), regPage.click('#register-form button[type="submit"]')]);
+    await regPage.waitForSelector('#dash-main:not([hidden])');
+
+    // Add unique product to Business #1 (Maple Candles)
+    await regPage.click('#btn-add-offering');
+    await regPage.waitForTimeout(120);
+    await regPage.fill('#offerings-list .offering-editor-row:nth-child(1) .off-title', 'Pinewood Soy Candle');
+    await regPage.fill('#offerings-list .offering-editor-row:nth-child(1) .off-price', '$24 jar');
+    await regPage.click('#company-edit-form button[type="submit"]');
+    await regPage.waitForTimeout(180);
+
+    // Add Business #2 (Maple Ceramics) with its own distinct product
+    await regPage.click('#btn-add-company-inline');
+    await regPage.waitForTimeout(150);
+    await regPage.fill('#co-name', 'Maple Ceramics');
+    await regPage.fill('#co-url', 'https://mapleceramics.demo');
+    await regPage.fill('#co-tagline-a', 'Wheel-thrown stoneware mugs and woodland teapots.');
+    await regPage.click('#btn-add-offering');
+    await regPage.waitForTimeout(120);
+    await regPage.fill('#offerings-list .offering-editor-row:nth-child(1) .off-title', 'Stoneware Teapot');
+    await regPage.fill('#offerings-list .offering-editor-row:nth-child(1) .off-price', '$54 piece');
+    await regPage.click('#company-edit-form button[type="submit"]');
+    await regPage.waitForTimeout(180);
+
+    // Assert strict isolation in Showcase Drawer & Directory
+    const ceramicDrawer = await regPage.evaluate(() => {
+      const sr = document.querySelector('#dash-own-card-preview .sounder-widget-host')?.shadowRoot;
+      return [...(sr?.querySelectorAll('.sw-off-title') || [])].map(el => el.textContent.trim());
+    });
+    assert.deepEqual(ceramicDrawer, ['Stoneware Teapot']);
+
+    await regPage.goto(rootBase + 'directory.html', { waitUntil: 'networkidle' });
+    await regPage.waitForTimeout(200);
+    const newDir = await regPage.evaluate(() => ({
+      candles: document.getElementById('maple-candles')?.innerText || '',
+      ceramics: document.getElementById('maple-ceramics')?.innerText || ''
+    }));
+    assert.ok(newDir.candles.includes('Pinewood Soy Candle') && !newDir.candles.includes('Stoneware Teapot'));
+    assert.ok(newDir.ceramics.includes('Stoneware Teapot') && !newDir.ceramics.includes('Pinewood Soy Candle'));
+    await regCtx.close();
+    console.log('   PASS: Existing & newly signed-up multi-business product isolation verified across Dashboard, Drawer & Directory!');
 
     // 6) Strict Mobile Overflow & Top-Banner Audit across 360x800, 375x812, 390x844
     console.log('6) Auditing ALL 11 pages + 3 dashboard tabs across 360x800, 375x812 & 390x844 mobile viewports...');

@@ -29,7 +29,22 @@
       "perk": "",
       "ctaLabel": "Visit",
       "badgeText": "",
-      "offerings": [],
+      "offerings": [
+        {
+          "title": "One-Click Text Cleaner",
+          "subtitle": "Fix spacing, quotes & messy copy-paste",
+          "price": "Free",
+          "url": "https://snouttidy.demo/cleaner",
+          "tag": "Product"
+        },
+        {
+          "title": "Spreadsheet Column Tidy",
+          "subtitle": "Clean CSV lists right in your browser",
+          "price": "$12 once",
+          "url": "https://snouttidy.demo/tables",
+          "tag": "Product"
+        }
+      ],
       "adSlot": {
         "mode": "open",
         "sponsorName": "",

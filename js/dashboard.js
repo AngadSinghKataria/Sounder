@@ -75,34 +75,76 @@
   }
 
   function renderCompanyPills() {
+    const grid = document.getElementById('business-overview-grid');
     const wrap = document.getElementById('company-pills');
-    if (!wrap) return;
     if (!currentUser.companies.length) {
-      wrap.innerHTML = `<span class="form-help">No websites yet — click "+ Add Website / Business" to create your first listing!</span>`;
+      if (grid) {
+        grid.innerHTML = `<div class="comic-card" style="grid-column:1/-1;text-align:center;"><h3>No websites added yet</h3><p class="form-help">Click <strong>+ Add Another Website</strong> above to add your first business and its unique products.</p></div>`;
+      }
+      if (wrap) wrap.innerHTML = '';
       return;
     }
     const active = getSelectedCompany();
     selectedCompanyId = active ? active.id : null;
 
-    wrap.innerHTML = currentUser.companies.map(co => `
-      <button type="button"
-        class="company-pill-btn ${co.id === selectedCompanyId ? 'active' : ''} ${co.status === 'paused' ? 'paused' : ''}"
-        data-company-id="${esc(co.id)}">
-        <img src="./assets/img/${esc(co.logo || 'boar.svg')}" alt="" width="20" height="20" />
-        <span>${esc(co.name)}</span>
-        ${co.status === 'paused' ? '<small>(Paused)</small>' : ''}
-      </button>
-    `).join('');
+    if (grid) {
+      grid.innerHTML = currentUser.companies.map(co => {
+        const isSelected = co.id === selectedCompanyId;
+        const offerings = Array.isArray(co.offerings) ? co.offerings : [];
+        const tagsHtml = offerings.length
+          ? offerings.slice(0, 4).map(o => `<span class="biz-product-tag">${esc(o.title)}</span>`).join('') +
+            (offerings.length > 4 ? `<span class="biz-product-tag">+${offerings.length - 4} more</span>` : '')
+          : `<span class="form-help" style="margin:0;">No products added yet — click Edit to add items</span>`;
 
-    wrap.querySelectorAll('.company-pill-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        selectedCompanyId = btn.getAttribute('data-company-id');
-        renderCompanyPills();
-        populateCompanyForm();
-        renderCategoryPicker();
-        renderLivePreviewAndEmbed();
+        return `
+          <article class="business-overview-card ${isSelected ? 'active' : ''} ${co.status === 'paused' ? 'paused' : ''}" data-biz-card="${esc(co.id)}">
+            <div>
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+                <span class="company-logo-box" style="width:40px;height:40px;">
+                  <img src="./assets/img/${esc(co.logo || 'boar.svg')}" alt="" width="24" height="24" />
+                </span>
+                <div style="min-width:0;flex:1;">
+                  <strong style="display:block;font-family:var(--font-display);font-size:1.1rem;line-height:1.15;">${esc(co.name)}</strong>
+                  <span style="font-size:0.78rem;color:var(--ink-soft);">${esc(co.category)} · ${co.status === 'paused' ? 'Paused' : 'Live'}</span>
+                </div>
+              </div>
+              <div style="font-size:0.78rem;font-weight:700;color:var(--pine);margin-bottom:6px;">
+                ${offerings.length} unique product${offerings.length === 1 ? '' : 's'} / service${offerings.length === 1 ? '' : 's'}
+              </div>
+              <div class="biz-product-tags">${tagsHtml}</div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid rgba(31,27,22,0.12);">
+              <span style="font-size:0.78rem;color:var(--ink-soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(co.url.replace(/^https?:\/\//, ''))}</span>
+              <button type="button" class="btn btn-sm ${isSelected ? 'btn-primary' : 'btn-ghost'} btn-select-biz" data-company-id="${esc(co.id)}">
+                ${isSelected ? 'Editing ✓' : 'Edit & Products'}
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.btn-select-biz').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectedCompanyId = btn.getAttribute('data-company-id');
+          renderCompanyPills();
+          populateCompanyForm();
+          renderCategoryPicker();
+          renderLivePreviewAndEmbed();
+        });
       });
-    });
+    }
+
+    if (wrap) {
+      wrap.innerHTML = currentUser.companies.map(co => `
+        <button type="button"
+          class="company-pill-btn ${co.id === selectedCompanyId ? 'active' : ''} ${co.status === 'paused' ? 'paused' : ''}"
+          data-company-id="${esc(co.id)}">
+          <img src="./assets/img/${esc(co.logo || 'boar.svg')}" alt="" width="20" height="20" />
+          <span>${esc(co.name)}</span>
+          ${co.status === 'paused' ? '<small>(Paused)</small>' : ''}
+        </button>
+      `).join('');
+    }
   }
 
   /* ================= Interactive Category Picker & Live Snippet Updater ================= */
@@ -175,16 +217,21 @@
     const container = document.getElementById('offerings-list');
     if (!container) return;
     const offerings = Array.isArray(co.offerings) ? co.offerings : [];
-    const maxAllowed = currentUser.tier === 'matriarch' ? 4 : (currentUser.tier === 'dominant_hog' ? 3 : 4);
+    const headingEl = document.getElementById('offerings-heading');
+    if (headingEl) {
+      headingEl.textContent = `Products & Services for ${co.name} (${offerings.length} item${offerings.length === 1 ? '' : 's'})`;
+    }
+
+    const maxShown = currentUser.tier === 'matriarch' ? 4 : (currentUser.tier === 'dominant_hog' ? 3 : 0);
     const tierHint = currentUser.tier === 'subordinate_hog'
-      ? 'Free Subordinate Hog banners keep things slim without a pop-down drawer, but your products still appear in the Pack Directory and unlock automatically if you upgrade.'
-      : `Visitors can hover or tap your banner to browse up to ${maxAllowed} Products & Services.`;
+      ? 'Subordinate Hog banners stay slim without a pop-down drawer, but every product you save here appears in the Pack Directory and showcases automatically if you switch to Dominant Hogs (top 3) or Matriarchs (top 4).'
+      : `Your top ${maxShown} products appear inside ${co.name}’s hover/tap Showcase Drawer — use the ↑ and ↓ buttons to choose which items appear first.`;
 
     const hintEl = document.getElementById('offerings-tier-hint');
     if (hintEl) hintEl.textContent = tierHint;
 
     if (!offerings.length) {
-      container.innerHTML = `<p class="form-help">No products or services added yet. Click "+ Add Product / Service" to showcase up to 4 items.</p>`;
+      container.innerHTML = `<p class="form-help">No products or services added for <strong>${esc(co.name)}</strong> yet. Click <strong>+ Add Product / Service</strong> to create its own unique product catalog.</p>`;
       return;
     }
 
@@ -197,7 +244,7 @@
           </div>
           <div class="form-field">
             <label>Price or Offer</label>
-            <input type="text" class="off-price" value="${esc(o.price)}" placeholder="e.g. $19/mo or Free" />
+            <input type="text" class="off-price" value="${esc(o.price)}" placeholder="e.g. $15/mo or Free" />
           </div>
           <div class="form-field">
             <label>Short Benefit</label>
@@ -208,23 +255,53 @@
             <input type="url" class="off-url" value="${esc(o.url)}" placeholder="https://..." />
           </div>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:4px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-top:4px;">
           <select class="off-tag" style="max-width:170px;">
             <option value="Product" ${o.tag === 'Product' ? 'selected' : ''}>Product</option>
             <option value="Service" ${o.tag === 'Service' ? 'selected' : ''}>Service</option>
             <option value="Feature" ${o.tag === 'Feature' ? 'selected' : ''}>Feature</option>
             <option value="Deal" ${o.tag === 'Deal' ? 'selected' : ''}>Deal</option>
           </select>
-          <button type="button" class="btn btn-sm btn-coral off-remove" data-idx="${idx}">Remove</button>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            <button type="button" class="btn btn-sm btn-ghost off-move-up" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''} aria-label="Move item up">↑</button>
+            <button type="button" class="btn btn-sm btn-ghost off-move-down" data-idx="${idx}" ${idx === offerings.length - 1 ? 'disabled' : ''} aria-label="Move item down">↓</button>
+            <button type="button" class="btn btn-sm btn-coral off-remove" data-idx="${idx}">Remove</button>
+          </div>
         </div>
       </div>
     `).join('');
 
-    container.querySelectorAll('.off-remove').forEach(btn => {
-      btn.addEventListener('click', () => {
+    container.querySelectorAll('.off-move-up').forEach(btn => {
+      btn.addEventListener('click', async () => {
         const i = Number(btn.getAttribute('data-idx'));
-        co.offerings.splice(i, 1);
-        renderOfferingsRows(co);
+        const synced = syncFormFieldsIntoCompany();
+        if (!synced) return;
+        if (i > 0 && i < synced.offerings.length) {
+          [synced.offerings[i - 1], synced.offerings[i]] = [synced.offerings[i], synced.offerings[i - 1]];
+          await persistUser(`Reordered products for "${synced.name}".`);
+        }
+      });
+    });
+
+    container.querySelectorAll('.off-move-down').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const i = Number(btn.getAttribute('data-idx'));
+        const synced = syncFormFieldsIntoCompany();
+        if (!synced) return;
+        if (i >= 0 && i < synced.offerings.length - 1) {
+          [synced.offerings[i], synced.offerings[i + 1]] = [synced.offerings[i + 1], synced.offerings[i]];
+          await persistUser(`Reordered products for "${synced.name}".`);
+        }
+      });
+    });
+
+    container.querySelectorAll('.off-remove').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const i = Number(btn.getAttribute('data-idx'));
+        const synced = syncFormFieldsIntoCompany();
+        if (!synced) return;
+        synced.offerings.splice(i, 1);
+        await persistUser(`Removed product from "${synced.name}".`);
       });
     });
   }
@@ -294,13 +371,12 @@
         tag: row.querySelector('.off-tag')?.value || 'Product'
       });
     });
-    return out.slice(0, 4);
+    return out.slice(0, 12);
   }
 
-  async function saveCompanyForm(e) {
-    if (e) e.preventDefault();
+  function syncFormFieldsIntoCompany() {
     const co = getSelectedCompany();
-    if (!co) return;
+    if (!co) return null;
 
     const getVal = id => (document.getElementById(id)?.value || '').trim();
     const taglines = [getVal('co-tagline-a'), getVal('co-tagline-b'), getVal('co-tagline-c')].filter(Boolean);
@@ -344,6 +420,13 @@
     const idx = currentUser.companies.findIndex(c => c.id === co.id);
     if (idx >= 0) currentUser.companies[idx] = updated;
     selectedCompanyId = updated.id;
+    return updated;
+  }
+
+  async function saveCompanyForm(e) {
+    if (e) e.preventDefault();
+    const updated = syncFormFieldsIntoCompany();
+    if (!updated) return;
     await persistUser(`Saved updates for "${updated.name}"! Your website snippet and live preview are up to date.`);
   }
 
@@ -419,39 +502,250 @@
     });
   }
 
-  /* ================= Friendly Banner Activity Tab ================= */
-  let latestMergedStats = null;
+  /* ================= Account-Level & Individual Business Analytics + Visual Charts ================= */
+  let latestScopedStats = null;
+  let activeAnalyticsScope = 'account';
+
+  function formatShortDate(isoDay) {
+    const parts = String(isoDay || '').split('-');
+    if (parts.length !== 3) return isoDay;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const m = months[Number(parts[1]) - 1] || parts[1];
+    return `${m} ${Number(parts[2])}`;
+  }
+
+  function renderDailyTrendChart(daily) {
+    const mount = document.getElementById('chart-daily-trend');
+    const readout = document.getElementById('chart-trend-readout');
+    if (!mount) return;
+    const series = Array.isArray(daily) ? daily : [];
+    if (!series.length) {
+      mount.innerHTML = `<p class="form-help">No daily activity yet for this selection.</p>`;
+      return;
+    }
+
+    const W = 720, H = 230;
+    const pad = { top: 18, right: 20, bottom: 34, left: 48 };
+    const plotW = W - pad.left - pad.right;
+    const plotH = H - pad.top - pad.bottom;
+
+    const maxImps = Math.max(10, ...series.map(d => d.impressions || 0));
+    const maxClicks = Math.max(5, ...series.map(d => d.clicks || 0));
+    const xAt = (i) => pad.left + (series.length > 1 ? (i / (series.length - 1)) * plotW : plotW / 2);
+    const yImp = (v) => pad.top + plotH - (v / maxImps) * plotH;
+    const yClick = (v) => pad.top + plotH - (v / maxClicks) * (plotH * 0.72);
+
+    const impPts = series.map((d, i) => `${xAt(i).toFixed(1)},${yImp(d.impressions).toFixed(1)}`).join(' ');
+    const areaPts = `${xAt(0).toFixed(1)},${(pad.top + plotH).toFixed(1)} ${impPts} ${xAt(series.length - 1).toFixed(1)},${(pad.top + plotH).toFixed(1)}`;
+    const clickPts = series.map((d, i) => `${xAt(i).toFixed(1)},${yClick(d.clicks).toFixed(1)}`).join(' ');
+
+    const gridLines = [0, 0.25, 0.5, 0.75, 1].map(frac => {
+      const y = pad.top + plotH * (1 - frac);
+      const val = Math.round(maxImps * frac);
+      return `
+        <line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${W - pad.right}" y2="${y.toFixed(1)}" stroke="rgba(31,27,22,0.11)" stroke-dasharray="${frac === 0 ? '' : '3 3'}" />
+        <text x="${pad.left - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#756B5E" font-size="11" font-family="DM Sans, sans-serif">${val.toLocaleString()}</text>
+      `;
+    }).join('');
+
+    const xLabels = series.map((d, i) => {
+      if (series.length > 7 && i % 3 !== 0 && i !== series.length - 1) return '';
+      return `<text x="${xAt(i).toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="#756B5E" font-size="11" font-family="DM Sans, sans-serif">${esc(formatShortDate(d.day))}</text>`;
+    }).join('');
+
+    const dots = series.map((d, i) => {
+      const cx = xAt(i).toFixed(1);
+      const cyI = yImp(d.impressions).toFixed(1);
+      const cyC = yClick(d.clicks).toFixed(1);
+      const ctr = d.impressions > 0 ? ((d.clicks / d.impressions) * 100).toFixed(1) : '0.0';
+      const tip = `${formatShortDate(d.day)}: ${d.impressions.toLocaleString()} views · ${d.clicks.toLocaleString()} clicks (${ctr}% click rate) · ${d.drawerOpens} showcase opens`;
+      return `
+        <g class="trend-pt" data-tip="${esc(tip)}" tabindex="0" style="cursor:pointer;">
+          <circle cx="${cx}" cy="${cyI}" r="4.5" fill="#1B4332" stroke="#FBF8F2" stroke-width="1.8"><title>${esc(tip)}</title></circle>
+          <circle cx="${cx}" cy="${cyC}" r="4" fill="#C4553A" stroke="#FBF8F2" stroke-width="1.5"><title>${esc(tip)}</title></circle>
+        </g>
+      `;
+    }).join('');
+
+    mount.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="14-day daily views and clicks chart">
+        <defs>
+          <linearGradient id="sounderPineFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#1B4332" stop-opacity="0.22" />
+            <stop offset="100%" stop-color="#1B4332" stop-opacity="0.02" />
+          </linearGradient>
+        </defs>
+        ${gridLines}
+        <polygon points="${areaPts}" fill="url(#sounderPineFill)" />
+        <polyline points="${impPts}" fill="none" stroke="#1B4332" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" />
+        <polyline points="${clickPts}" fill="none" stroke="#C4553A" stroke-width="2.2" stroke-dasharray="5 3" stroke-linejoin="round" stroke-linecap="round" />
+        ${xLabels}
+        ${dots}
+      </svg>
+    `;
+
+    mount.querySelectorAll('.trend-pt').forEach(g => {
+      const show = () => { if (readout) readout.textContent = g.getAttribute('data-tip') || ''; };
+      g.addEventListener('mouseenter', show);
+      g.addEventListener('focus', show);
+      g.addEventListener('click', show);
+    });
+  }
+
+  function renderBusinessCompareChart(entries) {
+    const mount = document.getElementById('chart-biz-compare');
+    if (!mount) return;
+    const rows = entries.slice(0, 6);
+    if (!rows.length) {
+      mount.innerHTML = `<p class="form-help">Add a website to compare its views and clicks here.</p>`;
+      return;
+    }
+
+    const W = 440;
+    const rowH = 42;
+    const pad = { top: 10, right: 64, bottom: 12, left: 132 };
+    const H = pad.top + pad.bottom + rows.length * rowH;
+    const barW = W - pad.left - pad.right;
+    const maxVal = Math.max(10, ...rows.map(([, r]) => r.impressions || 0));
+
+    const bars = rows.map(([slug, r], idx) => {
+      const y = pad.top + idx * rowH;
+      const wImp = Math.max(4, ((r.impressions || 0) / maxVal) * barW);
+      const wClick = Math.max(r.clicks > 0 ? 4 : 0, ((r.clicks || 0) / maxVal) * barW);
+      const label = (r.name || slug).slice(0, 17);
+      const tip = `${r.name || slug}: ${(r.impressions || 0).toLocaleString()} views, ${(r.clicks || 0).toLocaleString()} clicks`;
+      return `
+        <g>
+          <title>${esc(tip)}</title>
+          <text x="${pad.left - 10}" y="${y + 18}" text-anchor="end" fill="#1F1B16" font-size="12" font-weight="600" font-family="DM Sans, sans-serif">${esc(label)}</text>
+          <rect x="${pad.left}" y="${y + 6}" width="${barW}" height="14" rx="4" fill="#EDE4D3" />
+          <rect x="${pad.left}" y="${y + 6}" width="${wImp.toFixed(1)}" height="14" rx="4" fill="#1B4332" />
+          <rect x="${pad.left}" y="${y + 22}" width="${wClick.toFixed(1)}" height="7" rx="3.5" fill="#C4553A" />
+          <text x="${W - 6}" y="${y + 17}" text-anchor="end" fill="#4E463D" font-size="11.5" font-weight="700" font-family="DM Sans, sans-serif">${(r.impressions || 0).toLocaleString()}</text>
+        </g>
+      `;
+    }).join('');
+
+    mount.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Views and clicks by business">${bars}</svg>`;
+  }
+
+  function renderInteractionMixChart(totals) {
+    const mount = document.getElementById('chart-interactions');
+    if (!mount) return;
+    const items = [
+      { label: 'Showcase Opens', val: totals.drawerOpens || 0, color: '#1B4332' },
+      { label: 'Button Clicks', val: totals.clicks || 0, color: '#C4553A' },
+      { label: 'Product Clicks', val: totals.offeringClicks || 0, color: '#C5933B' },
+      { label: 'Sponsor Clicks', val: totals.sponsorClicks || 0, color: '#241C16' }
+    ];
+    const maxVal = Math.max(5, ...items.map(i => i.val));
+    const W = 440;
+    const rowH = 44;
+    const pad = { top: 10, right: 64, bottom: 12, left: 124 };
+    const H = pad.top + pad.bottom + items.length * rowH;
+    const barW = W - pad.left - pad.right;
+
+    const bars = items.map((item, idx) => {
+      const y = pad.top + idx * rowH;
+      const w = item.val > 0 ? Math.max(6, (item.val / maxVal) * barW) : 2;
+      return `
+        <g>
+          <title>${esc(item.label)}: ${item.val.toLocaleString()}</title>
+          <text x="${pad.left - 10}" y="${y + 22}" text-anchor="end" fill="#1F1B16" font-size="12" font-weight="600" font-family="DM Sans, sans-serif">${esc(item.label)}</text>
+          <rect x="${pad.left}" y="${y + 9}" width="${barW}" height="18" rx="5" fill="#EDE4D3" />
+          <rect x="${pad.left}" y="${y + 9}" width="${w.toFixed(1)}" height="18" rx="5" fill="${item.color}" />
+          <text x="${W - 6}" y="${y + 22}" text-anchor="end" fill="#1F1B16" font-size="12" font-weight="700" font-family="DM Sans, sans-serif">${item.val.toLocaleString()}</text>
+        </g>
+      `;
+    }).join('');
+
+    mount.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Interaction breakdown chart">${bars}</svg>`;
+  }
+
+  function renderAnalyticsScopeBar() {
+    const bar = document.getElementById('analytics-scope-bar');
+    if (!bar || !currentUser) return;
+    const owned = currentUser.companies || [];
+
+    // If previously selected individual company was deleted, reset cleanly to Account Overview
+    if (activeAnalyticsScope.startsWith('company:')) {
+      const slug = activeAnalyticsScope.slice('company:'.length);
+      if (!owned.some(c => c.slug === slug)) activeAnalyticsScope = 'account';
+    }
+
+    const buttons = [
+      { scope: 'account', label: `All My Websites (${owned.length})` },
+      ...owned.map(c => ({ scope: `company:${c.slug}`, label: c.name })),
+      { scope: 'network', label: 'Pack Network' }
+    ];
+
+    bar.innerHTML = buttons.map(b => `
+      <button type="button"
+        class="btn btn-sm ${activeAnalyticsScope === b.scope ? 'btn-primary' : 'btn-ghost'}"
+        data-analytics-scope="${esc(b.scope)}">
+        ${esc(b.label)}
+      </button>
+    `).join('');
+
+    bar.querySelectorAll('[data-analytics-scope]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        activeAnalyticsScope = btn.getAttribute('data-analytics-scope') || 'account';
+        await renderAnalytics();
+      });
+    });
+  }
 
   async function renderAnalytics() {
-    const stats = await Store.loadNetworkStats(configData);
-    latestMergedStats = stats;
+    renderAnalyticsScopeBar();
+    const networkStats = await Store.loadNetworkStats(configData);
+    const ownedWithTier = (currentUser?.companies || []).map(c => ({ ...c, tier: currentUser.tier }));
+    const scoped = Store.buildScopedAnalytics(networkStats, ownedWithTier, activeAnalyticsScope);
+    latestScopedStats = scoped;
+
     const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    const imps = stats.totals.impressions || 0;
-    const clicks = stats.totals.clicks || 0;
+    const imps = scoped.totals.impressions || 0;
+    const clicks = scoped.totals.clicks || 0;
     const ctr = imps > 0 ? `${((clicks / imps) * 100).toFixed(1)}%` : '0.0%';
 
-    const entries = Object.entries(stats.byCompany || {})
+    const entries = Object.entries(scoped.byCompany || {})
       .sort((a, b) => (b[1].impressions || 0) - (a[1].impressions || 0));
+
+    if (scoped.scope === 'account') {
+      setTxt('analytics-scope-heading', `Account Overview — All ${entries.length} of Your Websites`);
+      setTxt('analytics-scope-subtitle', `Combined views, clicks, and showcase activity across every business on ${currentUser.name}’s account.`);
+      setTxt('stat-sites-label', 'Websites in Your Account');
+      setTxt('chart-trend-title', '14-Day Account Views & Clicks (All Your Websites)');
+      setTxt('chart-compare-title', 'Compare Your Websites Side by Side');
+    } else if (scoped.scope === 'network') {
+      setTxt('analytics-scope-heading', 'Full Pack Network Overview');
+      setTxt('analytics-scope-subtitle', 'Combined activity across every active partner business in the Sounder pack.');
+      setTxt('stat-sites-label', 'Active Pack Websites');
+      setTxt('chart-trend-title', '14-Day Pack-Wide Views & Clicks');
+      setTxt('chart-compare-title', 'Top Pack Websites by Views');
+    } else {
+      setTxt('analytics-scope-heading', `Individual Business Report — ${scoped.scopeLabel}`);
+      setTxt('analytics-scope-subtitle', `Dedicated performance metrics and 14-day trend specifically for ${scoped.scopeLabel}.`);
+      setTxt('stat-sites-label', 'Focused Website');
+      setTxt('chart-trend-title', `14-Day Views & Clicks — ${scoped.scopeLabel}`);
+      setTxt('chart-compare-title', `Summary Bar — ${scoped.scopeLabel}`);
+    }
 
     setTxt('stat-impressions', imps.toLocaleString());
     setTxt('stat-clicks', clicks.toLocaleString());
-    setTxt('stat-drawers', (stats.totals.drawerOpens || 0).toLocaleString());
-    setTxt('stat-offerings', (stats.totals.offeringClicks || 0).toLocaleString());
-    setTxt('stat-sponsors', (stats.totals.sponsorClicks || 0).toLocaleString());
+    setTxt('stat-drawers', (scoped.totals.drawerOpens || 0).toLocaleString());
+    setTxt('stat-offerings', (scoped.totals.offeringClicks || 0).toLocaleString());
+    setTxt('stat-sponsors', (scoped.totals.sponsorClicks || 0).toLocaleString());
     setTxt('stat-active-sites', entries.length.toLocaleString());
     setTxt('stat-ctr', ctr);
 
-    const noteEl = document.getElementById('stat-source-note');
-    if (noteEl) {
-      noteEl.textContent = stats.source === 'live-network'
-        ? 'Showing live pack-wide numbers combined with your current browser activity.'
-        : 'Showing daily pack-wide totals combined with your current browser activity.';
-    }
+    renderDailyTrendChart(scoped.daily);
+    renderBusinessCompareChart(entries);
+    renderInteractionMixChart(scoped.totals);
 
     const tbody = document.getElementById('analytics-table-body');
     if (tbody) {
       if (!entries.length) {
-        tbody.innerHTML = `<tr><td colspan="8" style="padding:14px;text-align:center;font-weight:600;color:var(--ink-muted);">No banner activity recorded yet. Visit the <a href="./demo-host.html">Live Demo</a> or click "Add Sample Activity" above.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" style="padding:14px;text-align:center;font-weight:600;color:var(--ink-muted);">No websites in this report yet. Add a website or click "Add Sample Activity" above.</td></tr>`;
       } else {
         tbody.innerHTML = entries.map(([slug, r]) => {
           const rowCtr = r.impressions > 0 ? `${((r.clicks / r.impressions) * 100).toFixed(1)}%` : '0.0%';
@@ -532,11 +826,11 @@
       });
     });
 
-    document.getElementById('btn-add-company')?.addEventListener('click', async () => {
+    const handleAddCompany = async () => {
       const idx = currentUser.companies.length + 1;
       const newCo = Store.normalizeCompany({
-        id: `co_site_${Date.now().toString(36)}`,
-        slug: `new-business-${idx}`,
+        id: `co_site_${Date.now().toString(36)}_${idx}`,
+        slug: `my-business-${idx}`,
         name: `My Business #${idx}`,
         url: `https://mybusiness${idx}.demo`,
         logo: 'rocket.svg',
@@ -544,29 +838,33 @@
         tagline: 'A friendly new small business joining the Sounder wild boar pack!',
         taglines: ['A friendly new small business joining the Sounder wild boar pack!'],
         ctaLabel: 'Check It Out',
+        offerings: [],
         status: 'active'
       });
       currentUser.companies.push(newCo);
       selectedCompanyId = newCo.id;
-      await persistUser(`Added "${newCo.name}"! Customize its details and categories below.`);
-    });
+      await persistUser(`Added "${newCo.name}"! Customize its details and unique products below.`);
+      document.getElementById('company-edit-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
 
-    document.getElementById('btn-add-offering')?.addEventListener('click', () => {
-      const co = getSelectedCompany();
-      if (!co) return;
-      co.offerings = readOfferingsFromForm();
-      if (co.offerings.length >= 4) {
-        showToast('You can showcase up to 4 products or services per website.', 'warn');
+    document.getElementById('btn-add-company')?.addEventListener('click', handleAddCompany);
+    document.getElementById('btn-add-company-inline')?.addEventListener('click', handleAddCompany);
+
+    document.getElementById('btn-add-offering')?.addEventListener('click', async () => {
+      const synced = syncFormFieldsIntoCompany();
+      if (!synced) return;
+      if (synced.offerings.length >= 12) {
+        showToast('You can save up to 12 products or services per website.', 'warn');
         return;
       }
-      co.offerings.push({
-        title: `Featured Item ${co.offerings.length + 1}`,
-        subtitle: 'Short description of what makes it special',
-        price: '$19/mo',
-        url: co.url,
+      synced.offerings.push({
+        title: `${synced.name} Item ${synced.offerings.length + 1}`,
+        subtitle: 'Short description of what makes this offering special',
+        price: '$15/mo',
+        url: synced.url,
         tag: 'Product'
       });
-      renderOfferingsRows(co);
+      await persistUser(`Added a new product slot to "${synced.name}" — customize its details and click Save Products & Changes.`);
     });
 
     document.getElementById('btn-toggle-pause')?.addEventListener('click', async () => {
@@ -604,14 +902,15 @@
       });
     });
 
-    document.getElementById('btn-export-stats-csv')?.addEventListener('click', () => Store.exportLocalStatsCsv(latestMergedStats));
+    document.getElementById('btn-export-stats-csv')?.addEventListener('click', () => Store.exportLocalStatsCsv(latestScopedStats, latestScopedStats?.fileSuffix));
     document.getElementById('btn-clear-stats')?.addEventListener('click', async () => {
       Store.clearLocalStats();
       await renderAnalytics();
       showToast('Reset your current browser session activity numbers.', 'info');
     });
     document.getElementById('btn-sim-stats')?.addEventListener('click', async () => {
-      const co = getSelectedCompany() || { slug: 'pinecone-mail', name: 'Pinecone Mail' };
+      const targetSlug = activeAnalyticsScope.startsWith('company:') ? activeAnalyticsScope.slice('company:'.length) : null;
+      const co = (targetSlug && currentUser.companies.find(c => c.slug === targetSlug)) || getSelectedCompany() || { slug: 'pinecone-mail', name: 'Pinecone Mail' };
       const variants = ['A', 'B', 'C'];
       for (let i = 0; i < 12; i++) {
         Store.recordLocalEvent({ type: 'impression', companySlug: co.slug, companyName: co.name, tier: currentUser.tier, variant: variants[i % 3] });
@@ -619,10 +918,10 @@
       Store.recordLocalEvent({ type: 'click', companySlug: co.slug, companyName: co.name, tier: currentUser.tier, variant: 'A' });
       Store.recordLocalEvent({ type: 'click', companySlug: co.slug, companyName: co.name, tier: currentUser.tier, variant: 'B' });
       Store.recordLocalEvent({ type: 'drawer_open', companySlug: co.slug, companyName: co.name, tier: currentUser.tier, variant: 'A' });
-      Store.recordLocalEvent({ type: 'offering_click', companySlug: co.slug, companyName: co.name, tier: currentUser.tier, variant: 'A', target: 'Email Template Pack' });
-      Store.recordLocalEvent({ type: 'sponsor_click', companySlug: co.slug, companyName: co.name, tier: currentUser.tier, variant: 'A', target: 'Timber Cloud' });
+      Store.recordLocalEvent({ type: 'offering_click', companySlug: co.slug, companyName: co.name, tier: currentUser.tier, variant: 'A', target: 'Featured Item' });
+      Store.recordLocalEvent({ type: 'sponsor_click', companySlug: co.slug, companyName: co.name, tier: currentUser.tier, variant: 'A', target: 'Sponsor' });
       await renderAnalytics();
-      showToast('Added sample views, clicks & showcase opens to your report!', 'success');
+      showToast(`Added sample views, clicks & showcase opens for "${co.name}"!`, 'success');
     });
 
     document.getElementById('btn-logout')?.addEventListener('click', () => {

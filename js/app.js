@@ -265,12 +265,13 @@
         const cardTint = co.tier === 'matriarch' ? 'comic-card-gold' : (co.tier === 'dominant_hog' ? 'comic-card-coral' : 'comic-card-emerald');
         const offeringsHtml = (co.offerings && co.offerings.length)
           ? `<div class="offerings-mini">
-              ${co.offerings.slice(0, 3).map(o => `
+              ${co.offerings.slice(0, 4).map(o => `
                 <a class="offering-mini-item" href="${esc(o.url || co.url)}" target="_blank" rel="noopener noreferrer">
                   <span>${esc(o.title)}</span>
                   <span style="color:#C4553A;">${esc(o.price || o.tag || '')}</span>
                 </a>
               `).join('')}
+              ${co.offerings.length > 4 ? `<span style="font-size:0.78rem;color:var(--ink-soft);padding-left:4px;">+${co.offerings.length - 4} more in catalog</span>` : ''}
             </div>`
           : '';
 

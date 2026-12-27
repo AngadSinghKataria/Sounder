@@ -86,7 +86,15 @@
 
         <!-- TAB 1: Multi-Company Manager, Category Picker & Live Snippet -->
         <section class="tab-panel active" data-panel="companies">
-          <div class="company-pills" id="company-pills"></div>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
+            <div>
+              <span class="kicker">YOUR WEBSITES &amp; PRODUCT CATALOGS</span>
+              <h2 style="font-size:1.35rem;margin:6px 0 0;">Each website keeps its own unique products &amp; banner settings</h2>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary" id="btn-add-company-inline">+ Add Another Website</button>
+          </div>
+          <div class="business-overview-grid" id="business-overview-grid"></div>
+          <div class="company-pills" id="company-pills" hidden></div>
 
           <div id="company-editor-wrap">
             <div class="comic-card comic-card-emerald" style="margin-bottom:20px;">
@@ -181,10 +189,13 @@
               <hr style="border:none;border-top:1px solid rgba(31,27,22,0.14);margin:22px 0;" />
               <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
                 <div>
-                  <h3 style="margin:0;">Products &amp; Services Showcase (up to 4 items)</h3>
+                  <h3 id="offerings-heading" style="margin:0;">Products &amp; Services Showcase</h3>
                   <p class="form-help" id="offerings-tier-hint" style="margin:2px 0 0;"></p>
                 </div>
-                <button type="button" class="btn btn-sm btn-teal" id="btn-add-offering">+ Add Product / Service</button>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                  <button type="button" class="btn btn-sm btn-teal" id="btn-add-offering">+ Add Product / Service</button>
+                  <button type="submit" class="btn btn-sm btn-primary">Save Products &amp; Changes</button>
+                </div>
               </div>
               <div id="offerings-list"></div>
 
@@ -325,10 +336,13 @@
           </div>
         </section>
 
-        <!-- TAB 3: Friendly Banner Activity -->
+        <!-- TAB 3: Account-Level & Individual Business Banner Activity + Visual Charts -->
         <section class="tab-panel" data-panel="analytics">
-          <div class="alert alert-info">
-            <strong>Privacy-First Activity Report:</strong> Every Sounder link automatically carries clean referral tags so you can spot Sounder visitors in your own website analytics, alongside the pack-wide counts below — with zero visitor cookies or personal tracking.
+          <div class="comic-card comic-card-emerald" style="margin-bottom:20px;">
+            <span class="kicker">CHOOSE REPORT VIEW</span>
+            <h2 id="analytics-scope-heading" style="font-size:1.45rem;margin:8px 0 4px;">Account Overview — All Your Websites</h2>
+            <p id="analytics-scope-subtitle" class="form-help" style="margin:0 0 14px;">Switch between your combined account totals, any individual website on your account, or the full pack.</p>
+            <div class="analytics-scope-bar" id="analytics-scope-bar" role="group" aria-label="Analytics report scope"></div>
           </div>
 
           <div class="grid-3" style="margin-bottom:20px;">
@@ -354,16 +368,55 @@
             </div>
             <div class="stat-card">
               <div class="stat-value" id="stat-active-sites">0</div>
-              <div class="stat-label">Tracked Partner Sites</div>
+              <div class="stat-label" id="stat-sites-label">Websites in Report</div>
+            </div>
+          </div>
+
+          <!-- Chart 1: 14-Day Daily Activity Trend -->
+          <div class="chart-card" style="margin-bottom:20px;">
+            <div class="chart-head">
+              <div>
+                <span class="kicker">14-DAY ACTIVITY TREND</span>
+                <h3 id="chart-trend-title" style="margin:6px 0 0;">Daily Banner Views &amp; Clicks</h3>
+              </div>
+              <div class="chart-legend">
+                <span class="chart-legend-item"><span class="chart-legend-dot" style="background:#1B4332;"></span> Banner Views</span>
+                <span class="chart-legend-item"><span class="chart-legend-dot" style="background:#C4553A;"></span> Button Clicks</span>
+              </div>
+            </div>
+            <div class="chart-svg-wrap" id="chart-daily-trend" aria-label="14-day banner views and clicks chart"></div>
+            <div class="chart-hover-readout" id="chart-trend-readout">Hover or tap any day on the chart to inspect exact daily totals.</div>
+          </div>
+
+          <!-- Charts 2 & 3: Per-Business Comparison & Interaction Breakdown -->
+          <div class="grid-2" style="margin-bottom:20px;">
+            <div class="chart-card">
+              <div class="chart-head">
+                <div>
+                  <span class="kicker">BUSINESS COMPARISON</span>
+                  <h3 id="chart-compare-title" style="margin:6px 0 0;">Views &amp; Clicks by Website</h3>
+                </div>
+              </div>
+              <div class="chart-svg-wrap" id="chart-biz-compare" aria-label="Per-business performance comparison chart"></div>
+            </div>
+
+            <div class="chart-card">
+              <div class="chart-head">
+                <div>
+                  <span class="kicker ribbon-coral">ENGAGEMENT MIX</span>
+                  <h3 id="chart-mix-title" style="margin:6px 0 0;">How Visitors Interact</h3>
+                </div>
+              </div>
+              <div class="chart-svg-wrap" id="chart-interactions" aria-label="Visitor interaction breakdown chart"></div>
             </div>
           </div>
 
           <div class="comic-card">
             <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;">
               <div>
-                <span class="kicker">PACK ACTIVITY LEDGER</span>
-                <h2 style="font-size:1.4rem;margin:8px 0 4px;">Performance by Website</h2>
-                <p class="form-help" id="stat-source-note" style="margin:0;">Showing pack-wide totals combined with your current browser activity.</p>
+                <span class="kicker">ACTIVITY LEDGER</span>
+                <h2 style="font-size:1.4rem;margin:8px 0 4px;">Detailed Numbers by Website</h2>
+                <p class="form-help" id="stat-source-note" style="margin:0;">Every outbound Sounder link also carries clean referral tags so you can spot Sounder visitors in your own site analytics — zero cookies or personal tracking.</p>
               </div>
               <div style="display:flex;flex-wrap:wrap;gap:10px;">
                 <button type="button" class="btn btn-sm btn-teal" id="btn-sim-stats">Add Sample Activity</button>

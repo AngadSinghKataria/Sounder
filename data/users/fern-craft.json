@@ -29,7 +29,22 @@
       "perk": "",
       "ctaLabel": "Visit",
       "badgeText": "",
-      "offerings": [],
+      "offerings": [
+        {
+          "title": "Daily Focus Notebook",
+          "subtitle": "Calm morning & evening work pages",
+          "price": "Free",
+          "url": "https://fernnotes.demo/daily",
+          "tag": "Product"
+        },
+        {
+          "title": "Project Binder Templates",
+          "subtitle": "20 clean checklists for solo makers",
+          "price": "$14 once",
+          "url": "https://fernnotes.demo/binders",
+          "tag": "Product"
+        }
+      ],
       "adSlot": {
         "mode": "open",
         "sponsorName": "",

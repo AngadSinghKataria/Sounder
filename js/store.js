@@ -301,7 +301,7 @@
       ctaLabel: String(co.ctaLabel || 'Visit').trim(),
       badgeText: String(co.badgeText || '').trim(),
       offerings: Array.isArray(co.offerings)
-        ? co.offerings.slice(0, 4).map(o => ({
+        ? co.offerings.slice(0, 12).map(o => ({
             title: String(o.title || '').trim(),
             subtitle: String(o.subtitle || '').trim(),
             price: String(o.price || '').trim(),
@@ -486,16 +486,164 @@
     }
     totals.ctrPct = totals.impressions > 0 ? Number(((totals.clicks / totals.impressions) * 100).toFixed(2)) : 0;
 
+    const dailyByCompany = {};
+    const rawDailyByCo = remoteSummary.dailyByCompany || {};
+    const allDaysSet = new Set((remoteSummary.daily || []).map(d => d.day));
+    for (const arr of Object.values(rawDailyByCo)) {
+      for (const item of arr || []) if (item.day) allDaysSet.add(item.day);
+    }
+    const todayKey = new Date().toISOString().slice(0, 10);
+    if (!allDaysSet.size) {
+      for (let i = 13; i >= 0; i--) {
+        allDaysSet.add(new Date(Date.now() - i * 86400000).toISOString().slice(0, 10));
+      }
+    }
+    const sortedDays = Array.from(allDaysSet).sort().slice(-14);
+    const lastDayKey = sortedDays[sortedDays.length - 1] || todayKey;
+
+    for (const [slug, arr] of Object.entries(rawDailyByCo)) {
+      const byDay = new Map((arr || []).map(d => [d.day, d]));
+      dailyByCompany[slug] = sortedDays.map(day => {
+        const d = byDay.get(day);
+        return {
+          day,
+          impressions: Number(d?.impressions) || 0,
+          clicks: Number(d?.clicks) || 0,
+          drawerOpens: Number(d?.drawerOpens ?? d?.drawer_opens) || 0,
+          offeringClicks: Number(d?.offeringClicks ?? d?.offering_clicks) || 0,
+          sponsorClicks: Number(d?.sponsorClicks ?? d?.sponsor_clicks) || 0
+        };
+      });
+    }
+
+    // Merge browser-local session activity into the latest day bucket of dailyByCompany
+    for (const [slug, localRow] of Object.entries(local.byCompany || {})) {
+      if (!dailyByCompany[slug]) {
+        dailyByCompany[slug] = sortedDays.map(day => ({ day, impressions: 0, clicks: 0, drawerOpens: 0, offeringClicks: 0, sponsorClicks: 0 }));
+      }
+      const bucket = dailyByCompany[slug][dailyByCompany[slug].length - 1];
+      if (bucket) {
+        bucket.impressions += Number(localRow.impressions) || 0;
+        bucket.clicks += Number(localRow.clicks) || 0;
+        bucket.drawerOpens += Number(localRow.drawerOpens) || 0;
+        bucket.offeringClicks += Number(localRow.offeringClicks) || 0;
+        bucket.sponsorClicks += Number(localRow.sponsorClicks) || 0;
+      }
+    }
+
+    const daily = sortedDays.map((day, idx) => {
+      const agg = { day, impressions: 0, clicks: 0, drawerOpens: 0, offeringClicks: 0, sponsorClicks: 0 };
+      for (const arr of Object.values(dailyByCompany)) {
+        const row = arr[idx];
+        if (!row) continue;
+        agg.impressions += row.impressions;
+        agg.clicks += row.clicks;
+        agg.drawerOpens += row.drawerOpens;
+        agg.offeringClicks += row.offeringClicks;
+        agg.sponsorClicks += row.sponsorClicks;
+      }
+      return agg;
+    });
+
     return {
       source,
       generatedAt: remoteSummary.generatedAt || null,
+      days: sortedDays,
+      lastDayKey,
       totals,
       variants: local.variants || { A: 0, B: 0, C: 0 },
-      byCompany
+      byCompany,
+      daily,
+      dailyByCompany
     };
   }
 
-  function exportLocalStatsCsv(mergedStats) {
+  function buildScopedAnalytics(networkStats, userCompanies, scope = 'account') {
+    const days = networkStats.days || [];
+    const emptyDaily = () => days.map(day => ({ day, impressions: 0, clicks: 0, drawerOpens: 0, offeringClicks: 0, sponsorClicks: 0 }));
+    const owned = Array.isArray(userCompanies) ? userCompanies : [];
+
+    let targetList = [];
+    let scopeLabel = 'All My Websites (Account Overview)';
+    let fileSuffix = 'account';
+
+    if (scope === 'network') {
+      scopeLabel = 'Full Pack Network';
+      fileSuffix = 'pack';
+      targetList = Object.entries(networkStats.byCompany || {}).map(([slug, r]) => ({
+        slug,
+        name: r.name || slug,
+        tier: r.tier || 'subordinate_hog'
+      }));
+    } else if (scope.startsWith('company:')) {
+      const targetSlug = scope.slice('company:'.length);
+      const found = owned.find(c => c.slug === targetSlug) || owned[0];
+      if (found) {
+        scopeLabel = found.name;
+        fileSuffix = found.slug;
+        targetList = [{ slug: found.slug, name: found.name, tier: found.tier || networkStats.byCompany[found.slug]?.tier || 'subordinate_hog' }];
+      }
+    } else {
+      scope = 'account';
+      scopeLabel = `All My Websites (${owned.length})`;
+      fileSuffix = 'account';
+      targetList = owned.map(c => ({
+        slug: c.slug,
+        name: c.name,
+        tier: c.tier || networkStats.byCompany[c.slug]?.tier || 'subordinate_hog'
+      }));
+    }
+
+    const byCompany = {};
+    const totals = { impressions: 0, clicks: 0, drawerOpens: 0, offeringClicks: 0, sponsorClicks: 0, ctrPct: 0 };
+    const daily = emptyDaily();
+
+    for (const item of targetList) {
+      const src = networkStats.byCompany[item.slug] || {};
+      const row = {
+        slug: item.slug,
+        name: item.name || src.name || item.slug,
+        tier: item.tier || src.tier || 'subordinate_hog',
+        impressions: Number(src.impressions) || 0,
+        clicks: Number(src.clicks) || 0,
+        drawerOpens: Number(src.drawerOpens) || 0,
+        offeringClicks: Number(src.offeringClicks) || 0,
+        sponsorClicks: Number(src.sponsorClicks) || 0
+      };
+      row.ctrPct = row.impressions > 0 ? Number(((row.clicks / row.impressions) * 100).toFixed(2)) : 0;
+      byCompany[item.slug] = row;
+
+      totals.impressions += row.impressions;
+      totals.clicks += row.clicks;
+      totals.drawerOpens += row.drawerOpens;
+      totals.offeringClicks += row.offeringClicks;
+      totals.sponsorClicks += row.sponsorClicks;
+
+      const coDaily = networkStats.dailyByCompany?.[item.slug] || emptyDaily();
+      coDaily.forEach((d, idx) => {
+        if (!daily[idx]) return;
+        daily[idx].impressions += Number(d.impressions) || 0;
+        daily[idx].clicks += Number(d.clicks) || 0;
+        daily[idx].drawerOpens += Number(d.drawerOpens) || 0;
+        daily[idx].offeringClicks += Number(d.offeringClicks) || 0;
+        daily[idx].sponsorClicks += Number(d.sponsorClicks) || 0;
+      });
+    }
+
+    totals.ctrPct = totals.impressions > 0 ? Number(((totals.clicks / totals.impressions) * 100).toFixed(2)) : 0;
+
+    return {
+      scope,
+      scopeLabel,
+      fileSuffix,
+      source: networkStats.source,
+      totals,
+      byCompany,
+      daily
+    };
+  }
+
+  function exportLocalStatsCsv(mergedStats, suffix) {
     const stats = mergedStats || getLocalStats();
     const rows = [
       ['business_slug', 'business_name', 'tier', 'views', 'clicks', 'click_rate_pct', 'showcase_opens', 'product_clicks', 'sponsor_clicks']
@@ -519,7 +667,8 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'sounder-banner-activity.csv';
+    const cleanSuffix = slugify(suffix || stats.fileSuffix || 'banner');
+    a.download = cleanSuffix === 'banner' ? 'sounder-banner-activity.csv' : `sounder-${cleanSuffix}-activity.csv`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -546,6 +695,7 @@
     saveUserOverride,
     getLocalStats,
     loadNetworkStats,
+    buildScopedAnalytics,
     recordLocalEvent,
     clearLocalStats,
     exportLocalStatsCsv,
