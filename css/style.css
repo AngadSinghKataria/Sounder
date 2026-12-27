@@ -1071,7 +1071,8 @@ h1, h2, h3, h4, p, li, summary, .faq-body, .alert, .form-help {
   color: #E7C986;
 }
 
-.pricing-card.featured .ribbon {
+.pricing-card.featured .ribbon,
+.pricing-card.featured .kicker {
   color: #E7C986;
 }
 

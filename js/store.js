@@ -675,6 +675,35 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  async function getVerifiedUserRecord(handle) {
+    const clean = String(handle || '').trim().toLowerCase();
+    if (!clean) return null;
+    try {
+      const staticUsers = await loadStaticUsers();
+      return staticUsers.find(u => String(u.handle || '').toLowerCase() === clean) || null;
+    } catch {
+      return null;
+    }
+  }
+
+  function isLiveBillingConfigured(config) {
+    const b = config?.billing || {};
+    return Boolean(String(b.dominantCheckoutUrl || '').trim() || String(b.matriarchCheckoutUrl || '').trim());
+  }
+
+  function buildCheckoutUrl(baseUrl, { handle = '', email = '' } = {}) {
+    const raw = String(baseUrl || '').trim();
+    if (!/^https?:\/\//i.test(raw)) return '';
+    try {
+      const u = new URL(raw);
+      if (handle) u.searchParams.set('reference_id', String(handle).trim());
+      if (email) u.searchParams.set('customer_email', String(email).trim());
+      return u.href;
+    } catch {
+      return raw;
+    }
+  }
+
   global.SounderStore = {
     STORAGE_KEYS,
     VALID_TIERS,
@@ -682,6 +711,9 @@
     loadConfig,
     loadStaticUsers,
     loadAllUsers,
+    getVerifiedUserRecord,
+    isLiveBillingConfigured,
+    buildCheckoutUrl,
     getAllActiveCompanies,
     hashPassword,
     verifyPassword,

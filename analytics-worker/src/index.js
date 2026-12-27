@@ -35,6 +35,143 @@ const EVENT_COLUMN = {
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,63}$/i;
 const MAX_BODY_BYTES = 1024;
+const MAX_WEBHOOK_SKEW_SEC = 300;
+const RELEVANT_BILLING_EVENTS = new Set([
+  'subscription.created',
+  'subscription.updated',
+  'subscription.active',
+  'subscription.canceled',
+  'subscription.revoked',
+  'order.paid'
+]);
+
+function base64ToBytes(b64) {
+  const bin = atob(String(b64 || '').trim());
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function timingSafeEqualBytes(a, b) {
+  if (!(a instanceof Uint8Array) || !(b instanceof Uint8Array) || a.length !== b.length) {
+    return false;
+  }
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a[i] ^ b[i];
+  }
+  return diff === 0;
+}
+
+export function decodeWebhookSecret(secret) {
+  const raw = String(secret || '').trim();
+  if (!raw) return null;
+  if (raw.startsWith('whsec_')) {
+    try {
+      return base64ToBytes(raw.slice('whsec_'.length));
+    } catch {
+      return null;
+    }
+  }
+  try {
+    return base64ToBytes(raw);
+  } catch {
+    return new TextEncoder().encode(raw);
+  }
+}
+
+export async function verifyStandardWebhook({
+  webhookId,
+  webhookTimestamp,
+  webhookSignature,
+  rawBody,
+  secret,
+  nowMs = Date.now(),
+  maxSkewSec = MAX_WEBHOOK_SKEW_SEC
+}) {
+  if (!webhookId || !webhookTimestamp || !webhookSignature || !secret) {
+    return { ok: false, reason: 'Missing required Standard Webhooks headers or secret' };
+  }
+
+  const tsSec = Number(webhookTimestamp);
+  if (!Number.isFinite(tsSec) || !Number.isInteger(tsSec)) {
+    return { ok: false, reason: 'Invalid webhook-timestamp' };
+  }
+
+  const nowSec = Math.floor(nowMs / 1000);
+  if (Math.abs(nowSec - tsSec) > maxSkewSec) {
+    return { ok: false, reason: 'Stale webhook-timestamp outside 5-minute replay window' };
+  }
+
+  const keyBytes = decodeWebhookSecret(secret);
+  if (!keyBytes || keyBytes.length === 0) {
+    return { ok: false, reason: 'Invalid webhook signing secret' };
+  }
+
+  const key = await crypto.subtle.importKey(
+    'raw',
+    keyBytes,
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+
+  const signedPayload = new TextEncoder().encode(`${webhookId}.${webhookTimestamp}.${rawBody}`);
+  const expectedBuf = await crypto.subtle.sign('HMAC', key, signedPayload);
+  const expectedBytes = new Uint8Array(expectedBuf);
+
+  const parts = String(webhookSignature).trim().split(/\s+/).filter(Boolean);
+  for (const part of parts) {
+    const commaIdx = part.indexOf(',');
+    if (commaIdx <= 0) continue;
+    const version = part.slice(0, commaIdx);
+    const sigB64 = part.slice(commaIdx + 1);
+    if (version !== 'v1' || !sigB64) continue;
+    try {
+      const providedBytes = base64ToBytes(sigB64);
+      if (timingSafeEqualBytes(expectedBytes, providedBytes)) {
+        return { ok: true };
+      }
+    } catch {}
+  }
+
+  return { ok: false, reason: 'Signature mismatch' };
+}
+
+async function dispatchBillingSyncWorkflow(env, eventType) {
+  const repo = env.GITHUB_REPO;
+  const branch = env.GITHUB_BRANCH || 'main';
+  const workflowFile = env.BILLING_WORKFLOW_FILE || 'sync-billing.yml';
+  const token = env.GITHUB_ACTIONS_TOKEN;
+  const fetchFn = env.__fetch || fetch;
+
+  if (!repo || !token) {
+    return { skipped: true };
+  }
+
+  const url = `https://api.github.com/repos/${repo}/actions/workflows/${encodeURIComponent(workflowFile)}/dispatches`;
+  const res = await fetchFn(url, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/vnd.github+json',
+      'Content-Type': 'application/json',
+      'User-Agent': 'sounder-billing-webhook/1.0'
+    },
+    body: JSON.stringify({
+      ref: branch,
+      inputs: {
+        reason: `webhook:${eventType}`
+      }
+    })
+  });
+
+  if (!res.ok) {
+    const errTxt = await res.text();
+    throw new Error(`GitHub workflow_dispatch failed (${res.status}): ${errTxt.slice(0, 200)}`);
+  }
+  return { dispatched: true, workflowFile };
+}
 
 function corsHeaders(env, extra = {}) {
   return {
@@ -349,6 +486,72 @@ export async function handleFetch(request, env) {
     return new Response(null, { status: 204, headers: corsHeaders(env) });
   }
 
+  if (request.method === 'POST' && pathname === '/webhooks/billing') {
+    const rawBody = await request.text();
+    const webhookId = request.headers.get('webhook-id') || '';
+    const webhookTimestamp = request.headers.get('webhook-timestamp') || '';
+    const webhookSignature = request.headers.get('webhook-signature') || '';
+
+    const verification = await verifyStandardWebhook({
+      webhookId,
+      webhookTimestamp,
+      webhookSignature,
+      rawBody,
+      secret: env.POLAR_WEBHOOK_SECRET || '',
+      nowMs: env.__nowMs || Date.now()
+    });
+
+    if (!verification.ok) {
+      return new Response(JSON.stringify({ error: verification.reason }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+
+    let payload;
+    try {
+      payload = JSON.parse(rawBody);
+    } catch {
+      return new Response(JSON.stringify({ error: 'Malformed webhook JSON' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+
+    const eventType = String(payload?.type || '').trim();
+
+    // Deduplicate webhook-id in D1 so retries never double-dispatch
+    if (env.SOUNDER_DB) {
+      const existing = await env.SOUNDER_DB
+        .prepare(`SELECT webhook_id FROM billing_webhook_events WHERE webhook_id = ?1`)
+        .bind(webhookId)
+        .first();
+      if (existing) {
+        return new Response(JSON.stringify({ ok: true, duplicate: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+      await env.SOUNDER_DB
+        .prepare(`INSERT OR IGNORE INTO billing_webhook_events (webhook_id, event_type) VALUES (?1, ?2)`)
+        .bind(webhookId, eventType || 'unknown')
+        .run();
+    }
+
+    if (!RELEVANT_BILLING_EVENTS.has(eventType)) {
+      return new Response(JSON.stringify({ ok: true, ignored: true, eventType }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+
+    const dispatchRes = await dispatchBillingSyncWorkflow(env, eventType);
+    return new Response(JSON.stringify({ ok: true, eventType, ...dispatchRes }), {
+      status: 202,
+      headers: { 'Content-Type': 'application/json' }
+    });
+  }
+
   if (request.method === 'GET' && pathname === '/stats.json') {
     const summary = await buildAggregatedStats(env.SOUNDER_DB);
     return new Response(JSON.stringify(summary, null, 2) + '\n', {
@@ -384,10 +587,13 @@ export async function handleFetch(request, env) {
 
 export async function handleScheduled(event, env) {
   const todayPrefix = new Date().toISOString().slice(0, 10);
-  // Prune expired rate-limit buckets from prior days
+  // Prune expired rate-limit buckets from prior days and webhook dedupe rows older than 30 days
   await env.SOUNDER_DB
     .prepare(`DELETE FROM rate_limits WHERE day_hour < ?1`)
     .bind(`${todayPrefix}T00`)
+    .run();
+  await env.SOUNDER_DB
+    .prepare(`DELETE FROM billing_webhook_events WHERE received_at < datetime('now', '-30 days')`)
     .run();
 
   const summary = await buildAggregatedStats(env.SOUNDER_DB);

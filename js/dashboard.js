@@ -491,14 +491,102 @@
     }
   }
 
-  /* ================= Pack Tiers Tab (Direct Selection, No Payment Required) ================= */
+  /* ================= Pack Tiers Tab (Verified Membership + Hosted Upgrade Links) ================= */
+  let verifiedUserRecord = null;
+
+  function tierDisplayName(t) {
+    if (t === 'matriarch') return 'Matriarchs (3× Share)';
+    if (t === 'dominant_hog') return 'Dominant Hogs (2× Share)';
+    return 'Subordinate Hog (1× Share)';
+  }
+
   function renderBilling() {
+    const billingCfg = configData?.billing || {};
+    const liveBilling = Store.isLiveBillingConfigured(configData);
+
+    // Authoritative verified membership comes strictly from the published account record —
+    // never from URL query strings (?paid=true) or browser preview state!
+    const verifiedTier = verifiedUserRecord ? (verifiedUserRecord.tier || 'subordinate_hog') : 'subordinate_hog';
+    const verifiedBilling = verifiedUserRecord?.billing || null;
+    const headingEl = document.getElementById('verified-membership-heading');
+    const noteEl = document.getElementById('verified-membership-note');
+    const badgeEl = document.getElementById('verified-membership-badge');
+    const noticeEl = document.getElementById('billing-mode-notice');
+    const portalBtn = document.getElementById('btn-manage-subscription');
+    const domCheckoutBtn = document.getElementById('btn-checkout-dominant');
+    const matCheckoutBtn = document.getElementById('btn-checkout-matriarch');
+
+    if (headingEl) {
+      headingEl.textContent = verifiedUserRecord
+        ? `Verified Membership: ${tierDisplayName(verifiedTier)}`
+        : 'Starter Membership: Subordinate Hog (1× Share)';
+    }
+
+    if (badgeEl) {
+      const cls = verifiedTier === 'matriarch' ? 'pill pill-matriarch' : (verifiedTier === 'dominant_hog' ? 'pill pill-dominant' : 'pill pill-subordinate');
+      badgeEl.className = cls;
+      badgeEl.textContent = verifiedUserRecord ? `Verified · ${tierDisplayName(verifiedTier)}` : 'Unverified Preview';
+    }
+
+    if (noteEl) {
+      if (verifiedBilling && verifiedBilling.currentPeriodEnd && verifiedTier !== 'subordinate_hog') {
+        const renewDate = new Date(verifiedBilling.currentPeriodEnd).toLocaleDateString();
+        noteEl.textContent = `Your verified pack membership is active through ${renewDate}.`;
+      } else if (verifiedUserRecord) {
+        noteEl.textContent = 'Your verified rank determines your real rotation share across all partner websites in the pack.';
+      } else {
+        noteEl.textContent = 'New accounts start at Subordinate Hog (1×) across partner websites until a paid membership is verified.';
+      }
+    }
+
+    if (portalBtn) {
+      const portalUrl = String(billingCfg.customerPortalUrl || '').trim();
+      if (portalUrl && /^https?:\/\//i.test(portalUrl)) {
+        portalBtn.href = portalUrl;
+        portalBtn.hidden = false;
+      } else {
+        portalBtn.hidden = true;
+      }
+    }
+
+    const domUrl = Store.buildCheckoutUrl(billingCfg.dominantCheckoutUrl, { handle: currentUser.handle, email: currentUser.email });
+    const matUrl = Store.buildCheckoutUrl(billingCfg.matriarchCheckoutUrl, { handle: currentUser.handle, email: currentUser.email });
+
+    if (domCheckoutBtn) {
+      if (domUrl) {
+        domCheckoutBtn.href = domUrl;
+        domCheckoutBtn.hidden = false;
+      } else {
+        domCheckoutBtn.hidden = true;
+      }
+    }
+
+    if (matCheckoutBtn) {
+      if (matUrl) {
+        matCheckoutBtn.href = matUrl;
+        matCheckoutBtn.hidden = false;
+      } else {
+        matCheckoutBtn.hidden = true;
+      }
+    }
+
+    if (noticeEl) {
+      if (liveBilling) {
+        noticeEl.innerHTML = '<strong>Automatic Membership Confirmation:</strong> Choose an upgrade button below to complete hosted checkout. Your upgraded pack rank activates automatically across all partner websites as soon as payment is confirmed.';
+      } else {
+        noticeEl.innerHTML = '<strong>Interactive Banner Preview:</strong> Live checkout is currently paused in demo mode. Use the preview buttons below to test how each banner size looks on your website — verified pack ranks update automatically once live checkout links are connected.';
+      }
+    }
+
     document.querySelectorAll('[data-preview-tier]').forEach(btn => {
       const t = btn.getAttribute('data-preview-tier');
-      const isCurrent = currentUser.tier === t;
-      btn.classList.toggle('btn-primary', isCurrent);
-      btn.classList.toggle('btn-ghost', !isCurrent);
-      btn.textContent = isCurrent ? 'Active Tier ✓' : `Select ${t === 'matriarch' ? 'Matriarchs (3×)' : t === 'dominant_hog' ? 'Dominant Hogs (2×)' : 'Subordinate Hog (1×)'}`;
+      const isPreviewing = currentUser.tier === t;
+      btn.classList.toggle('btn-primary', isPreviewing);
+      btn.classList.toggle('btn-ghost', !isPreviewing);
+      const shortName = t === 'matriarch' ? 'Matriarchs (3×)' : t === 'dominant_hog' ? 'Dominant Hogs (2×)' : 'Subordinate Hog (1×)';
+      btn.textContent = isPreviewing
+        ? (liveBilling ? `Previewing ${shortName}` : `Previewing ${shortName} ✓`)
+        : `Preview ${shortName}`;
     });
   }
 
@@ -781,6 +869,7 @@
     configData = await Store.loadConfig();
     allActiveCompanies = await Store.getAllActiveCompanies();
     currentUser = await Store.getCurrentUser();
+    verifiedUserRecord = currentUser ? await Store.getVerifiedUserRecord(currentUser.handle) : null;
 
     const gate = document.getElementById('dash-auth-gate');
     const main = document.getElementById('dash-main');

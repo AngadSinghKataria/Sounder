@@ -14,6 +14,12 @@
   "defaultRotateIntervalSec": 7,
   "analyticsEndpoint": "",
   "statsSummaryUrl": "./data/stats/summary.json",
+  "billing": {
+    "provider": "polar",
+    "dominantCheckoutUrl": "",
+    "matriarchCheckoutUrl": "",
+    "customerPortalUrl": ""
+  },
   "tiers": {
     "subordinate_hog": {
       "id": "subordinate_hog",

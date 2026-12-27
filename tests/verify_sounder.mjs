@@ -5,10 +5,12 @@
  */
 import http from 'node:http';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import analyticsWorker from '../analytics-worker/src/index.js';
+import { reconcileUserBilling, syncUsersDirectory } from '../scripts/sync_polar_tiers.mjs';
 
 const require = createRequire(import.meta.url);
 const playwrightPath = fs.existsSync('/tmp/sounder-tools/node_modules/playwright-core')
@@ -62,6 +64,7 @@ function runStaticFileChecks() {
     '.nojekyll', 'robots.txt', 'sitemap.xml', 'llms.txt',
     'data/config.json', 'data/users/index.json', 'data/stats/summary.json', 'data/stats/summary.csv',
     'analytics-worker/wrangler.toml', 'analytics-worker/schema.sql', 'analytics-worker/src/index.js', 'analytics-worker/README.md',
+    'scripts/sync_polar_tiers.mjs', '.github/workflows/sync-billing.yml',
     'assets/img/og-card.png'
   ]) {
     assert.ok(fs.existsSync(path.join(ROOT, required)), `Missing required file: ${required}`);
@@ -144,6 +147,7 @@ async function runWorkerUnitTests() {
   console.log('1b) Running Cloudflare Worker + in-memory D1 unit tests (POST /hit, 400 validation, 429 rate limit, GET /stats.json & /stats.csv, scheduled)...');
   const dailyStats = new Map();
   const rateLimits = new Map();
+  const webhookEvents = new Map();
 
   const mockDb = {
     prepare(sql) {
@@ -161,6 +165,10 @@ async function runWorkerUnitTests() {
             rateLimits.set(key, next);
             return { count: next };
           }
+          if (sql.includes('SELECT webhook_id FROM billing_webhook_events')) {
+            const [id] = args;
+            return webhookEvents.has(id) ? { webhook_id: id } : null;
+          }
           return null;
         },
         async run() {
@@ -175,6 +183,9 @@ async function runWorkerUnitTests() {
             };
             cur[col] = (cur[col] || 0) + 1;
             dailyStats.set(key, cur);
+          } else if (sql.includes('INSERT OR IGNORE INTO billing_webhook_events')) {
+            const [id, evType] = args;
+            if (!webhookEvents.has(id)) webhookEvents.set(id, evType);
           } else if (sql.includes('DELETE FROM rate_limits')) {
             const [cutoff] = args;
             for (const k of [...rateLimits.keys()]) {
@@ -276,13 +287,159 @@ async function runWorkerUnitTests() {
   // scheduled() rollup runs cleanly
   const sched = await analyticsWorker.scheduled({}, env);
   assert.equal(sched.ok, true);
-  console.log('   PASS: Cloudflare Worker + D1 unit tests passed (204/400/429, /stats.json, /stats.csv, zero raw IP, scheduled)!');
+
+  // POST /webhooks/billing — Standard Webhooks HMAC-SHA256 verification, replay window, D1 dedupe & workflow_dispatch
+  const rawSecretBytes = new TextEncoder().encode('polar-super-secret-key-2026-test');
+  const whsecSecret = 'whsec_' + Buffer.from(rawSecretBytes).toString('base64');
+  const dispatches = [];
+  const billingEnv = {
+    ...env,
+    POLAR_WEBHOOK_SECRET: whsecSecret,
+    GITHUB_REPO: 'AngadSinghKataria/Sounder',
+    GITHUB_BRANCH: 'main',
+    BILLING_WORKFLOW_FILE: 'sync-billing.yml',
+    GITHUB_ACTIONS_TOKEN: 'ghp_narrow_actions_token',
+    __fetch: async (url, init) => {
+      dispatches.push({ url, init });
+      return new Response(null, { status: 204 });
+    }
+  };
+
+  async function signWebhook(id, ts, rawBody) {
+    const key = await crypto.subtle.importKey('raw', rawSecretBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const sigBuf = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${id}.${ts}.${rawBody}`));
+    return 'v1,' + Buffer.from(sigBuf).toString('base64');
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  const validBody = JSON.stringify({ type: 'subscription.active', data: { id: 'sub_123' } });
+  const validSig = await signWebhook('msg_001', String(nowSec), validBody);
+
+  // Valid signed webhook (with multiple space-separated signatures) -> 202 + dispatches workflow_dispatch
+  const whOk = await analyticsWorker.fetch(
+    new Request('https://analytics.sounder.test/webhooks/billing', {
+      method: 'POST',
+      headers: {
+        'webhook-id': 'msg_001',
+        'webhook-timestamp': String(nowSec),
+        'webhook-signature': `v1,ZmFrZQ== ${validSig}`
+      },
+      body: validBody
+    }),
+    billingEnv
+  );
+  assert.equal(whOk.status, 202);
+  assert.equal(dispatches.length, 1);
+  assert.ok(dispatches[0].url.includes('/actions/workflows/sync-billing.yml/dispatches'));
+
+  // Duplicate webhook-id -> 200 duplicate no-op, NO second dispatch
+  const whDup = await analyticsWorker.fetch(
+    new Request('https://analytics.sounder.test/webhooks/billing', {
+      method: 'POST',
+      headers: { 'webhook-id': 'msg_001', 'webhook-timestamp': String(nowSec), 'webhook-signature': validSig },
+      body: validBody
+    }),
+    billingEnv
+  );
+  assert.equal(whDup.status, 200);
+  assert.equal((await whDup.json()).duplicate, true);
+  assert.equal(dispatches.length, 1, 'Duplicate webhook-id must NOT double-dispatch workflow');
+
+  // Tampered payload -> 401
+  const whTampered = await analyticsWorker.fetch(
+    new Request('https://analytics.sounder.test/webhooks/billing', {
+      method: 'POST',
+      headers: { 'webhook-id': 'msg_002', 'webhook-timestamp': String(nowSec), 'webhook-signature': validSig },
+      body: validBody.replace('sub_123', 'sub_hacked')
+    }),
+    billingEnv
+  );
+  assert.equal(whTampered.status, 401);
+
+  // Stale timestamp (> 5 min old) -> 401
+  const staleTs = String(nowSec - 600);
+  const staleSig = await signWebhook('msg_003', staleTs, validBody);
+  const whStale = await analyticsWorker.fetch(
+    new Request('https://analytics.sounder.test/webhooks/billing', {
+      method: 'POST',
+      headers: { 'webhook-id': 'msg_003', 'webhook-timestamp': staleTs, 'webhook-signature': staleSig },
+      body: validBody
+    }),
+    billingEnv
+  );
+  assert.equal(whStale.status, 401);
+  console.log('   PASS: Cloudflare Worker + D1 + Standard Webhooks HMAC billing tests passed!');
+}
+
+function runPolarTierSyncUnitTests() {
+  console.log('1c) Running scripts/sync_polar_tiers.mjs unit & tamper-proof subscriptionId binding tests...');
+  const prodOpts = { dominantProductId: 'prod_dom_2x', matriarchProductId: 'prod_mat_3x', nowIso: '2026-12-27T04:00:00Z' };
+  const baseUser = {
+    schemaVersion: 1,
+    handle: 'snout-dev',
+    name: 'Dev Patel',
+    email: 'dev@snoutdev.demo',
+    tier: 'subordinate_hog',
+    auth: { hashAlgo: 'PBKDF2-SHA256', iterations: 100000, salt: 'abcd1234abcd1234', passwordHash: 'f'.repeat(64) },
+    companies: [{ id: 'co_1', slug: 'snout-tidy', name: 'Snout Tidy', offerings: [{ title: 'Cleaner' }] }]
+  };
+
+  // 1) Upgrade subordinate_hog -> dominant_hog and bind subscriptionId
+  const upDom = reconcileUserBilling(baseUser, [
+    { id: 'sub_real_100', status: 'active', product_id: 'prod_dom_2x', current_period_end: '2027-01-27T00:00:00Z', metadata: { sounder_handle: 'snout-dev' } }
+  ], prodOpts);
+  assert.equal(upDom.changed, true);
+  assert.equal(upDom.userDoc.tier, 'dominant_hog');
+  assert.equal(upDom.userDoc.billing.subscriptionId, 'sub_real_100');
+  assert.deepEqual(upDom.userDoc.auth, baseUser.auth);
+  assert.deepEqual(upDom.userDoc.companies, baseUser.companies);
+
+  // 2) Upgrade dominant_hog -> matriarch
+  const upMat = reconcileUserBilling(upDom.userDoc, [
+    { id: 'sub_real_200', status: 'active', product_id: 'prod_mat_3x', current_period_end: '2027-02-27T00:00:00Z', metadata: { sounder_handle: 'snout-dev' } }
+  ], prodOpts);
+  assert.equal(upMat.changed, true);
+  assert.equal(upMat.userDoc.tier, 'matriarch');
+  assert.equal(upMat.userDoc.billing.subscriptionId, 'sub_real_200');
+
+  // 3) Hijack protection: attacker buys & cancels a dummy checkout with victim's handle (different subscriptionId)
+  // while victim's bound subscription is NOT canceled -> MUST NOT downgrade!
+  const hijackAttempt = reconcileUserBilling(upMat.userDoc, [
+    { id: 'sub_attacker_999', status: 'canceled', product_id: 'prod_dom_2x', metadata: { sounder_handle: 'snout-dev' } }
+  ], prodOpts);
+  assert.equal(hijackAttempt.changed, false, 'Unrelated canceled checkout must NOT downgrade active bound subscriber');
+  assert.equal(hijackAttempt.userDoc.tier, 'matriarch');
+
+  // 4) Valid downgrade: bound subscriptionId is revoked and no other active paid sub exists -> subordinate_hog
+  const validDown = reconcileUserBilling(upMat.userDoc, [
+    { id: 'sub_real_200', status: 'revoked', product_id: 'prod_mat_3x', current_period_end: '2027-02-27T00:00:00Z', metadata: { sounder_handle: 'snout-dev' } }
+  ], prodOpts);
+  assert.equal(validDown.changed, true);
+  assert.equal(validDown.userDoc.tier, 'subordinate_hog');
+  assert.equal(validDown.userDoc.billing.status, 'revoked');
+  assert.deepEqual(validDown.userDoc.auth, baseUser.auth);
+  assert.deepEqual(validDown.userDoc.companies, baseUser.companies);
+
+  // 5) Idempotent directory sync (writes once, second run makes 0 changes)
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sounder-sync-test-'));
+  try {
+    fs.writeFileSync(path.join(tmpDir, 'snout-dev.json'), JSON.stringify(baseUser, null, 2) + '\n');
+    fs.writeFileSync(path.join(tmpDir, 'index.json'), JSON.stringify({ users: ['snout-dev.json'] }) + '\n');
+    const subs = [{ id: 'sub_dir_1', status: 'active', product_id: 'prod_mat_3x', current_period_end: '2027-03-01T00:00:00Z', metadata: { reference_id: 'snout-dev' } }];
+    const run1 = syncUsersDirectory({ usersDir: tmpDir, subscriptions: subs, ...prodOpts });
+    assert.equal(run1.updated.length, 1);
+    const run2 = syncUsersDirectory({ usersDir: tmpDir, subscriptions: subs, ...prodOpts });
+    assert.equal(run2.updated.length, 0, 'Second sync with unchanged state must be an idempotent no-op');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+  console.log('   PASS: Polar tier sync, subscriptionId hijack protection, valid downgrade & idempotency verified!');
 }
 
 async function assertCleanVisibleCopy(page, label) {
   const hit = await page.evaluate(() => {
     const text = document.body.innerText || '';
-    const m = text.match(/(\bJSON\b|Shadow DOM|CustomEvent|localStorage|PBKDF2|PayPal|\bD1\b|sendBeacon|Cloudflare Worker|1\.2[×x]|1\.3[×x]|(\$9|\$19|\$89|\$189)\b)/i);
+    const m = text.match(/(\bJSON\b|Shadow DOM|CustomEvent|localStorage|PBKDF2|PayPal|\bD1\b|sendBeacon|Cloudflare Worker|\bHMAC\b|webhook|GitHub Action|Polar API|subscriptionId|1\.2[×x]|1\.3[×x]|(\$9|\$19|\$89|\$189)\b)/i);
     if (m) {
       const idx = Math.max(0, m.index - 35);
       return { term: m[0], context: text.slice(idx, idx + 110).replace(/\s+/g, ' ') };
@@ -773,6 +930,70 @@ async function runBrowserChecks() {
     await regCtx.close();
     console.log('   PASS: Existing & newly signed-up multi-business product isolation verified across Dashboard, Drawer & Directory!');
 
+    // 5d) Tamper-proof Verified Pack Membership + Hosted Checkout URL construction + v8 screenshot
+    console.log('5d) Verifying ?paid=true URL tamper-resistance, checkout URL parameters & capturing v8 Verified Billing screenshot...');
+    const billCtx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+    const billPage = await billCtx.newPage();
+    await billPage.goto(rootBase + 'login.html', { waitUntil: 'networkidle' });
+    await billPage.fill('#login-email', 'dev@snoutdev.demo');
+    await billPage.fill('#login-password', 'snout-demo-password-2026');
+    await Promise.all([billPage.waitForURL('**/dashboard.html'), billPage.click('#login-form button[type="submit"]')]);
+    await billPage.waitForSelector('#dash-main:not([hidden])');
+
+    // Attempt URL spoofing ?paid=true&tier=matriarch -> verified membership MUST remain Subordinate Hog!
+    await billPage.goto(rootBase + 'dashboard.html?paid=true&tier=matriarch', { waitUntil: 'networkidle' });
+    await billPage.waitForSelector('#dash-main:not([hidden])');
+    await billPage.click('.tab-btn[data-tab="billing"]');
+    await billPage.waitForTimeout(200);
+    const verifiedHeading = await billPage.locator('#verified-membership-heading').textContent();
+    assert.ok(verifiedHeading.includes('Subordinate Hog'), `URL spoofing must NOT grant paid status; got: ${verifiedHeading}`);
+
+    // Verify checkout URL builder appends reference_id & customer_email cleanly
+    const builtCheckout = await billPage.evaluate(() =>
+      window.SounderStore.buildCheckoutUrl('https://buy.polar.sh/polar_cl_dom?src=pack', { handle: 'snout-dev', email: 'dev@snoutdev.demo' })
+    );
+    assert.ok(builtCheckout.includes('src=pack') && builtCheckout.includes('reference_id=snout-dev') && builtCheckout.includes('customer_email=dev%40snoutdev.demo'));
+
+    // Intercept data/config.json with live hosted Polar checkout links to verify rendered Upgrade buttons & capture v8 screenshot
+    await billPage.route('**/data/config.json', async (route) => {
+      const real = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/config.json'), 'utf8'));
+      real.billing = {
+        provider: 'polar',
+        dominantCheckoutUrl: 'https://buy.polar.sh/polar_cl_dominant_demo',
+        matriarchCheckoutUrl: 'https://buy.polar.sh/polar_cl_matriarch_demo',
+        customerPortalUrl: 'https://polar.sh/sounder/portal'
+      };
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(real) });
+    });
+    await billPage.reload({ waitUntil: 'networkidle' });
+    await billPage.waitForSelector('#dash-main:not([hidden])');
+    await billPage.click('.tab-btn[data-tab="billing"]');
+    await billPage.waitForTimeout(250);
+    await assertCleanVisibleCopy(billPage, 'dashboard.html [tab=billing live checkout]');
+
+    const renderedBilling = await billPage.evaluate(() => ({
+      domHref: document.getElementById('btn-checkout-dominant')?.getAttribute('href') || '',
+      domHidden: document.getElementById('btn-checkout-dominant')?.hidden,
+      matHref: document.getElementById('btn-checkout-matriarch')?.getAttribute('href') || '',
+      matHidden: document.getElementById('btn-checkout-matriarch')?.hidden,
+      portalHref: document.getElementById('btn-manage-subscription')?.getAttribute('href') || '',
+      portalHidden: document.getElementById('btn-manage-subscription')?.hidden
+    }));
+    assert.equal(renderedBilling.domHidden, false);
+    assert.equal(renderedBilling.matHidden, false);
+    assert.equal(renderedBilling.portalHidden, false);
+    assert.ok(renderedBilling.domHref.includes('reference_id=snout-dev') && renderedBilling.domHref.includes('customer_email=dev%40snoutdev.demo'));
+    assert.ok(renderedBilling.matHref.includes('reference_id=snout-dev') && renderedBilling.matHref.includes('customer_email=dev%40snoutdev.demo'));
+
+    await billPage.evaluate(() => {
+      const el = document.querySelector('[data-panel="billing"]');
+      if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 76, behavior: 'instant' });
+    });
+    await billPage.waitForTimeout(150);
+    await billPage.screenshot({ path: path.join(MEDIA_DIR, 'sounder-static-v8-verified-billing.png'), fullPage: false });
+    await billCtx.close();
+    console.log('   PASS: ?paid=true tamper-resistance, hosted checkout links & v8 verified billing screenshot passed!');
+
     // 6) Strict Mobile Overflow & Top-Banner Audit across 360x800, 375x812, 390x844
     console.log('6) Auditing ALL 11 pages + 3 dashboard tabs across 360x800, 375x812 & 390x844 mobile viewports...');
     for (const vp of [{ width: 360, height: 800 }, { width: 375, height: 812 }, { width: 390, height: 844 }]) {
@@ -821,5 +1042,6 @@ async function runBrowserChecks() {
 
 runStaticFileChecks();
 await runWorkerUnitTests();
+runPolarTierSyncUnitTests();
 await runBrowserChecks();
-console.log('\nALL SOUNDER V6 VERIFICATION TESTS PASSED!');
+console.log('\nALL SOUNDER V8 VERIFICATION TESTS PASSED!');

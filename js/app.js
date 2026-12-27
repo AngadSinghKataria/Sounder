@@ -411,12 +411,40 @@
     });
   }
 
+  async function initPricingBillingCtas() {
+    if (!global.SounderStore) return;
+    const domBtn = document.querySelector('[data-tier-cta="dominant_hog"]');
+    const matBtn = document.querySelector('[data-tier-cta="matriarch"]');
+    if (!domBtn && !matBtn) return;
+
+    const config = await global.SounderStore.loadConfig();
+    if (!global.SounderStore.isLiveBillingConfigured(config)) return;
+
+    const sess = global.SounderStore.getSession();
+    const billing = config.billing || {};
+    if (domBtn && billing.dominantCheckoutUrl) {
+      domBtn.href = sess
+        ? global.SounderStore.buildCheckoutUrl(billing.dominantCheckoutUrl, { handle: sess.handle, email: sess.email })
+        : './dashboard.html';
+      domBtn.textContent = 'Upgrade to Dominant Hogs →';
+      if (sess) { domBtn.target = '_blank'; domBtn.rel = 'noopener noreferrer'; }
+    }
+    if (matBtn && billing.matriarchCheckoutUrl) {
+      matBtn.href = sess
+        ? global.SounderStore.buildCheckoutUrl(billing.matriarchCheckoutUrl, { handle: sess.handle, email: sess.email })
+        : './dashboard.html';
+      matBtn.textContent = 'Upgrade to Matriarchs →';
+      if (sess) { matBtn.target = '_blank'; matBtn.rel = 'noopener noreferrer'; }
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     initNavigation();
     initSpeechBubble();
     initMarquee();
     initTierShowcaseAndSimulator();
     initDirectoryPage();
+    initPricingBillingCtas();
     initLoginPage();
     initRegisterPage();
   });

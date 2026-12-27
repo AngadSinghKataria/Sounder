@@ -298,22 +298,34 @@
           </div>
         </section>
 
-        <!-- TAB 2: Direct Wild Boar Pack Tiers (No Payment Required) -->
+        <!-- TAB 2: Verified Pack Membership & Wild Boar Tiers -->
         <section class="tab-panel" data-panel="billing">
-          <div class="comic-card" style="margin-bottom:22px;">
-            <span class="kicker">OPEN WILD BOAR RANKS</span>
-            <h2 style="margin:8px 0 6px;">Choose your account’s Wild Boar tier</h2>
-            <p class="form-help" style="margin:0;">Switch freely between all three tiers right now with no checkout or payment needed. Your active rank applies immediately to all websites in your Sounder account.</p>
+          <div class="comic-card comic-card-gold" style="margin-bottom:22px;">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;">
+              <div>
+                <span class="kicker">VERIFIED PACK MEMBERSHIP</span>
+                <h2 id="verified-membership-heading" style="margin:8px 0 4px;">Checking your verified membership...</h2>
+                <p id="verified-membership-note" class="form-help" style="margin:0;"></p>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                <span id="verified-membership-badge" class="pill pill-subordinate">Verified</span>
+                <a id="btn-manage-subscription" class="btn btn-sm btn-ghost" href="#" target="_blank" rel="noopener noreferrer" hidden>Manage Subscription →</a>
+              </div>
+            </div>
           </div>
+
+          <div id="billing-mode-notice" class="alert alert-info" style="margin-bottom:20px;"></div>
 
           <div class="grid-3">
             <article class="pricing-card">
               <div>
                 <span class="kicker">1× SHARE · SLIM STRIP</span>
                 <h3 style="margin:10px 0 6px;">Subordinate Hog</h3>
-                <p style="color:var(--ink-muted);font-size:0.92rem;">Clean ~36px warm ivory linen banner strip with your business emblem, headline, and link button.</p>
+                <p style="color:var(--ink-muted);font-size:0.92rem;">Clean ~36px warm ivory linen banner strip with your business emblem, headline, and link button. Always free.</p>
               </div>
-              <button type="button" class="btn btn-ghost" data-preview-tier="subordinate_hog">Select Subordinate Hog (1×)</button>
+              <div style="display:grid;gap:8px;">
+                <button type="button" class="btn btn-ghost" data-preview-tier="subordinate_hog">Preview Subordinate Hog (1×)</button>
+              </div>
             </article>
 
             <article class="pricing-card">
@@ -322,7 +334,10 @@
                 <h3 style="margin:10px 0 6px;">Dominant Hogs</h3>
                 <p style="color:var(--ink-muted);font-size:0.92rem;">Rich ~48px Deep Forest Pine banner with Terracotta button, deal pill, and hover showcase for up to 3 products.</p>
               </div>
-              <button type="button" class="btn btn-ghost" data-preview-tier="dominant_hog">Select Dominant Hogs (2×)</button>
+              <div style="display:grid;gap:8px;">
+                <a id="btn-checkout-dominant" class="btn btn-coral" href="#" target="_blank" rel="noopener noreferrer" hidden>Upgrade to Dominant Hogs →</a>
+                <button type="button" class="btn btn-ghost" data-preview-tier="dominant_hog">Preview Dominant Hogs (2×)</button>
+              </div>
             </article>
 
             <article class="pricing-card featured">
@@ -331,7 +346,10 @@
                 <h3 style="margin:10px 0 6px;color:var(--ivory);">Matriarchs</h3>
                 <p style="font-size:0.92rem;">Largest ~64px Espresso &amp; Brass spotlight banner with crown emblem, 4 product cards, rotating headlines, and your own Sponsor Plate.</p>
               </div>
-              <button type="button" class="btn btn-gold" data-preview-tier="matriarch" style="color:var(--walnut);">Select Matriarchs (3×)</button>
+              <div style="display:grid;gap:8px;">
+                <a id="btn-checkout-matriarch" class="btn btn-gold" href="#" target="_blank" rel="noopener noreferrer" hidden>Upgrade to Matriarchs →</a>
+                <button type="button" class="btn btn-gold" data-preview-tier="matriarch" style="color:var(--walnut);">Preview Matriarchs (3×)</button>
+              </div>
             </article>
           </div>
         </section>

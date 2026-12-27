@@ -14,5 +14,12 @@ crons = ["0 0 * * *"]
 [vars]
 GITHUB_REPO = "AngadSinghKataria/Sounder"
 GITHUB_BRANCH = "main"
+BILLING_WORKFLOW_FILE = "sync-billing.yml"
 RATE_LIMIT_PER_HOUR = "180"
 ALLOWED_ORIGINS = "*"
+
+# Secrets (set via `npx wrangler secret put <NAME>`):
+# - HASH_SALT            : Random daily salt for non-PII analytics rate limiting
+# - GITHUB_TOKEN         : Optional fine-grained PAT (Contents: Read & Write) for daily stats commit
+# - POLAR_WEBHOOK_SECRET : Polar Standard Webhooks signing secret (whsec_...)
+# - GITHUB_ACTIONS_TOKEN : Fine-grained PAT (Actions: Read & Write ONLY) to dispatch sync-billing.yml

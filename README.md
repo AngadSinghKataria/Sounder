@@ -60,6 +60,20 @@ Engineered for zero-configuration GitHub Pages hosting at both `/Sounder/` proje
 
 ---
 
+## Tamper-Proof Tier Verification (Polar.sh + Cloudflare Worker + GitHub Actions)
+
+Sounder keeps paid tier verification 100% server-verified with **zero extra backend servers**:
+- **Never trusts browser state**: `widget.js` on partner sites trusts only committed `data/users/<handle>.json` tiers, and `dashboard.html` ignores `?paid=true` URL tampering.
+- **Hosted Checkout Links (`data/config.json` → `billing`)**: Paste your Polar.sh Checkout Links (`dominantCheckoutUrl`, `matriarchCheckoutUrl`, `customerPortalUrl`); Sounder automatically appends `?reference_id=<handle>&customer_email=<email>`.
+- **Instant Verified Sync (`analytics-worker/` + `.github/workflows/sync-billing.yml`)**:
+  1. Polar sends a Standard Webhooks signed event to `POST /webhooks/billing` on the existing Cloudflare Worker.
+  2. The Worker verifies the raw-body HMAC-SHA256 signature (`whsec_...`, 5-minute replay check), deduplicates `webhook-id` in D1, and dispatches `.github/workflows/sync-billing.yml` via a tightly scoped `GITHUB_ACTIONS_TOKEN` (`Actions: Read and write` only).
+  3. `.github/workflows/sync-billing.yml` runs `scripts/sync_polar_tiers.mjs`, fetches authoritative subscriptions from Polar API (`POLAR_ACCESS_TOKEN`), binds `subscriptionId` inside `data/users/<handle>.json` (preventing competitor downgrade hijacks), and commits only actual tier changes.
+  4. A daily reconciliation cron (`17 2 * * *`) guarantees self-healing. If you haven't deployed the Worker yet, uncomment `17,47 * * * *` in `.github/workflows/sync-billing.yml` for pure GitHub-only polling.
+- Full deployment steps live in [`analytics-worker/README.md`](./analytics-worker/README.md).
+
+---
+
 ## Local Preview & Verification
 
 ```bash

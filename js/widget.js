@@ -278,13 +278,25 @@
     )).filter(Boolean);
 
     const byHandle = new Map();
-    for (const u of users) byHandle.set(String(u.handle || '').toLowerCase(), u);
+    const staticTiersByHandle = new Map();
+    for (const u of users) {
+      const h = String(u.handle || '').toLowerCase();
+      byHandle.set(h, u);
+      staticTiersByHandle.set(h, u.tier || 'subordinate_hog');
+    }
     try {
       const overlayRaw = localStorage.getItem(USERS_OVERLAY_KEY);
       if (overlayRaw) {
         const overlay = JSON.parse(overlayRaw);
         for (const [k, doc] of Object.entries(overlay || {})) {
-          if (doc && doc.handle) byHandle.set(k.toLowerCase(), doc);
+          if (doc && doc.handle) {
+            const h = k.toLowerCase();
+            // Never allow browser overlay to self-promote an existing static account's verified tier
+            const safeDoc = staticTiersByHandle.has(h)
+              ? { ...doc, tier: staticTiersByHandle.get(h) }
+              : doc;
+            byHandle.set(h, safeDoc);
+          }
         }
       }
     } catch {}
