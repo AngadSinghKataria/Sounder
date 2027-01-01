@@ -2,17 +2,10 @@
   "schemaVersion": 1,
   "handle": "fern-craft",
   "name": "Clara Oak",
-  "email": "clara@ferncraft.demo",
   "role": "Solo App Creator",
   "avatar": "pine.svg",
   "tier": "subordinate_hog",
   "createdAt": "2026-12-01T18:05:00Z",
-  "auth": {
-    "hashAlgo": "PBKDF2-SHA256",
-    "iterations": 100000,
-    "salt": "f617a2327976d87d66850eea8c67327c",
-    "passwordHash": "c5a6be72a118462c5599321404a5d5800291eeca8a4abef12b00a25fcaecf860"
-  },
   "companies": [
     {
       "id": "co_fern_notes",
@@ -71,5 +64,6 @@
         "sponsorBarUrl": ""
       }
     }
-  ]
+  ],
+  "listingStatus": "active"
 }

@@ -1,14 +1,12 @@
 /**
- * SounderStore — Client-side data, auth & local activity layer.
- * Uses strictly relative paths (./data/...) so the site works seamlessly at root `/`
- * AND under GitHub Pages project subpaths like `/Sounder/`.
+ * SounderStore — Public listings plus signed-in account calls to Cloudflare Workers.
+ * Relative paths keep GitHub Pages working at `/` and `/Sounder/`.
  */
 (function (global) {
   'use strict';
 
   const STORAGE_KEYS = {
-    USERS_OVERLAY: 'sounder_users_overlay_v1',
-    SESSION: 'sounder_session_v1',
+    SESSION: 'sounder_session_v2',
     LOCAL_STATS: 'sounder_local_stats_v1'
   };
 
@@ -25,8 +23,17 @@
     'palette.svg', 'star.svg', 'party.svg', 'leaf.svg', 'shield.svg'
   ];
 
+  const DEFAULT_WORKERS = {
+    accounts: 'https://sounder-accounts.frolickingpiggy.workers.dev',
+    paypal: 'https://sounder-paypal.frolickingpiggy.workers.dev',
+    razorpay: 'https://sounder-razorpay.frolickingpiggy.workers.dev',
+    paddle: 'https://sounder-paddle.frolickingpiggy.workers.dev',
+    analytics: 'https://sounder-analytics.frolickingpiggy.workers.dev'
+  };
+
   let _configCache = null;
   let _staticUsersCache = null;
+  let _liveListingsCache = null;
 
   function resolveRelative(relPath) {
     return new URL(relPath, global.location.href).href;
@@ -34,9 +41,7 @@
 
   async function fetchJson(relPath) {
     const res = await fetch(resolveRelative(relPath), { cache: 'no-cache' });
-    if (!res.ok) {
-      throw new Error(`Failed to fetch ${relPath}: HTTP ${res.status}`);
-    }
+    if (!res.ok) throw new Error(`Failed to fetch ${relPath}: HTTP ${res.status}`);
     return res.json();
   }
 
@@ -45,122 +50,102 @@
     try {
       _configCache = await fetchJson('./data/config.json');
     } catch (err) {
-      console.warn('[SounderStore] Falling back to default config:', err.message);
       _configCache = {
-        site: { name: 'Sounder', publicBaseUrl: 'https://angadsinghkataria.github.io/Sounder/' },
+        site: { name: 'Sounder', publicBaseUrl: 'https://frolicking-piggy.github.io/Sounder/' },
+        workers: DEFAULT_WORKERS,
+        prices: { dominantUsd: 6.5, matriarchUsd: 8 },
         tierWeights: { subordinate_hog: 1, dominant_hog: 2, matriarch: 3 },
         defaultRotateIntervalSec: 7,
         tiers: DEFAULT_TIERS,
         categories: ['Developer Tools', 'Business & Productivity', 'Design & Creative', 'Marketing & Growth', 'Payments & Finance']
       };
     }
+    _configCache.workers = { ...DEFAULT_WORKERS, ...(_configCache.workers || {}) };
     return _configCache;
+  }
+
+  function workerUrl(config, name) {
+    const cfg = config || _configCache || {};
+    return String((cfg.workers && cfg.workers[name]) || DEFAULT_WORKERS[name] || '').replace(/\/+$/, '');
+  }
+
+  async function workerFetch(name, path, options) {
+    const config = await loadConfig();
+    const base = workerUrl(config, name);
+    const headers = { 'Content-Type': 'application/json', ...((options && options.headers) || {}) };
+    const session = getSession();
+    if (session && session.token && !headers.Authorization) headers.Authorization = 'Bearer ' + session.token;
+    const res = await fetch(base + path, { ...(options || {}), headers });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const err = new Error(data.error || ('Request failed (' + res.status + ')'));
+      err.status = res.status;
+      err.data = data;
+      throw err;
+    }
+    return data;
   }
 
   async function loadStaticUsers() {
     if (_staticUsersCache) return _staticUsersCache.map(u => structuredClone(u));
     const idx = await fetchJson('./data/users/index.json');
     const files = Array.isArray(idx.users) ? idx.users : [];
-    const results = await Promise.all(
-      files.map(async (filename) => {
-        try {
-          const doc = await fetchJson(`./data/users/${filename}`);
-          doc._sourceFile = filename;
-          return doc;
-        } catch (err) {
-          console.warn(`[SounderStore] Could not load user file ${filename}:`, err.message);
-          return null;
-        }
-      })
-    );
+    const results = await Promise.all(files.map(async (filename) => {
+      try {
+        const doc = await fetchJson(`./data/users/${filename}`);
+        doc._sourceFile = filename;
+        return doc;
+      } catch {
+        return null;
+      }
+    }));
     _staticUsersCache = results.filter(Boolean);
     return _staticUsersCache.map(u => structuredClone(u));
   }
 
-  function getUsersOverlay() {
+  async function loadLiveListings() {
+    if (_liveListingsCache) return _liveListingsCache.map(u => structuredClone(u));
     try {
-      const raw = localStorage.getItem(STORAGE_KEYS.USERS_OVERLAY);
-      const parsed = raw ? JSON.parse(raw) : {};
-      return parsed && typeof parsed === 'object' ? parsed : {};
+      const data = await workerFetch('accounts', '/listings', { method: 'GET' });
+      _liveListingsCache = Array.isArray(data.listings) ? data.listings : [];
     } catch {
-      return {};
+      _liveListingsCache = [];
     }
-  }
-
-  function saveUsersOverlay(overlay) {
-    localStorage.setItem(STORAGE_KEYS.USERS_OVERLAY, JSON.stringify(overlay));
+    return _liveListingsCache.map(u => structuredClone(u));
   }
 
   async function loadAllUsers() {
     const staticUsers = await loadStaticUsers();
-    const overlay = getUsersOverlay();
+    const live = await loadLiveListings();
     const byHandle = new Map();
-    for (const u of staticUsers) {
-      byHandle.set(u.handle.toLowerCase(), u);
-    }
-    for (const [handleKey, overrideDoc] of Object.entries(overlay)) {
-      if (overrideDoc && overrideDoc.handle) {
-        byHandle.set(handleKey.toLowerCase(), structuredClone(overrideDoc));
-      }
+    for (const u of staticUsers) byHandle.set(String(u.handle || '').toLowerCase(), u);
+    for (const u of live) {
+      if (u && u.handle) byHandle.set(String(u.handle).toLowerCase(), u);
     }
     return Array.from(byHandle.values());
+  }
+
+  function listingIsActive(user, company) {
+    if ((company.status || 'active') !== 'active') return false;
+    if (user.tier === 'dominant_hog' || user.tier === 'matriarch' || user.founder) return true;
+    return (user.listingStatus || 'active') === 'active';
   }
 
   async function getAllActiveCompanies() {
     const users = await loadAllUsers();
     const list = [];
     for (const u of users) {
-      const companies = Array.isArray(u.companies) ? u.companies : [];
-      for (const co of companies) {
-        if ((co.status || 'active') === 'active') {
-          list.push({
-            ...structuredClone(co),
-            ownerHandle: u.handle,
-            ownerName: u.name,
-            tier: u.tier || 'subordinate_hog'
-          });
-        }
+      for (const co of (Array.isArray(u.companies) ? u.companies : [])) {
+        if (!listingIsActive(u, co)) continue;
+        list.push({
+          ...structuredClone(co),
+          ownerHandle: u.handle,
+          ownerName: u.name,
+          tier: u.tier || 'subordinate_hog'
+        });
       }
     }
     return list;
-  }
-
-  /* ================= Client-Side Salted Password Verification ================= */
-  function generateSaltHex(byteLen = 16) {
-    const bytes = new Uint8Array(byteLen);
-    global.crypto.getRandomValues(bytes);
-    return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
-  }
-
-  async function hashPassword(password, saltHex, iterations = 100000) {
-    const enc = new TextEncoder();
-    const keyMaterial = await global.crypto.subtle.importKey(
-      'raw',
-      enc.encode(password),
-      'PBKDF2',
-      false,
-      ['deriveBits']
-    );
-    const pairs = saltHex.match(/.{1,2}/g) || [];
-    const saltBytes = Uint8Array.from(pairs.map(h => parseInt(h, 16)));
-    const bits = await global.crypto.subtle.deriveBits(
-      { name: 'PBKDF2', salt: saltBytes, iterations, hash: 'SHA-256' },
-      keyMaterial,
-      256
-    );
-    return Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2, '0')).join('');
-  }
-
-  async function verifyPassword(password, authObj) {
-    if (!authObj || !authObj.salt || !authObj.passwordHash) return false;
-    const iterations = Number(authObj.iterations) || 100000;
-    const computed = await hashPassword(password, authObj.salt, iterations);
-    if (computed.length !== authObj.passwordHash.length) return false;
-    let diff = 0;
-    for (let i = 0; i < computed.length; i++) {
-      diff |= computed.charCodeAt(i) ^ authObj.passwordHash.charCodeAt(i);
-    }
-    return diff === 0;
   }
 
   function getSession() {
@@ -172,12 +157,16 @@
     }
   }
 
-  function setSession(userDoc) {
+  function setSession(userDoc, token) {
+    const prev = getSession() || {};
     const session = {
-      handle: userDoc.handle,
+      handle: userDoc.username || userDoc.handle,
+      username: userDoc.username || userDoc.handle,
       email: userDoc.email,
       name: userDoc.name,
       tier: userDoc.tier,
+      founder: !!userDoc.founder,
+      token: token || prev.token || '',
       loggedInAt: new Date().toISOString()
     };
     localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(session));
@@ -188,26 +177,49 @@
     localStorage.removeItem(STORAGE_KEYS.SESSION);
   }
 
-  async function getCurrentUser() {
-    const sess = getSession();
-    if (!sess || !sess.handle) return null;
-    const users = await loadAllUsers();
-    return users.find(u => u.handle.toLowerCase() === sess.handle.toLowerCase()) || null;
+  function captureTokenFromHash() {
+    const hash = String(global.location.hash || '');
+    const match = hash.match(/token=([^&]+)/);
+    if (!match) return '';
+    const token = decodeURIComponent(match[1]);
+    const session = getSession() || {};
+    session.token = token;
+    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(session));
+    history.replaceState(null, '', global.location.pathname + global.location.search);
+    return token;
   }
 
-  async function login(email, password) {
-    const normalized = String(email || '').trim().toLowerCase();
-    const users = await loadAllUsers();
-    const user = users.find(u => String(u.email || '').trim().toLowerCase() === normalized);
-    if (!user) {
-      return { ok: false, error: 'We could not find an account with that email. Try the demo account or create a free account.' };
+  async function getCurrentUser() {
+    captureTokenFromHash();
+    const sess = getSession();
+    if (!sess || !sess.token) return null;
+    try {
+      const data = await workerFetch('accounts', '/me', { method: 'GET' });
+      if (data.user?.needsUsername) {
+        setSession(data.user, sess.token);
+        return data.user;
+      }
+      setSession(data.user, sess.token);
+      return {
+        ...data.user,
+        handle: data.user.username
+      };
+    } catch {
+      return null;
     }
-    const valid = await verifyPassword(String(password || ''), user.auth);
-    if (!valid) {
-      return { ok: false, error: 'That password did not match. For the demo account, use sounder-demo-pass.' };
+  }
+
+  async function login(ident, password) {
+    try {
+      const data = await workerFetch('accounts', '/login', {
+        method: 'POST',
+        body: JSON.stringify({ username: ident, email: ident, password })
+      });
+      setSession(data.user, data.token);
+      return { ok: true, user: { ...data.user, handle: data.user.username } };
+    } catch (err) {
+      return { ok: false, error: err.message || 'Could not sign in. If this is a new setup, paste the Accounts Worker code in Cloudflare first.' };
     }
-    setSession(user);
-    return { ok: true, user };
   }
 
   function slugify(str) {
@@ -218,64 +230,81 @@
       .slice(0, 40) || 'maker';
   }
 
-  async function register({ name, email, handle, password, tier, firstCompany }) {
-    const cleanEmail = String(email || '').trim().toLowerCase();
-    const cleanName = String(name || '').trim();
-    const cleanHandle = slugify(handle || cleanName || cleanEmail.split('@')[0]);
-    const chosenTier = VALID_TIERS.includes(tier) ? tier : 'subordinate_hog';
-
-    if (!cleanName || cleanName.length < 2) return { ok: false, error: 'Please enter your name (at least 2 characters).' };
-    if (!cleanEmail || !cleanEmail.includes('@')) return { ok: false, error: 'Please enter a valid email address.' };
-    if (!password || password.length < 6) return { ok: false, error: 'Please pick a password with at least 6 characters.' };
-
-    const users = await loadAllUsers();
-    if (users.some(u => u.email.toLowerCase() === cleanEmail)) {
-      return { ok: false, error: 'An account with this email already exists. Try logging in instead.' };
+  async function register(payload) {
+    try {
+      const data = await workerFetch('accounts', '/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: payload.name,
+          email: payload.email,
+          username: payload.handle || payload.username,
+          password: payload.password,
+          firstCompany: payload.firstCompany
+        })
+      });
+      setSession(data.user, data.token);
+      return { ok: true, user: { ...data.user, handle: data.user.username } };
+    } catch (err) {
+      return { ok: false, error: err.message || 'Could not create the account.' };
     }
-    if (users.some(u => u.handle.toLowerCase() === cleanHandle)) {
-      return { ok: false, error: `That username "${cleanHandle}" is already taken. Try adding a number or word.` };
+  }
+
+  async function saveAccount(userDoc) {
+    const data = await workerFetch('accounts', '/account', {
+      method: 'PUT',
+      body: JSON.stringify({ name: userDoc.name, companies: userDoc.companies || [] })
+    });
+    _liveListingsCache = null;
+    setSession(data.user, getSession()?.token);
+    return { ...data.user, handle: data.user.username };
+  }
+
+  async function setFounderTier(tier) {
+    const data = await workerFetch('accounts', '/account/tier', {
+      method: 'POST',
+      body: JSON.stringify({ tier })
+    });
+    setSession(data.user, getSession()?.token);
+    return { ...data.user, handle: data.user.username };
+  }
+
+  async function chooseUsername(username) {
+    const data = await workerFetch('accounts', '/username', {
+      method: 'POST',
+      body: JSON.stringify({ username })
+    });
+    setSession(data.user, data.token);
+    return data.user;
+  }
+
+  async function startCheckout(provider, tier, action) {
+    return workerFetch(provider, '/checkout', {
+      method: 'POST',
+      body: JSON.stringify({ tier, action: action || 'subscribe' })
+    });
+  }
+
+  async function loadFx() {
+    try {
+      const data = await workerFetch('accounts', '/fx', { method: 'GET' });
+      if (data && data.ok && data.usdToInr) return data;
+    } catch {}
+    try {
+      const res = await fetch('https://open.er-api.com/v6/latest/USD');
+      const data = await res.json();
+      const inr = Number(data?.rates?.INR);
+      if (inr) return { ok: true, usdToInr: inr };
+    } catch {}
+    return { ok: false, usdToInr: null };
+  }
+
+  function formatPrice(usd, fx) {
+    const dollar = '$' + Number(usd).toFixed(2);
+    if (fx && fx.ok && fx.usdToInr) {
+      const rupees = Math.round(Number(usd) * Number(fx.usdToInr));
+      return dollar + ' / month (about ₹' + rupees.toLocaleString('en-IN') + ')';
     }
-
-    const salt = generateSaltHex(16);
-    const passwordHash = await hashPassword(password, salt, 100000);
-
-    const companies = [];
-    if (firstCompany && firstCompany.name && firstCompany.url) {
-      companies.push(normalizeCompany({
-        id: `co_${slugify(firstCompany.name).replace(/-/g, '_')}_${Date.now().toString(36).slice(-4)}`,
-        slug: slugify(firstCompany.name),
-        name: firstCompany.name.trim(),
-        url: firstCompany.url.trim(),
-        category: firstCompany.category || 'Business & Productivity',
-        tagline: firstCompany.tagline || `${firstCompany.name.trim()} — proud member of the Sounder pack.`,
-        taglines: [firstCompany.tagline || `${firstCompany.name.trim()} — proud member of the Sounder pack.`],
-        logo: firstCompany.logo || 'boar.svg',
-        ctaLabel: 'Visit Site',
-        status: 'active'
-      }));
-    }
-
-    const userDoc = {
-      schemaVersion: 1,
-      handle: cleanHandle,
-      name: cleanName,
-      email: cleanEmail,
-      role: 'Business Owner',
-      avatar: 'boar.svg',
-      tier: chosenTier,
-      createdAt: new Date().toISOString(),
-      auth: {
-        hashAlgo: 'PBKDF2-SHA256',
-        iterations: 100000,
-        salt,
-        passwordHash
-      },
-      companies
-    };
-
-    saveUserOverride(userDoc);
-    setSession(userDoc);
-    return { ok: true, user: userDoc };
+    return dollar + ' / month. The rupee amount is unavailable right now.';
   }
 
   function normalizeCompany(co) {
@@ -283,10 +312,8 @@
     const taglines = Array.isArray(co.taglines) && co.taglines.length
       ? co.taglines.map(t => String(t || '').trim()).filter(Boolean).slice(0, 3)
       : (tagline ? [tagline] : ['Proud member of the Sounder cross-promotion pack.']);
-
     const rot = Number(co.bannerConfig?.rotateIntervalSec);
     const rotateIntervalSec = Number.isFinite(rot) && rot >= 1 && rot <= 60 ? rot : 7;
-
     return {
       id: co.id || `co_${Date.now().toString(36)}`,
       slug: slugify(co.slug || co.name || 'company'),
@@ -321,8 +348,8 @@
       bannerConfig: {
         position: ['top', 'bottom', 'corner'].includes(co.bannerConfig?.position) ? co.bannerConfig.position : 'top',
         theme: ['auto', 'light', 'dark', 'woodland'].includes(co.bannerConfig?.theme) ? co.bannerConfig.theme : 'auto',
-        accentColor: /^#[0-9a-fA-F]{6}$/.test(co.bannerConfig?.accentColor || '') ? co.bannerConfig.accentColor : '#FF5A5F',
-        bgColor: /^#[0-9a-fA-F]{6}$/.test(co.bannerConfig?.bgColor || '') ? co.bannerConfig.bgColor : '#FFF8E7',
+        accentColor: /^#[0-9a-fA-F]{6}$/.test(co.bannerConfig?.accentColor || '') ? co.bannerConfig.accentColor : '#C4553A',
+        bgColor: /^#[0-9a-fA-F]{6}$/.test(co.bannerConfig?.bgColor || '') ? co.bannerConfig.bgColor : '#FBF8F2',
         fontStyle: ['fredoka', 'bangers', 'nunito'].includes(co.bannerConfig?.fontStyle) ? co.bannerConfig.fontStyle : 'fredoka',
         selectedCategories: Array.isArray(co.bannerConfig?.selectedCategories) ? co.bannerConfig.selectedCategories.filter(Boolean) : [],
         rotateIntervalSec,
@@ -333,24 +360,15 @@
         scrollPx: Math.max(0, Number(co.bannerConfig?.scrollPx) || 0),
         announcement: String(co.bannerConfig?.announcement || '').trim(),
         sponsorBarUrl: String(co.bannerConfig?.sponsorBarUrl || '').trim()
-      }
+      },
+      appId: co.appId || slugify(co.slug || co.name) + '-app'
     };
   }
 
   function saveUserOverride(userDoc) {
-    const clean = structuredClone(userDoc);
-    delete clean._sourceFile;
-    const overlay = getUsersOverlay();
-    overlay[clean.handle.toLowerCase()] = clean;
-    saveUsersOverlay(overlay);
-    const sess = getSession();
-    if (sess && sess.handle.toLowerCase() === clean.handle.toLowerCase()) {
-      setSession(clean);
-    }
-    return clean;
+    return userDoc;
   }
 
-  /* ================= Local Session Activity ================= */
   function getLocalStats() {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.LOCAL_STATS);
@@ -369,48 +387,16 @@
     const stats = getLocalStats();
     const type = detail.type || 'impression';
     const slug = detail.companySlug || 'unknown';
-    const name = detail.companyName || slug;
-
     if (!stats.byCompany[slug]) {
-      stats.byCompany[slug] = {
-        name,
-        tier: detail.tier || 'subordinate_hog',
-        impressions: 0,
-        clicks: 0,
-        offeringClicks: 0,
-        sponsorClicks: 0,
-        drawerOpens: 0
-      };
+      stats.byCompany[slug] = { name: detail.companyName || slug, tier: detail.tier || 'subordinate_hog', impressions: 0, clicks: 0, offeringClicks: 0, sponsorClicks: 0, drawerOpens: 0 };
     }
-
     const row = stats.byCompany[slug];
-    row.name = name;
-    if (detail.tier) row.tier = detail.tier;
-
     if (type === 'impression') { stats.totals.impressions++; row.impressions++; }
     if (type === 'click') { stats.totals.clicks++; row.clicks++; }
     if (type === 'offering_click') { stats.totals.offeringClicks++; row.offeringClicks++; }
     if (type === 'sponsor_click') { stats.totals.sponsorClicks++; row.sponsorClicks++; }
     if (type === 'drawer_open') { stats.totals.drawerOpens++; row.drawerOpens++; }
-
-    if (detail.variant && ['A', 'B', 'C'].includes(detail.variant) && (type === 'impression' || type === 'click')) {
-      stats.variants[detail.variant] = (stats.variants[detail.variant] || 0) + 1;
-    }
-
-    stats.recentEvents.unshift({
-      timestamp: detail.timestamp || new Date().toISOString(),
-      type,
-      companySlug: slug,
-      companyName: name,
-      tier: detail.tier || 'subordinate_hog',
-      variant: detail.variant || 'A',
-      target: detail.target || ''
-    });
-    stats.recentEvents = stats.recentEvents.slice(0, 60);
-
-    try {
-      localStorage.setItem(STORAGE_KEYS.LOCAL_STATS, JSON.stringify(stats));
-    } catch {}
+    try { localStorage.setItem(STORAGE_KEYS.LOCAL_STATS, JSON.stringify(stats)); } catch {}
     return stats;
   }
 
@@ -419,256 +405,70 @@
     return getLocalStats();
   }
 
-  async function loadNetworkStats(config) {
-    const cfg = config || await loadConfig();
-    const endpoint = String(cfg?.analyticsEndpoint || '').trim().replace(/\/+$/, '');
-    const summaryUrl = String(cfg?.statsSummaryUrl || './data/stats/summary.json').trim();
+  async function loadPaidStats(filters) {
+    const config = await loadConfig();
+    const params = new URLSearchParams();
+    if (filters?.company) params.set('company', filters.company);
+    if (filters?.source) params.set('source', filters.source);
+    if (filters?.sourceType) params.set('sourceType', filters.sourceType);
+    if (filters?.sources) params.set('sources', filters.sources);
+    const qs = params.toString() ? ('?' + params.toString()) : '';
+    return workerFetch('analytics', '/stats' + qs, { method: 'GET' });
+  }
 
-    let remoteSummary = null;
-    let source = 'pack-rollup';
-
-    if (endpoint) {
-      try {
-        const res = await fetch(`${endpoint}/stats.json`, { cache: 'no-cache' });
-        if (res.ok) {
-          remoteSummary = await res.json();
-          source = 'live-network';
-        }
-      } catch {}
-    }
-
-    if (!remoteSummary) {
-      try {
-        remoteSummary = await fetchJson(summaryUrl);
-        source = 'pack-rollup';
-      } catch {
-        remoteSummary = { totals: {}, byCompany: {} };
-      }
-    }
-
+  async function loadNetworkStats() {
     const local = getLocalStats();
-    const companies = await getAllActiveCompanies();
-    const nameBySlug = new Map(companies.map(c => [c.slug, { name: c.name, tier: c.tier }]));
-
-    const byCompany = {};
-    const addRow = (slug, srcRow) => {
-      if (!byCompany[slug]) {
-        const meta = nameBySlug.get(slug);
-        byCompany[slug] = {
-          name: srcRow.name || meta?.name || slug,
-          tier: srcRow.tier || meta?.tier || 'subordinate_hog',
-          impressions: 0,
-          clicks: 0,
-          drawerOpens: 0,
-          offeringClicks: 0,
-          sponsorClicks: 0
-        };
-      }
-      const target = byCompany[slug];
-      target.impressions += Number(srcRow.impressions) || 0;
-      target.clicks += Number(srcRow.clicks) || 0;
-      target.drawerOpens += Number(srcRow.drawerOpens ?? srcRow.drawer_opens) || 0;
-      target.offeringClicks += Number(srcRow.offeringClicks ?? srcRow.offering_clicks) || 0;
-      target.sponsorClicks += Number(srcRow.sponsorClicks ?? srcRow.sponsor_clicks) || 0;
-    };
-
-    for (const [slug, row] of Object.entries(remoteSummary.byCompany || {})) addRow(slug, row);
-    for (const [slug, row] of Object.entries(local.byCompany || {})) addRow(slug, row);
-
-    const totals = { impressions: 0, clicks: 0, drawerOpens: 0, offeringClicks: 0, sponsorClicks: 0, ctrPct: 0 };
-    for (const row of Object.values(byCompany)) {
-      row.ctrPct = row.impressions > 0 ? Number(((row.clicks / row.impressions) * 100).toFixed(2)) : 0;
-      totals.impressions += row.impressions;
-      totals.clicks += row.clicks;
-      totals.drawerOpens += row.drawerOpens;
-      totals.offeringClicks += row.offeringClicks;
-      totals.sponsorClicks += row.sponsorClicks;
-    }
-    totals.ctrPct = totals.impressions > 0 ? Number(((totals.clicks / totals.impressions) * 100).toFixed(2)) : 0;
-
-    const dailyByCompany = {};
-    const rawDailyByCo = remoteSummary.dailyByCompany || {};
-    const allDaysSet = new Set((remoteSummary.daily || []).map(d => d.day));
-    for (const arr of Object.values(rawDailyByCo)) {
-      for (const item of arr || []) if (item.day) allDaysSet.add(item.day);
-    }
-    const todayKey = new Date().toISOString().slice(0, 10);
-    if (!allDaysSet.size) {
-      for (let i = 13; i >= 0; i--) {
-        allDaysSet.add(new Date(Date.now() - i * 86400000).toISOString().slice(0, 10));
-      }
-    }
-    const sortedDays = Array.from(allDaysSet).sort().slice(-14);
-    const lastDayKey = sortedDays[sortedDays.length - 1] || todayKey;
-
-    for (const [slug, arr] of Object.entries(rawDailyByCo)) {
-      const byDay = new Map((arr || []).map(d => [d.day, d]));
-      dailyByCompany[slug] = sortedDays.map(day => {
-        const d = byDay.get(day);
-        return {
-          day,
-          impressions: Number(d?.impressions) || 0,
-          clicks: Number(d?.clicks) || 0,
-          drawerOpens: Number(d?.drawerOpens ?? d?.drawer_opens) || 0,
-          offeringClicks: Number(d?.offeringClicks ?? d?.offering_clicks) || 0,
-          sponsorClicks: Number(d?.sponsorClicks ?? d?.sponsor_clicks) || 0
-        };
-      });
-    }
-
-    // Merge browser-local session activity into the latest day bucket of dailyByCompany
-    for (const [slug, localRow] of Object.entries(local.byCompany || {})) {
-      if (!dailyByCompany[slug]) {
-        dailyByCompany[slug] = sortedDays.map(day => ({ day, impressions: 0, clicks: 0, drawerOpens: 0, offeringClicks: 0, sponsorClicks: 0 }));
-      }
-      const bucket = dailyByCompany[slug][dailyByCompany[slug].length - 1];
-      if (bucket) {
-        bucket.impressions += Number(localRow.impressions) || 0;
-        bucket.clicks += Number(localRow.clicks) || 0;
-        bucket.drawerOpens += Number(localRow.drawerOpens) || 0;
-        bucket.offeringClicks += Number(localRow.offeringClicks) || 0;
-        bucket.sponsorClicks += Number(localRow.sponsorClicks) || 0;
-      }
-    }
-
-    const daily = sortedDays.map((day, idx) => {
-      const agg = { day, impressions: 0, clicks: 0, drawerOpens: 0, offeringClicks: 0, sponsorClicks: 0 };
-      for (const arr of Object.values(dailyByCompany)) {
-        const row = arr[idx];
-        if (!row) continue;
-        agg.impressions += row.impressions;
-        agg.clicks += row.clicks;
-        agg.drawerOpens += row.drawerOpens;
-        agg.offeringClicks += row.offeringClicks;
-        agg.sponsorClicks += row.sponsorClicks;
-      }
-      return agg;
-    });
-
     return {
-      source,
-      generatedAt: remoteSummary.generatedAt || null,
-      days: sortedDays,
-      lastDayKey,
-      totals,
-      variants: local.variants || { A: 0, B: 0, C: 0 },
-      byCompany,
-      daily,
-      dailyByCompany
+      source: 'local',
+      totals: local.totals,
+      byCompany: local.byCompany,
+      daily: [],
+      dailyByCompany: {},
+      days: [],
+      variants: local.variants
     };
   }
 
   function buildScopedAnalytics(networkStats, userCompanies, scope = 'account') {
-    const days = networkStats.days || [];
-    const emptyDaily = () => days.map(day => ({ day, impressions: 0, clicks: 0, drawerOpens: 0, offeringClicks: 0, sponsorClicks: 0 }));
     const owned = Array.isArray(userCompanies) ? userCompanies : [];
-
-    let targetList = [];
-    let scopeLabel = 'All My Websites (Account Overview)';
-    let fileSuffix = 'account';
-
-    if (scope === 'network') {
-      scopeLabel = 'Full Pack Network';
-      fileSuffix = 'pack';
-      targetList = Object.entries(networkStats.byCompany || {}).map(([slug, r]) => ({
-        slug,
-        name: r.name || slug,
-        tier: r.tier || 'subordinate_hog'
-      }));
-    } else if (scope.startsWith('company:')) {
-      const targetSlug = scope.slice('company:'.length);
-      const found = owned.find(c => c.slug === targetSlug) || owned[0];
-      if (found) {
-        scopeLabel = found.name;
-        fileSuffix = found.slug;
-        targetList = [{ slug: found.slug, name: found.name, tier: found.tier || networkStats.byCompany[found.slug]?.tier || 'subordinate_hog' }];
-      }
-    } else {
-      scope = 'account';
-      scopeLabel = `All My Websites (${owned.length})`;
-      fileSuffix = 'account';
-      targetList = owned.map(c => ({
-        slug: c.slug,
-        name: c.name,
-        tier: c.tier || networkStats.byCompany[c.slug]?.tier || 'subordinate_hog'
-      }));
-    }
-
     const byCompany = {};
     const totals = { impressions: 0, clicks: 0, drawerOpens: 0, offeringClicks: 0, sponsorClicks: 0, ctrPct: 0 };
-    const daily = emptyDaily();
-
-    for (const item of targetList) {
-      const src = networkStats.byCompany[item.slug] || {};
-      const row = {
+    const list = scope.startsWith('company:')
+      ? owned.filter(c => c.slug === scope.slice(8))
+      : owned;
+    for (const item of list) {
+      const src = networkStats.byCompany?.[item.slug] || {};
+      byCompany[item.slug] = {
         slug: item.slug,
-        name: item.name || src.name || item.slug,
-        tier: item.tier || src.tier || 'subordinate_hog',
+        name: item.name,
+        tier: item.tier,
         impressions: Number(src.impressions) || 0,
         clicks: Number(src.clicks) || 0,
         drawerOpens: Number(src.drawerOpens) || 0,
         offeringClicks: Number(src.offeringClicks) || 0,
         sponsorClicks: Number(src.sponsorClicks) || 0
       };
-      row.ctrPct = row.impressions > 0 ? Number(((row.clicks / row.impressions) * 100).toFixed(2)) : 0;
-      byCompany[item.slug] = row;
-
-      totals.impressions += row.impressions;
-      totals.clicks += row.clicks;
-      totals.drawerOpens += row.drawerOpens;
-      totals.offeringClicks += row.offeringClicks;
-      totals.sponsorClicks += row.sponsorClicks;
-
-      const coDaily = networkStats.dailyByCompany?.[item.slug] || emptyDaily();
-      coDaily.forEach((d, idx) => {
-        if (!daily[idx]) return;
-        daily[idx].impressions += Number(d.impressions) || 0;
-        daily[idx].clicks += Number(d.clicks) || 0;
-        daily[idx].drawerOpens += Number(d.drawerOpens) || 0;
-        daily[idx].offeringClicks += Number(d.offeringClicks) || 0;
-        daily[idx].sponsorClicks += Number(d.sponsorClicks) || 0;
-      });
+      totals.impressions += byCompany[item.slug].impressions;
+      totals.clicks += byCompany[item.slug].clicks;
+      totals.drawerOpens += byCompany[item.slug].drawerOpens;
+      totals.offeringClicks += byCompany[item.slug].offeringClicks;
+      totals.sponsorClicks += byCompany[item.slug].sponsorClicks;
     }
-
-    totals.ctrPct = totals.impressions > 0 ? Number(((totals.clicks / totals.impressions) * 100).toFixed(2)) : 0;
-
-    return {
-      scope,
-      scopeLabel,
-      fileSuffix,
-      source: networkStats.source,
-      totals,
-      byCompany,
-      daily
-    };
+    totals.ctrPct = totals.impressions ? Number(((totals.clicks / totals.impressions) * 100).toFixed(2)) : 0;
+    return { scope, scopeLabel: 'Banner activity', fileSuffix: 'account', totals, byCompany, daily: networkStats.daily || [] };
   }
 
   function exportLocalStatsCsv(mergedStats, suffix) {
     const stats = mergedStats || getLocalStats();
-    const rows = [
-      ['business_slug', 'business_name', 'tier', 'views', 'clicks', 'click_rate_pct', 'showcase_opens', 'product_clicks', 'sponsor_clicks']
-    ];
+    const rows = [['business_slug', 'business_name', 'views', 'clicks']];
     for (const [slug, r] of Object.entries(stats.byCompany || {})) {
-      const ctr = r.impressions > 0 ? ((r.clicks / r.impressions) * 100).toFixed(2) : '0.00';
-      rows.push([
-        slug,
-        `"${String(r.name || slug).replace(/"/g, '""')}"`,
-        r.tier,
-        r.impressions,
-        r.clicks,
-        ctr,
-        r.drawerOpens || 0,
-        r.offeringClicks || 0,
-        r.sponsorClicks || 0
-      ]);
+      rows.push([slug, `"${String(r.name || slug).replace(/"/g, '""')}"`, r.impressions || 0, r.clicks || 0]);
     }
-    const csv = rows.map(r => r.join(',')).join('\n') + '\n';
-    const blob = new Blob([csv], { type: 'text/csv' });
+    const blob = new Blob([rows.map(r => r.join(',')).join('\n') + '\n'], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    const cleanSuffix = slugify(suffix || stats.fileSuffix || 'banner');
-    a.download = cleanSuffix === 'banner' ? 'sounder-banner-activity.csv' : `sounder-${cleanSuffix}-activity.csv`;
+    a.download = 'sounder-' + slugify(suffix || 'activity') + '.csv';
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -676,57 +476,46 @@
   }
 
   async function getVerifiedUserRecord(handle) {
-    const clean = String(handle || '').trim().toLowerCase();
-    if (!clean) return null;
-    try {
-      const staticUsers = await loadStaticUsers();
-      return staticUsers.find(u => String(u.handle || '').toLowerCase() === clean) || null;
-    } catch {
-      return null;
-    }
+    const user = await getCurrentUser();
+    if (user && String(user.username || user.handle).toLowerCase() === String(handle || '').toLowerCase()) return user;
+    return user;
   }
 
-  function isLiveBillingConfigured(config) {
-    const b = config?.billing || {};
-    return Boolean(String(b.dominantCheckoutUrl || '').trim() || String(b.matriarchCheckoutUrl || '').trim());
-  }
-
-  function buildCheckoutUrl(baseUrl, { handle = '', email = '' } = {}) {
-    const raw = String(baseUrl || '').trim();
-    if (!/^https?:\/\//i.test(raw)) return '';
-    try {
-      const u = new URL(raw);
-      if (handle) u.searchParams.set('reference_id', String(handle).trim());
-      if (email) u.searchParams.set('customer_email', String(email).trim());
-      return u.href;
-    } catch {
-      return raw;
-    }
+  function oauthStartUrl(provider) {
+    return workerUrl(_configCache, 'accounts') + '/oauth/' + provider;
   }
 
   global.SounderStore = {
     STORAGE_KEYS,
     VALID_TIERS,
     ALLOWED_LOGOS,
+    DEFAULT_WORKERS,
     loadConfig,
     loadStaticUsers,
     loadAllUsers,
     getVerifiedUserRecord,
-    isLiveBillingConfigured,
-    buildCheckoutUrl,
     getAllActiveCompanies,
-    hashPassword,
-    verifyPassword,
     getSession,
     setSession,
     clearSession,
+    captureTokenFromHash,
     getCurrentUser,
     login,
     register,
+    saveAccount,
+    setFounderTier,
+    chooseUsername,
+    startCheckout,
+    loadFx,
+    formatPrice,
+    oauthStartUrl,
+    workerUrl,
+    workerFetch,
     normalizeCompany,
     saveUserOverride,
     getLocalStats,
     loadNetworkStats,
+    loadPaidStats,
     buildScopedAnalytics,
     recordLocalEvent,
     clearLocalStats,

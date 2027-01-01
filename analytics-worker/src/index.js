@@ -1,623 +1,221 @@
 /**
- * Sounder Free Cloudflare Worker + D1 Analytics Collector & Daily GitHub File Publisher
- * Zero runtime dependencies · Zero raw IP storage · Zero PII.
- *
- * Endpoints:
- *   POST /hit        — Accepts secret-free sendBeacon/fetch events, validates strictly,
- *                      applies non-PII daily-salted hash rate limiting, atomically upserts D1.
- *   GET  /stats.json — Public CORS-enabled aggregated stats per business & network totals.
- *   GET  /stats.csv  — Public CORS-enabled CSV export matching dashboard columns.
- *   scheduled()      — Daily cron building data/stats/summary.json & data/stats/summary.csv
- *                      and optionally committing them to GitHub via Contents API (GITHUB_TOKEN secret).
+ * Sounder Analytics Worker (self-contained; paste this whole file into the Cloudflare dashboard).
+ * Accepts batched banner events only when at least one paid-tier listing is involved.
+ * Paid users read charts with filters. Secrets come only from Cloudflare bindings.
  */
 
-const VALID_EVENTS = new Set([
-  'impression',
-  'click',
-  'drawer_open',
-  'offering_click',
-  'sponsor_click'
-]);
+const VALID_EVENTS = new Set(['impression', 'click', 'drawer_open', 'offering_click', 'sponsor_click']);
+const PAID_TIERS = new Set(['dominant_hog', 'matriarch']);
+const DEFAULT_ORIGIN = 'https://frolicking-piggy.github.io';
+const MAX_BATCH = 40;
+const MAX_BODY = 16384;
 
-const VALID_TIERS = new Set([
-  'subordinate_hog',
-  'dominant_hog',
-  'matriarch'
-]);
-
-const EVENT_COLUMN = {
-  impression: 'impressions',
-  click: 'clicks',
-  drawer_open: 'drawer_opens',
-  offering_click: 'offering_clicks',
-  sponsor_click: 'sponsor_clicks'
-};
-
-const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,63}$/i;
-const MAX_BODY_BYTES = 1024;
-const MAX_WEBHOOK_SKEW_SEC = 300;
-const RELEVANT_BILLING_EVENTS = new Set([
-  'subscription.created',
-  'subscription.updated',
-  'subscription.active',
-  'subscription.canceled',
-  'subscription.revoked',
-  'order.paid'
-]);
-
-function base64ToBytes(b64) {
-  const bin = atob(String(b64 || '').trim());
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
-function timingSafeEqualBytes(a, b) {
-  if (!(a instanceof Uint8Array) || !(b instanceof Uint8Array) || a.length !== b.length) {
-    return false;
-  }
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) {
-    diff |= a[i] ^ b[i];
-  }
-  return diff === 0;
-}
-
-export function decodeWebhookSecret(secret) {
-  const raw = String(secret || '').trim();
-  if (!raw) return null;
-  if (raw.startsWith('whsec_')) {
-    try {
-      return base64ToBytes(raw.slice('whsec_'.length));
-    } catch {
-      return null;
-    }
-  }
-  try {
-    return base64ToBytes(raw);
-  } catch {
-    return new TextEncoder().encode(raw);
-  }
-}
-
-export async function verifyStandardWebhook({
-  webhookId,
-  webhookTimestamp,
-  webhookSignature,
-  rawBody,
-  secret,
-  nowMs = Date.now(),
-  maxSkewSec = MAX_WEBHOOK_SKEW_SEC
-}) {
-  if (!webhookId || !webhookTimestamp || !webhookSignature || !secret) {
-    return { ok: false, reason: 'Missing required Standard Webhooks headers or secret' };
-  }
-
-  const tsSec = Number(webhookTimestamp);
-  if (!Number.isFinite(tsSec) || !Number.isInteger(tsSec)) {
-    return { ok: false, reason: 'Invalid webhook-timestamp' };
-  }
-
-  const nowSec = Math.floor(nowMs / 1000);
-  if (Math.abs(nowSec - tsSec) > maxSkewSec) {
-    return { ok: false, reason: 'Stale webhook-timestamp outside 5-minute replay window' };
-  }
-
-  const keyBytes = decodeWebhookSecret(secret);
-  if (!keyBytes || keyBytes.length === 0) {
-    return { ok: false, reason: 'Invalid webhook signing secret' };
-  }
-
-  const key = await crypto.subtle.importKey(
-    'raw',
-    keyBytes,
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign']
-  );
-
-  const signedPayload = new TextEncoder().encode(`${webhookId}.${webhookTimestamp}.${rawBody}`);
-  const expectedBuf = await crypto.subtle.sign('HMAC', key, signedPayload);
-  const expectedBytes = new Uint8Array(expectedBuf);
-
-  const parts = String(webhookSignature).trim().split(/\s+/).filter(Boolean);
-  for (const part of parts) {
-    const commaIdx = part.indexOf(',');
-    if (commaIdx <= 0) continue;
-    const version = part.slice(0, commaIdx);
-    const sigB64 = part.slice(commaIdx + 1);
-    if (version !== 'v1' || !sigB64) continue;
-    try {
-      const providedBytes = base64ToBytes(sigB64);
-      if (timingSafeEqualBytes(expectedBytes, providedBytes)) {
-        return { ok: true };
-      }
-    } catch {}
-  }
-
-  return { ok: false, reason: 'Signature mismatch' };
-}
-
-async function dispatchBillingSyncWorkflow(env, eventType) {
-  const repo = env.GITHUB_REPO;
-  const branch = env.GITHUB_BRANCH || 'main';
-  const workflowFile = env.BILLING_WORKFLOW_FILE || 'sync-billing.yml';
-  const token = env.GITHUB_ACTIONS_TOKEN;
-  const fetchFn = env.__fetch || fetch;
-
-  if (!repo || !token) {
-    return { skipped: true };
-  }
-
-  const url = `https://api.github.com/repos/${repo}/actions/workflows/${encodeURIComponent(workflowFile)}/dispatches`;
-  const res = await fetchFn(url, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/vnd.github+json',
-      'Content-Type': 'application/json',
-      'User-Agent': 'sounder-billing-webhook/1.0'
-    },
-    body: JSON.stringify({
-      ref: branch,
-      inputs: {
-        reason: `webhook:${eventType}`
-      }
-    })
+function json(data, status, headers) {
+  return new Response(JSON.stringify(data), {
+    status: status || 200,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', ...(headers || {}) }
   });
-
-  if (!res.ok) {
-    const errTxt = await res.text();
-    throw new Error(`GitHub workflow_dispatch failed (${res.status}): ${errTxt.slice(0, 200)}`);
-  }
-  return { dispatched: true, workflowFile };
 }
 
-function corsHeaders(env, extra = {}) {
+function allowedOrigin(request, env) {
+  const origin = request.headers.get('Origin') || '';
+  const extra = String(env.ALLOWED_ORIGINS || DEFAULT_ORIGIN).split(',').map(s => s.trim()).filter(Boolean);
+  if (origin && extra.includes(origin)) return origin;
+  if (origin === DEFAULT_ORIGIN) return origin;
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
+  if (!origin) return extra[0] || DEFAULT_ORIGIN;
+  return origin;
+}
+
+function corsHeaders(request, env) {
   return {
-    'Access-Control-Allow-Origin': (env && env.ALLOWED_ORIGINS) || '*',
+    'Access-Control-Allow-Origin': allowedOrigin(request, env),
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
-    ...extra
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    Vary: 'Origin'
   };
 }
 
-export function normalizeHost(request, bodyHost) {
-  const headerRef = request.headers.get('Origin') || request.headers.get('Referer') || '';
-  if (headerRef) {
-    try {
-      return new URL(headerRef).hostname.toLowerCase().slice(0, 80);
-    } catch {}
+function githubOwnerRepo(env) {
+  void env.GITHUB_TOKEN;
+  let owner = String(env.GITHUB_OWNER || '').trim();
+  let repo = String(env.GITHUB_REPO || '').trim();
+  if (repo.includes('/') && !owner) {
+    const parts = repo.split('/');
+    owner = parts[0];
+    repo = parts[1] || '';
   }
-  return String(bodyHost || 'unknown')
-    .toLowerCase()
-    .replace(/[^a-z0-9.-]/g, '')
-    .slice(0, 80) || 'unknown';
+  return { owner: owner || 'Frolicking-Piggy', repo: repo || 'Sounder' };
 }
 
-export async function computeActorHash(request, dayKey, env) {
-  const ip = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || 'local';
-  const ua = (request.headers.get('User-Agent') || '').slice(0, 120);
-  const salt = (env && env.HASH_SALT) || 'sounder-daily-salt';
-  const data = new TextEncoder().encode(`${dayKey}|${salt}|${ip}|${ua}`);
-  const digest = await crypto.subtle.digest('SHA-256', data);
-  return Array.from(new Uint8Array(digest))
-    .map(b => b.toString(16).padStart(2, '0'))
-    .join('');
+function slugOk(value) {
+  return /^[a-z0-9][a-z0-9-]{0,63}$/i.test(String(value || ''));
 }
 
-export function validateHitPayload(rawText) {
-  if (typeof rawText !== 'string' || rawText.length === 0 || rawText.length > MAX_BODY_BYTES) {
-    return { ok: false, error: 'Payload empty or exceeds 1024 bytes' };
-  }
-  let parsed;
-  try {
-    parsed = JSON.parse(rawText);
-  } catch {
-    return { ok: false, error: 'Malformed payload' };
-  }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return { ok: false, error: 'Payload must be an object' };
-  }
-
-  const event = String(parsed.event || '').trim();
-  const company = String(parsed.company || '').trim().toLowerCase();
-  const tier = String(parsed.tier || '').trim();
-
-  if (!VALID_EVENTS.has(event)) {
-    return { ok: false, error: `Invalid event: ${event}` };
-  }
-  if (!SLUG_RE.test(company)) {
-    return { ok: false, error: `Invalid company slug: ${company}` };
-  }
-  if (!VALID_TIERS.has(tier)) {
-    return { ok: false, error: `Invalid tier: ${tier}` };
-  }
-
-  return {
-    ok: true,
-    data: {
-      event,
-      company,
-      tier,
-      host: String(parsed.host || '').trim().slice(0, 80)
-    }
-  };
+function sourceOk(value) {
+  return /^[a-z0-9][a-z0-9._:-]{0,79}$/i.test(String(value || ''));
 }
 
-export async function buildAggregatedStats(db) {
-  const { results } = await db
-    .prepare(
-      `SELECT company_slug,
-              MAX(tier) AS tier,
-              SUM(impressions) AS impressions,
-              SUM(clicks) AS clicks,
-              SUM(drawer_opens) AS drawer_opens,
-              SUM(offering_clicks) AS offering_clicks,
-              SUM(sponsor_clicks) AS sponsor_clicks
-         FROM daily_stats
-        GROUP BY company_slug
-        ORDER BY impressions DESC, company_slug ASC`
-    )
-    .all();
+function validateEvent(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const event = String(raw.event || raw.type || '').trim();
+  const company = String(raw.company || raw.companySlug || '').trim().toLowerCase();
+  const tier = String(raw.tier || '').trim();
+  const hostTier = String(raw.hostTier || '').trim();
+  const source = String(raw.source || raw.host || 'unknown').trim().toLowerCase().slice(0, 80);
+  const sourceType = String(raw.sourceType || 'website').trim() === 'app' ? 'app' : 'website';
+  if (!VALID_EVENTS.has(event) || !slugOk(company)) return null;
+  if (!PAID_TIERS.has(tier) && !PAID_TIERS.has(hostTier)) return null;
+  if (!sourceOk(source) && source !== 'unknown') return null;
+  return { event, company, tier: PAID_TIERS.has(tier) ? tier : hostTier || 'dominant_hog', source, sourceType };
+}
 
-  const dailyQuery = await db
-    .prepare(
-      `SELECT day,
-              company_slug,
-              SUM(impressions) AS impressions,
-              SUM(clicks) AS clicks,
-              SUM(drawer_opens) AS drawer_opens,
-              SUM(offering_clicks) AS offering_clicks,
-              SUM(sponsor_clicks) AS sponsor_clicks
-         FROM daily_stats
-        GROUP BY day, company_slug
-        ORDER BY day ASC, company_slug ASC`
-    )
-    .all();
+async function accountsMe(env, request) {
+  const base = String(env.ACCOUNTS_WORKER_URL || 'https://sounder-accounts.frolickingpiggy.workers.dev').replace(/\/+$/, '');
+  const auth = request.headers.get('Authorization') || '';
+  if (!auth) return null;
+  const res = await fetch(base + '/me', { headers: { Authorization: auth } });
+  if (!res.ok) return null;
+  const data = await res.json();
+  return data.user || null;
+}
 
-  const totals = {
-    impressions: 0,
-    clicks: 0,
-    drawerOpens: 0,
-    offeringClicks: 0,
-    sponsorClicks: 0,
-    ctrPct: 0
-  };
+async function ensureSchema(db) {
+  await db.prepare(`CREATE TABLE IF NOT EXISTS banner_events (
+    day TEXT NOT NULL,
+    company_slug TEXT NOT NULL,
+    source TEXT NOT NULL,
+    source_type TEXT NOT NULL,
+    event TEXT NOT NULL,
+    count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, company_slug, source, source_type, event)
+  )`).run();
+}
 
+async function recordEvents(env, events) {
+  const day = new Date().toISOString().slice(0, 10);
+  for (const item of events) {
+    await env.SOUNDER_DB.prepare(
+      `INSERT INTO banner_events (day, company_slug, source, source_type, event, count)
+       VALUES (?1, ?2, ?3, ?4, ?5, 1)
+       ON CONFLICT(day, company_slug, source, source_type, event)
+       DO UPDATE SET count = count + 1`
+    ).bind(day, item.company, item.source, item.sourceType, item.event).run();
+  }
+}
+
+function emptyTotals() {
+  return { impressions: 0, clicks: 0, drawerOpens: 0, offeringClicks: 0, sponsorClicks: 0, ctrPct: 0 };
+}
+
+function addEvent(totals, event, count) {
+  if (event === 'impression') totals.impressions += count;
+  if (event === 'click') totals.clicks += count;
+  if (event === 'drawer_open') totals.drawerOpens += count;
+  if (event === 'offering_click') totals.offeringClicks += count;
+  if (event === 'sponsor_click') totals.sponsorClicks += count;
+}
+
+async function queryStats(env, { companies, source, sourceType, sources }) {
+  const placeholders = companies.map((_, i) => '?' + (i + 1)).join(',');
+  let sql = `SELECT day, company_slug, source, source_type, event, SUM(count) AS count
+             FROM banner_events WHERE company_slug IN (${placeholders})`;
+  const binds = [...companies];
+  if (source) {
+    sql += ` AND source = ?${binds.length + 1}`;
+    binds.push(source);
+  } else if (Array.isArray(sources) && sources.length) {
+    sql += ` AND source IN (${sources.map((_, i) => '?' + (binds.length + i + 1)).join(',')})`;
+    binds.push(...sources);
+  }
+  if (sourceType === 'website' || sourceType === 'app') {
+    sql += ` AND source_type = ?${binds.length + 1}`;
+    binds.push(sourceType);
+  }
+  sql += ' GROUP BY day, company_slug, source, source_type, event ORDER BY day ASC';
+  const stmt = env.SOUNDER_DB.prepare(sql);
+  const { results } = await stmt.bind(...binds).all();
+
+  const totals = emptyTotals();
+  const dailyMap = new Map();
   const byCompany = {};
+  const bySource = {};
   for (const row of results || []) {
-    const impressions = Number(row.impressions) || 0;
-    const clicks = Number(row.clicks) || 0;
-    const drawerOpens = Number(row.drawer_opens) || 0;
-    const offeringClicks = Number(row.offering_clicks) || 0;
-    const sponsorClicks = Number(row.sponsor_clicks) || 0;
-    const ctrPct = impressions > 0 ? Number(((clicks / impressions) * 100).toFixed(2)) : 0;
-
-    totals.impressions += impressions;
-    totals.clicks += clicks;
-    totals.drawerOpens += drawerOpens;
-    totals.offeringClicks += offeringClicks;
-    totals.sponsorClicks += sponsorClicks;
-
-    byCompany[row.company_slug] = {
-      tier: row.tier || 'subordinate_hog',
-      impressions,
-      clicks,
-      drawerOpens,
-      offeringClicks,
-      sponsorClicks,
-      ctrPct
-    };
+    const count = Number(row.count) || 0;
+    addEvent(totals, row.event, count);
+    const day = row.day;
+    if (!dailyMap.has(day)) dailyMap.set(day, { day, ...emptyTotals() });
+    addEvent(dailyMap.get(day), row.event, count);
+    if (!byCompany[row.company_slug]) byCompany[row.company_slug] = emptyTotals();
+    addEvent(byCompany[row.company_slug], row.event, count);
+    const sourceKey = row.source_type + ':' + row.source;
+    if (!bySource[sourceKey]) bySource[sourceKey] = { source: row.source, sourceType: row.source_type, ...emptyTotals() };
+    addEvent(bySource[sourceKey], row.event, count);
   }
-
-  totals.ctrPct = totals.impressions > 0
-    ? Number(((totals.clicks / totals.impressions) * 100).toFixed(2))
-    : 0;
-
-  // Build 14-day daily time-series (overall and per-company)
-  const dailyTotalsMap = new Map();
-  const dailyByCompany = {};
-  for (const row of dailyQuery?.results || []) {
-    const day = String(row.day || '');
-    if (!day) continue;
-    const entry = {
-      day,
-      impressions: Number(row.impressions) || 0,
-      clicks: Number(row.clicks) || 0,
-      drawerOpens: Number(row.drawer_opens) || 0,
-      offeringClicks: Number(row.offering_clicks) || 0,
-      sponsorClicks: Number(row.sponsor_clicks) || 0
-    };
-    if (!dailyByCompany[row.company_slug]) dailyByCompany[row.company_slug] = [];
-    dailyByCompany[row.company_slug].push(entry);
-
-    const agg = dailyTotalsMap.get(day) || { day, impressions: 0, clicks: 0, drawerOpens: 0, offeringClicks: 0, sponsorClicks: 0 };
-    agg.impressions += entry.impressions;
-    agg.clicks += entry.clicks;
-    agg.drawerOpens += entry.drawerOpens;
-    agg.offeringClicks += entry.offeringClicks;
-    agg.sponsorClicks += entry.sponsorClicks;
-    dailyTotalsMap.set(day, agg);
-  }
-
-  const daily = Array.from(dailyTotalsMap.values())
-    .sort((a, b) => a.day.localeCompare(b.day))
-    .slice(-14);
-
-  for (const slug of Object.keys(dailyByCompany)) {
-    dailyByCompany[slug] = dailyByCompany[slug]
-      .sort((a, b) => a.day.localeCompare(b.day))
-      .slice(-14);
-  }
-
-  return {
-    schemaVersion: 1,
-    generatedAt: new Date().toISOString(),
-    totals,
-    byCompany,
-    daily,
-    dailyByCompany
-  };
-}
-
-export function buildStatsCsv(summary) {
-  const header = ['company_slug', 'tier', 'impressions', 'clicks', 'ctr_pct', 'drawer_opens', 'offering_clicks', 'sponsor_clicks'];
-  const rows = [header.join(',')];
-  for (const [slug, r] of Object.entries(summary.byCompany || {})) {
-    rows.push([
-      slug,
-      r.tier,
-      r.impressions,
-      r.clicks,
-      r.ctrPct.toFixed(2),
-      r.drawerOpens,
-      r.offeringClicks,
-      r.sponsorClicks
-    ].join(','));
-  }
-  return rows.join('\n') + '\n';
-}
-
-function toBase64Utf8(str) {
-  const bytes = new TextEncoder().encode(str);
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return btoa(bin);
-}
-
-async function commitFileToGitHub(env, repoPath, content, message) {
-  const repo = env.GITHUB_REPO;
-  const branch = env.GITHUB_BRANCH || 'main';
-  const token = env.GITHUB_TOKEN;
-  if (!repo || !token) return { skipped: true };
-
-  const apiBase = `https://api.github.com/repos/${repo}/contents/${repoPath}`;
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    Accept: 'application/vnd.github+json',
-    'User-Agent': 'sounder-analytics-worker'
-  };
-
-  let existingSha = null;
-  const getRes = await fetch(`${apiBase}?ref=${encodeURIComponent(branch)}`, { headers });
-  if (getRes.ok) {
-    const existing = await getRes.json();
-    existingSha = existing.sha || null;
-  }
-
-  const putBody = {
-    message,
-    content: toBase64Utf8(content),
-    branch,
-    ...(existingSha ? { sha: existingSha } : {})
-  };
-
-  const putRes = await fetch(apiBase, {
-    method: 'PUT',
-    headers: { ...headers, 'Content-Type': 'application/json' },
-    body: JSON.stringify(putBody)
+  totals.ctrPct = totals.impressions ? Number(((totals.clicks / totals.impressions) * 100).toFixed(2)) : 0;
+  const daily = Array.from(dailyMap.values()).map(d => {
+    d.ctrPct = d.impressions ? Number(((d.clicks / d.impressions) * 100).toFixed(2)) : 0;
+    return d;
   });
-
-  if (!putRes.ok) {
-    const errTxt = await putRes.text();
-    throw new Error(`GitHub commit failed (${putRes.status}): ${errTxt.slice(0, 200)}`);
-  }
-  return { ok: true, path: repoPath };
+  return { totals, daily, byCompany, bySource };
 }
 
-export async function handleFetch(request, env) {
+async function handleFetch(request, env) {
+  githubOwnerRepo(env);
   const url = new URL(request.url);
-  const pathname = url.pathname.replace(/\/+$/, '') || '/';
+  const path = url.pathname.replace(/\/+$/, '') || '/';
+  const cors = corsHeaders(request, env);
 
-  if (request.method === 'OPTIONS') {
-    return new Response(null, { status: 204, headers: corsHeaders(env) });
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+  if (request.method === 'GET' && (path === '/' || path === '/health')) {
+    return json({ ok: true, service: 'sounder-analytics' }, 200, cors);
   }
 
-  if (request.method === 'POST' && pathname === '/hit') {
+  if (env.SOUNDER_DB) await ensureSchema(env.SOUNDER_DB);
+
+  if (request.method === 'POST' && (path === '/batch' || path === '/hit')) {
     const rawText = await request.text();
-    const check = validateHitPayload(rawText);
-    if (!check.ok) {
-      return new Response(JSON.stringify({ error: check.error }), {
-        status: 400,
-        headers: corsHeaders(env, { 'Content-Type': 'application/json' })
-      });
+    if (!rawText || rawText.length > MAX_BODY) return json({ error: 'Payload too large' }, 400, cors);
+    let parsed;
+    try { parsed = JSON.parse(rawText); } catch { return json({ error: 'Malformed payload' }, 400, cors); }
+    const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.events) ? parsed.events : [parsed]);
+    const accepted = [];
+    for (const item of list.slice(0, MAX_BATCH)) {
+      const valid = validateEvent(item);
+      if (valid) accepted.push(valid);
     }
-
-    const now = new Date();
-    const dayKey = now.toISOString().slice(0, 10);
-    const dayHourKey = now.toISOString().slice(0, 13);
-    const limit = Math.max(1, Number(env.RATE_LIMIT_PER_HOUR) || 180);
-
-    // Non-PII daily-salted hash rate limit
-    const actorHash = await computeActorHash(request, dayKey, env);
-    const rlRow = await env.SOUNDER_DB
-      .prepare(
-        `INSERT INTO rate_limits (day_hour, actor_hash, count)
-         VALUES (?1, ?2, 1)
-         ON CONFLICT(day_hour, actor_hash) DO UPDATE SET count = count + 1
-         RETURNING count`
-      )
-      .bind(dayHourKey, actorHash)
-      .first();
-
-    if (rlRow && Number(rlRow.count) > limit) {
-      return new Response(JSON.stringify({ error: 'Rate limit exceeded' }), {
-        status: 429,
-        headers: corsHeaders(env, { 'Content-Type': 'application/json' })
-      });
-    }
-
-    // Normalize host (validated, not stored as PII)
-    normalizeHost(request, check.data.host);
-
-    const col = EVENT_COLUMN[check.data.event];
-    await env.SOUNDER_DB
-      .prepare(
-        `INSERT INTO daily_stats (day, company_slug, tier, ${col})
-         VALUES (?1, ?2, ?3, 1)
-         ON CONFLICT(day, company_slug, tier) DO UPDATE SET
-           ${col} = ${col} + 1,
-           updated_at = datetime('now')`
-      )
-      .bind(dayKey, check.data.company, check.data.tier)
-      .run();
-
-    return new Response(null, { status: 204, headers: corsHeaders(env) });
+    if (!accepted.length) return json({ ok: true, accepted: 0, ignored: true }, 200, cors);
+    if (env.SOUNDER_DB) await recordEvents(env, accepted);
+    return json({ ok: true, accepted: accepted.length }, 200, cors);
   }
 
-  if (request.method === 'POST' && pathname === '/webhooks/billing') {
-    const rawBody = await request.text();
-    const webhookId = request.headers.get('webhook-id') || '';
-    const webhookTimestamp = request.headers.get('webhook-timestamp') || '';
-    const webhookSignature = request.headers.get('webhook-signature') || '';
-
-    const verification = await verifyStandardWebhook({
-      webhookId,
-      webhookTimestamp,
-      webhookSignature,
-      rawBody,
-      secret: env.POLAR_WEBHOOK_SECRET || '',
-      nowMs: env.__nowMs || Date.now()
-    });
-
-    if (!verification.ok) {
-      return new Response(JSON.stringify({ error: verification.reason }), {
-        status: 401,
-        headers: { 'Content-Type': 'application/json' }
-      });
+  if (request.method === 'GET' && (path === '/stats' || path === '/stats.json')) {
+    const user = await accountsMe(env, request);
+    if (!user) return json({ error: 'Please sign in to view analytics.' }, 401, cors);
+    if (!PAID_TIERS.has(user.tier) && !user.founder) {
+      return json({ error: 'Banner activity is included with Dominant Hogs and Matriarchs.' }, 403, cors);
     }
+    const owned = (user.companies || []).map(c => String(c.slug || '').toLowerCase()).filter(slugOk);
+    if (!owned.length) return json({ totals: emptyTotals(), daily: [], byCompany: {}, bySource: {} }, 200, cors);
 
-    let payload;
-    try {
-      payload = JSON.parse(rawBody);
-    } catch {
-      return new Response(JSON.stringify({ error: 'Malformed webhook JSON' }), {
-        status: 400,
-        headers: { 'Content-Type': 'application/json' }
-      });
-    }
-
-    const eventType = String(payload?.type || '').trim();
-
-    // Deduplicate webhook-id in D1 so retries never double-dispatch
-    if (env.SOUNDER_DB) {
-      const existing = await env.SOUNDER_DB
-        .prepare(`SELECT webhook_id FROM billing_webhook_events WHERE webhook_id = ?1`)
-        .bind(webhookId)
-        .first();
-      if (existing) {
-        return new Response(JSON.stringify({ ok: true, duplicate: true }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' }
-        });
-      }
-      await env.SOUNDER_DB
-        .prepare(`INSERT OR IGNORE INTO billing_webhook_events (webhook_id, event_type) VALUES (?1, ?2)`)
-        .bind(webhookId, eventType || 'unknown')
-        .run();
-    }
-
-    if (!RELEVANT_BILLING_EVENTS.has(eventType)) {
-      return new Response(JSON.stringify({ ok: true, ignored: true, eventType }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' }
-      });
-    }
-
-    const dispatchRes = await dispatchBillingSyncWorkflow(env, eventType);
-    return new Response(JSON.stringify({ ok: true, eventType, ...dispatchRes }), {
-      status: 202,
-      headers: { 'Content-Type': 'application/json' }
-    });
+    const company = String(url.searchParams.get('company') || '').toLowerCase();
+    const source = String(url.searchParams.get('source') || '').toLowerCase();
+    const sourceType = String(url.searchParams.get('sourceType') || '').toLowerCase();
+    const group = String(url.searchParams.get('sources') || '');
+    const companies = company && owned.includes(company) ? [company] : owned;
+    const sources = group ? group.split(',').map(s => s.trim().toLowerCase()).filter(Boolean) : [];
+    const stats = env.SOUNDER_DB
+      ? await queryStats(env, { companies, source: source || '', sourceType, sources })
+      : { totals: emptyTotals(), daily: [], byCompany: {}, bySource: {} };
+    return json({ ok: true, generatedAt: new Date().toISOString(), ...stats }, 200, cors);
   }
 
-  if (request.method === 'GET' && pathname === '/stats.json') {
-    const summary = await buildAggregatedStats(env.SOUNDER_DB);
-    return new Response(JSON.stringify(summary, null, 2) + '\n', {
-      status: 200,
-      headers: corsHeaders(env, {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Cache-Control': 'public, max-age=60'
-      })
-    });
-  }
-
-  if (request.method === 'GET' && pathname === '/stats.csv') {
-    const summary = await buildAggregatedStats(env.SOUNDER_DB);
-    const csv = buildStatsCsv(summary);
-    return new Response(csv, {
-      status: 200,
-      headers: corsHeaders(env, {
-        'Content-Type': 'text/csv; charset=utf-8',
-        'Cache-Control': 'public, max-age=60'
-      })
-    });
-  }
-
-  if (request.method === 'GET' && pathname === '/health') {
-    return new Response(JSON.stringify({ ok: true }), {
-      status: 200,
-      headers: corsHeaders(env, { 'Content-Type': 'application/json' })
-    });
-  }
-
-  return new Response('Not Found', { status: 404, headers: corsHeaders(env) });
-}
-
-export async function handleScheduled(event, env) {
-  const todayPrefix = new Date().toISOString().slice(0, 10);
-  // Prune expired rate-limit buckets from prior days and webhook dedupe rows older than 30 days
-  await env.SOUNDER_DB
-    .prepare(`DELETE FROM rate_limits WHERE day_hour < ?1`)
-    .bind(`${todayPrefix}T00`)
-    .run();
-  await env.SOUNDER_DB
-    .prepare(`DELETE FROM billing_webhook_events WHERE received_at < datetime('now', '-30 days')`)
-    .run();
-
-  const summary = await buildAggregatedStats(env.SOUNDER_DB);
-  const summaryJson = JSON.stringify(summary, null, 2) + '\n';
-  const summaryCsv = buildStatsCsv(summary);
-
-  if (env.GITHUB_TOKEN && env.GITHUB_REPO) {
-    await commitFileToGitHub(
-      env,
-      'data/stats/summary.json',
-      summaryJson,
-      `chore(stats): daily Sounder analytics rollup (${todayPrefix})`
-    );
-    await commitFileToGitHub(
-      env,
-      'data/stats/summary.csv',
-      summaryCsv,
-      `chore(stats): daily Sounder CSV rollup (${todayPrefix})`
-    );
-  }
-  return { ok: true, generatedAt: summary.generatedAt, companies: Object.keys(summary.byCompany).length };
+  return json({ error: 'Not found' }, 404, cors);
 }
 
 export default {
   fetch: handleFetch,
-  scheduled: handleScheduled
+  scheduled: async () => ({ ok: true })
 };
+
+export { validateEvent, handleFetch };

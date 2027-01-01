@@ -51,21 +51,23 @@
           <p class="form-help">Sign in to manage your websites, pick partner categories, and copy your ready-to-paste banner code.</p>
         </div>
 
-        <div class="alert alert-info" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
-          <div>
-            <strong>Try the Demo Account (3 businesses):</strong><br />
-            <code>founder@sounder.demo</code> / <code>sounder-demo-pass</code>
-          </div>
-          <button type="button" class="btn btn-sm btn-teal" id="btn-fill-demo">Fill Demo Account</button>
+        <div class="alert alert-info">
+          New accounts start on Subordinate Hog. Sign in with your username or email.
         </div>
 
         <div id="login-intent-banner" class="alert alert-warn" hidden></div>
         <div id="login-msg" hidden></div>
 
+        <div style="display:grid;gap:8px;margin-bottom:16px;">
+          <a class="btn btn-ghost" id="btn-oauth-google" href="#">Continue with Gmail / Google</a>
+          <a class="btn btn-ghost" id="btn-oauth-github" href="#">Continue with GitHub</a>
+          <a class="btn btn-ghost" id="btn-oauth-microsoft" href="#">Continue with Microsoft</a>
+        </div>
+
         <form id="login-form">
           <div class="form-field">
-            <label for="login-email">Email Address</label>
-            <input type="email" id="login-email" required autocomplete="email" placeholder="founder@sounder.demo" />
+            <label for="login-email">Username or Email</label>
+            <input type="text" id="login-email" required autocomplete="username" placeholder="Your username or email" />
           </div>
           <div class="form-field">
             <label for="login-password">Password</label>
@@ -84,7 +86,7 @@
   <footer class="site-footer">
     <div class="container">
       <div class="footer-bottom" style="border-top:none;padding-top:0;">
-        <span>© 2026 Sounder · A project of the Frolicking Piggy Team</span>
+        <span>© 2026 Sounder · A project of the Frolicking Piggy Team · <a href="./contact.html">Contact us</a></span>
         <span><a href="./index.html">Home</a> · <a href="./pricing.html">Boar Tiers</a> · <a href="./docs.html">Setup Guide</a></span>
       </div>
     </div>

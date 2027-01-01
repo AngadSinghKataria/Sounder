@@ -2,9 +2,19 @@
   "site": {
     "name": "Sounder",
     "tagline": "The wild boar cross-promotion pack helping small businesses and creators grow together.",
-    "publicBaseUrl": "https://angadsinghkataria.github.io/Sounder/",
-    "contactEmail": "hello@sounder.demo",
-    "repositoryUrl": "https://github.com/AngadSinghKataria/Sounder"
+    "publicBaseUrl": "https://frolicking-piggy.github.io/Sounder/",
+    "repositoryUrl": "https://github.com/Frolicking-Piggy/Sounder"
+  },
+  "workers": {
+    "accounts": "https://sounder-accounts.frolickingpiggy.workers.dev",
+    "paypal": "https://sounder-paypal.frolickingpiggy.workers.dev",
+    "razorpay": "https://sounder-razorpay.frolickingpiggy.workers.dev",
+    "paddle": "https://sounder-paddle.frolickingpiggy.workers.dev",
+    "analytics": "https://sounder-analytics.frolickingpiggy.workers.dev"
+  },
+  "prices": {
+    "dominantUsd": 6.5,
+    "matriarchUsd": 8
   },
   "tierWeights": {
     "subordinate_hog": 1,
@@ -12,14 +22,8 @@
     "matriarch": 3
   },
   "defaultRotateIntervalSec": 7,
-  "analyticsEndpoint": "",
+  "analyticsEndpoint": "https://sounder-analytics.frolickingpiggy.workers.dev",
   "statsSummaryUrl": "./data/stats/summary.json",
-  "billing": {
-    "provider": "polar",
-    "dominantCheckoutUrl": "",
-    "matriarchCheckoutUrl": "",
-    "customerPortalUrl": ""
-  },
   "tiers": {
     "subordinate_hog": {
       "id": "subordinate_hog",

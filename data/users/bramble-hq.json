@@ -2,17 +2,10 @@
   "schemaVersion": 1,
   "handle": "bramble-hq",
   "name": "Jonas Lind",
-  "email": "jonas@bramblehq.demo",
   "role": "No-Code Builder",
   "avatar": "mushroom.svg",
   "tier": "dominant_hog",
   "createdAt": "2026-11-15T08:20:00Z",
-  "auth": {
-    "hashAlgo": "PBKDF2-SHA256",
-    "iterations": 100000,
-    "salt": "270668c6d8b43aaeec2354deefb1f98a",
-    "passwordHash": "69a1058eddb50af297327bce47819fcdae7ead169dda6003473b69316d891957"
-  },
   "companies": [
     {
       "id": "co_bramble_forms",
@@ -78,5 +71,6 @@
         "sponsorBarUrl": ""
       }
     }
-  ]
+  ],
+  "listingStatus": "active"
 }

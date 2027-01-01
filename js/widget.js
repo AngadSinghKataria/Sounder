@@ -87,6 +87,10 @@
 
   let _analyticsConfigPromise = null;
   let _resolvedAnalyticsEndpoint = null;
+  const PAID_TIERS = new Set(['dominant_hog', 'matriarch']);
+  const analyticsQueue = [];
+  let analyticsFlushTimer = null;
+  const ANALYTICS_FLUSH_MS = 45000;
 
   async function resolveAnalyticsEndpoint(explicitUrl) {
     if (explicitUrl !== undefined && explicitUrl !== null) {
@@ -97,7 +101,7 @@
       _analyticsConfigPromise = fetch(assetUrl('data/config.json'), { cache: 'no-cache' })
         .then(r => (r.ok ? r.json() : {}))
         .then(cfg => {
-          _resolvedAnalyticsEndpoint = String(cfg?.analyticsEndpoint || '').trim().replace(/\/+$/, '');
+          _resolvedAnalyticsEndpoint = String(cfg?.workers?.analytics || cfg?.analyticsEndpoint || '').trim().replace(/\/+$/, '');
           return _resolvedAnalyticsEndpoint;
         })
         .catch(() => {
@@ -108,20 +112,20 @@
     return _analyticsConfigPromise;
   }
 
-  function sendBeaconHit(endpoint, payload) {
-    const base = String(endpoint || '').trim().replace(/\/+$/, '');
-    if (!base) return false;
-    const hitUrl = `${base}/hit`;
-    const body = JSON.stringify({
-      event: payload.type,
-      company: payload.companySlug,
-      tier: payload.tier || 'subordinate_hog',
-      host: payload.hostCampaign || global.location.hostname || 'local'
-    });
+  function flushAnalyticsQueue(endpoint) {
+    if (!analyticsQueue.length) return;
+    const base = String(endpoint || _resolvedAnalyticsEndpoint || '').trim().replace(/\/+$/, '');
+    if (!base) {
+      analyticsQueue.length = 0;
+      return;
+    }
+    const events = analyticsQueue.splice(0, analyticsQueue.length);
+    const body = JSON.stringify({ events });
+    const hitUrl = `${base}/batch`;
     try {
       if (global.navigator && typeof global.navigator.sendBeacon === 'function') {
         const blob = new Blob([body], { type: 'text/plain;charset=UTF-8' });
-        if (global.navigator.sendBeacon(hitUrl, blob)) return true;
+        if (global.navigator.sendBeacon(hitUrl, blob)) return;
       }
     } catch {}
     try {
@@ -129,13 +133,32 @@
         method: 'POST',
         body,
         headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-        keepalive: true,
-        mode: 'no-cors'
+        keepalive: true
       }).catch(() => {});
-      return true;
-    } catch {
-      return false;
+    } catch {}
+  }
+
+  function sendBeaconHit(endpoint, payload) {
+    const featuredPaid = PAID_TIERS.has(payload.tier);
+    const hostPaid = PAID_TIERS.has(payload.hostTier);
+    if (!featuredPaid && !hostPaid) return false;
+    analyticsQueue.push({
+      event: payload.type,
+      company: payload.companySlug,
+      tier: payload.tier || 'subordinate_hog',
+      hostTier: payload.hostTier || '',
+      source: payload.hostCampaign || global.location.hostname || 'unknown',
+      sourceType: payload.sourceType || 'website'
+    });
+    if (!analyticsFlushTimer) {
+      analyticsFlushTimer = setInterval(() => flushAnalyticsQueue(endpoint), ANALYTICS_FLUSH_MS);
+      global.addEventListener('pagehide', () => flushAnalyticsQueue(endpoint));
+      global.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') flushAnalyticsQueue(endpoint);
+      });
     }
+    if (analyticsQueue.length >= 12) flushAnalyticsQueue(endpoint);
+    return true;
   }
 
   function matchWildcardPath(pattern, pathname) {
@@ -301,8 +324,26 @@
       }
     } catch {}
 
+    try {
+      const cfgRes = await fetch(assetUrl('data/config.json'), { cache: 'no-cache' });
+      const cfg = cfgRes.ok ? await cfgRes.json() : {};
+      const accountsUrl = String(cfg?.workers?.accounts || '').replace(/\/+$/, '');
+      if (accountsUrl) {
+        const liveRes = await fetch(accountsUrl + '/listings', { cache: 'no-cache' });
+        if (liveRes.ok) {
+          const live = await liveRes.json();
+          for (const u of (live.listings || [])) {
+            if (u && u.handle) byHandle.set(String(u.handle).toLowerCase(), u);
+          }
+        }
+      }
+    } catch {}
+
     const companies = [];
     for (const u of byHandle.values()) {
+      const paid = u.tier === 'dominant_hog' || u.tier === 'matriarch' || u.founder;
+      const listingActive = paid || (u.listingStatus || 'active') === 'active';
+      if (!listingActive) continue;
       for (const co of (Array.isArray(u.companies) ? u.companies : [])) {
         if ((co.status || 'active') === 'active') {
           companies.push({
@@ -985,6 +1026,7 @@
           tier: options.forceTier || currentCompany.tier || 'subordinate_hog',
           hostCampaign,
           analyticsEndpoint,
+          hostTier: options.hostTier || '',
           variant: 'A'
         });
       }
@@ -1157,6 +1199,7 @@
           tier,
           hostCampaign,
           analyticsEndpoint,
+          hostTier: options.hostTier || '',
           variant: taglineObj.variant
         });
       }
@@ -1180,6 +1223,7 @@
             tier,
             hostCampaign,
             analyticsEndpoint,
+          hostTier: options.hostTier || '',
             variant: taglineObj.variant,
             target: mainCtaHref
           });
@@ -1195,6 +1239,7 @@
             tier,
             hostCampaign,
             analyticsEndpoint,
+          hostTier: options.hostTier || '',
             variant: taglineObj.variant,
             target: card.getAttribute('data-offering-title') || ''
           });
@@ -1210,6 +1255,7 @@
             tier,
             hostCampaign,
             analyticsEndpoint,
+          hostTier: options.hostTier || '',
             variant: taglineObj.variant,
             target: link.getAttribute('href') || ''
           });
@@ -1365,6 +1411,7 @@
         theme: opts.theme || hostCfg.theme || 'auto',
         forceTier: opts.forceTier || null,
         hostCampaign,
+        hostTier: hostCompany?.tier || 'subordinate_hog',
         analyticsEndpoint: resolvedAnalyticsUrl,
         weightedInitial: true,
         autoRotate: opts.autoRotate !== false,

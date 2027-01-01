@@ -1,18 +1,12 @@
 {
   "schemaVersion": 1,
-  "handle": "founder",
-  "name": "Maya Tusk",
-  "email": "founder@sounder.demo",
-  "role": "Small Business Founder & Pack Host",
+  "handle": "demo-pack-host",
+  "name": "Demo Pack Host",
+  "role": "Testing listing",
+  "testing": true,
   "avatar": "boar.svg",
   "tier": "matriarch",
   "createdAt": "2026-10-14T09:30:00Z",
-  "auth": {
-    "hashAlgo": "PBKDF2-SHA256",
-    "iterations": 100000,
-    "salt": "ae7ce9cc5c28ea3d8fbcec135317e931",
-    "passwordHash": "178415848153aa2c1da089f145cd2c9460181bd234ed8172dd98860a2bfe1a0f"
-  },
   "companies": [
     {
       "id": "co_pinecone_mail",
@@ -28,7 +22,7 @@
         "Send 50,000 app & receipt emails/mo free with 3-minute setup.",
         "Built for growing small teams with instant delivery health alerts."
       ],
-      "perk": "3 months free · SOUNDER",
+      "perk": "3 months free \u00b7 SOUNDER",
       "ctaLabel": "Try Pinecone",
       "badgeText": "PACK LEADER",
       "offerings": [
@@ -64,7 +58,7 @@
       "adSlot": {
         "mode": "sponsor",
         "sponsorName": "Timber Cloud",
-        "headline": "Friendly, fast website hosting with transparent pricing — get $50 credit.",
+        "headline": "Friendly, fast website hosting with transparent pricing \u2014 get $50 credit.",
         "ctaLabel": "Claim $50",
         "url": "https://timbercloud.demo/?ref=sounder",
         "rate": "$149/mo",
@@ -86,7 +80,7 @@
         ],
         "delayMs": 0,
         "scrollPx": 0,
-        "announcement": "Pinecone Mail just launched 15 new welcome email templates — try them free!",
+        "announcement": "Pinecone Mail just launched 15 new welcome email templates \u2014 try them free!",
         "sponsorBarUrl": "https://pineconemail.demo/sponsor"
       }
     },
@@ -227,5 +221,6 @@
         "sponsorBarUrl": "https://bristleguides.demo/sponsor"
       }
     }
-  ]
+  ],
+  "listingStatus": "active"
 }

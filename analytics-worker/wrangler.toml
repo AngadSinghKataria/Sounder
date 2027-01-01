@@ -1,4 +1,4 @@
-name = "sounder-analytics-worker"
+name = "sounder-analytics"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
@@ -7,19 +7,8 @@ binding = "SOUNDER_DB"
 database_name = "sounder-analytics"
 database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
 
-[triggers]
-# Daily midnight UTC rollup & optional GitHub file commit (data/stats/summary.json & summary.csv)
-crons = ["0 0 * * *"]
-
 [vars]
-GITHUB_REPO = "AngadSinghKataria/Sounder"
-GITHUB_BRANCH = "main"
-BILLING_WORKFLOW_FILE = "sync-billing.yml"
-RATE_LIMIT_PER_HOUR = "180"
-ALLOWED_ORIGINS = "*"
-
-# Secrets (set via `npx wrangler secret put <NAME>`):
-# - HASH_SALT            : Random daily salt for non-PII analytics rate limiting
-# - GITHUB_TOKEN         : Optional fine-grained PAT (Contents: Read & Write) for daily stats commit
-# - POLAR_WEBHOOK_SECRET : Polar Standard Webhooks signing secret (whsec_...)
-# - GITHUB_ACTIONS_TOKEN : Fine-grained PAT (Actions: Read & Write ONLY) to dispatch sync-billing.yml
+GITHUB_OWNER = "Frolicking-Piggy"
+GITHUB_REPO = "Sounder"
+ALLOWED_ORIGINS = "https://frolicking-piggy.github.io"
+ACCOUNTS_WORKER_URL = "https://sounder-accounts.frolickingpiggy.workers.dev"

@@ -2,17 +2,10 @@
   "schemaVersion": 1,
   "handle": "acorn-ops",
   "name": "Samira Chen",
-  "email": "samira@acornops.demo",
   "role": "Automation Founder",
   "avatar": "acorn.svg",
   "tier": "dominant_hog",
   "createdAt": "2026-11-08T16:40:00Z",
-  "auth": {
-    "hashAlgo": "PBKDF2-SHA256",
-    "iterations": 100000,
-    "salt": "964b05e6af0ccefe37ff88a83eb66b7f",
-    "passwordHash": "55ce78530f3c796bfff508c1935e27a37985d6d2039ee7ee14918489c09c6079"
-  },
   "companies": [
     {
       "id": "co_acorn_cron",
@@ -137,5 +130,6 @@
         "sponsorBarUrl": ""
       }
     }
-  ]
+  ],
+  "listingStatus": "active"
 }

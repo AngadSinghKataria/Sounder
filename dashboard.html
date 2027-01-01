@@ -53,7 +53,6 @@
           Manage multiple websites in one place, pick which partner categories appear on your banner, switch pack tiers anytime, and copy your one-line website code.
         </p>
         <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:20px;">
-          <button type="button" class="btn btn-primary" id="btn-quick-demo-login">1-Click Demo Account (3 Businesses)</button>
           <a class="btn btn-ghost" href="./login.html">Log In</a>
           <a class="btn btn-ghost" href="./register.html">Join Free</a>
         </div>
@@ -76,6 +75,7 @@
         </div>
 
         <div id="dash-toast" hidden></div>
+        <div id="dash-account-status" class="alert alert-info" style="margin-bottom:18px;"></div>
 
         <!-- 3 Clean Editorial Tabs (No Payment/Billing, No JSON) -->
         <div class="tab-bar" role="tablist">
@@ -124,6 +124,11 @@
               </div>
               <pre class="code-block" id="dash-embed-code" style="margin-bottom:6px;"></pre>
               <p class="form-help" style="margin:0;">Need help pasting this into Wix, Squarespace, WordPress, or Shopify? Follow our <a href="./docs.html">Easy 1-Minute Setup Guide →</a></p>
+              <div style="margin-top:16px;">
+                <strong style="font-size:0.9rem;">Mobile app banner code:</strong>
+                <pre class="code-block" id="dash-mobile-embed-code" style="margin-bottom:6px;"></pre>
+                <p class="form-help" id="dash-banner-requirement" style="margin:0;">Subordinate Hog accounts must keep the Sounder banner on their website or mobile app to stay active.</p>
+              </div>
             </div>
 
             <div class="comic-card" style="margin-bottom:20px;">
@@ -315,6 +320,25 @@
           </div>
 
           <div id="billing-mode-notice" class="alert alert-info" style="margin-bottom:20px;"></div>
+          <div class="comic-card" style="margin-bottom:20px;">
+            <span class="kicker">PAYMENT METHOD</span>
+            <p class="form-help">Choose PayPal, Paddle (Wise payout), or Razorpay. Membership changes happen only while you are signed in.</p>
+            <div class="form-field">
+              <label for="billing-provider">Pay with</label>
+              <select id="billing-provider">
+                <option value="paypal">PayPal</option>
+                <option value="paddle">Paddle</option>
+                <option value="razorpay">Razorpay</option>
+              </select>
+            </div>
+            <p id="billing-price-note" class="form-help"></p>
+            <div id="founder-tier-switch" hidden>
+              <p class="form-help">Founder accounts can switch among all tiers without a payment.</p>
+              <button type="button" class="btn btn-ghost" data-founder-tier="subordinate_hog">Subordinate Hog</button>
+              <button type="button" class="btn btn-ghost" data-founder-tier="dominant_hog">Dominant Hogs</button>
+              <button type="button" class="btn btn-ghost" data-founder-tier="matriarch">Matriarchs</button>
+            </div>
+          </div>
 
           <div class="grid-3">
             <article class="pricing-card">
@@ -324,6 +348,7 @@
                 <p style="color:var(--ink-muted);font-size:0.92rem;">Clean ~36px warm ivory linen banner strip with your business emblem, headline, and link button. Always free.</p>
               </div>
               <div style="display:grid;gap:8px;">
+                <button type="button" class="btn btn-ghost" id="btn-downgrade-free">Switch to Subordinate Hog</button>
                 <button type="button" class="btn btn-ghost" data-preview-tier="subordinate_hog">Preview Subordinate Hog (1×)</button>
               </div>
             </article>
@@ -361,6 +386,25 @@
             <h2 id="analytics-scope-heading" style="font-size:1.45rem;margin:8px 0 4px;">Account Overview — All Your Websites</h2>
             <p id="analytics-scope-subtitle" class="form-help" style="margin:0 0 14px;">Switch between your combined account totals, any individual website on your account, or the full pack.</p>
             <div class="analytics-scope-bar" id="analytics-scope-bar" role="group" aria-label="Analytics report scope"></div>
+            <div class="form-grid" style="margin-top:12px;">
+              <div class="form-field">
+                <label for="analytics-source-filter">One website or app source</label>
+                <input type="text" id="analytics-source-filter" placeholder="example.com or my-app" />
+              </div>
+              <div class="form-field">
+                <label for="analytics-source-type">Source type</label>
+                <select id="analytics-source-type">
+                  <option value="">Websites and apps</option>
+                  <option value="website">One website</option>
+                  <option value="app">One app</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="analytics-source-group">Group of sources (comma separated)</label>
+                <input type="text" id="analytics-source-group" placeholder="shop.example, app.example" />
+              </div>
+            </div>
+            <div id="analytics-paid-gate" class="alert alert-warn" hidden>Banner activity charts are included with Dominant Hogs and Matriarchs.</div>
           </div>
 
           <div class="grid-3" style="margin-bottom:20px;">
@@ -469,7 +513,7 @@
   <footer class="site-footer">
     <div class="container">
       <div class="footer-bottom" style="border-top:none;padding-top:0;">
-        <span>© 2026 Sounder · A project of the Frolicking Piggy Team</span>
+        <span>© 2026 Sounder · A project of the Frolicking Piggy Team · <a href="./contact.html">Contact us</a></span>
         <span><a href="./index.html">Home</a> · <a href="./directory.html">Directory</a> · <a href="./docs.html">Setup Guide</a></span>
       </div>
     </div>

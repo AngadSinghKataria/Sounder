@@ -4,4 +4,4 @@ Disallow: /login.html
 Disallow: /register.html
 Disallow: /dashboard.html
 
-Sitemap: https://angadsinghkataria.github.io/Sounder/sitemap.xml
+Sitemap: https://frolicking-piggy.github.io/Sounder/sitemap.xml

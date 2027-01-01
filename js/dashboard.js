@@ -40,7 +40,13 @@
   }
 
   async function persistUser(toastMsg) {
-    currentUser = Store.saveUserOverride(currentUser);
+    try {
+      currentUser = await Store.saveAccount(currentUser);
+      currentUser.handle = currentUser.username || currentUser.handle;
+    } catch (err) {
+      showToast(err.message || 'Could not save your account.', 'error');
+      return;
+    }
     allActiveCompanies = await Store.getAllActiveCompanies();
     syncAllViews();
     if (toastMsg) showToast(toastMsg, 'success');
@@ -65,8 +71,8 @@
     const tierBadge = document.getElementById('dash-tier-badge');
     const tierInfo = configData?.tiers?.[currentUser.tier] || { name: currentUser.tier, weight: 1 };
 
-    if (nameEl) nameEl.textContent = `${currentUser.name} (@${currentUser.handle})`;
-    if (metaEl) metaEl.textContent = `${currentUser.email} · ${currentUser.companies.length} website${currentUser.companies.length === 1 ? '' : 's'} in your Sounder account`;
+    if (nameEl) nameEl.textContent = `${currentUser.name} (@${currentUser.username || currentUser.handle})`;
+    if (metaEl) metaEl.textContent = `${currentUser.email || ''} · ${(currentUser.companies || []).length} website${(currentUser.companies || []).length === 1 ? '' : 's'} in your Sounder account`;
     if (tierBadge) {
       const cls = currentUser.tier === 'matriarch' ? 'pill pill-matriarch' : (currentUser.tier === 'dominant_hog' ? 'pill pill-dominant' : 'pill pill-subordinate');
       tierBadge.className = cls;
@@ -77,7 +83,7 @@
   function renderCompanyPills() {
     const grid = document.getElementById('business-overview-grid');
     const wrap = document.getElementById('company-pills');
-    if (!currentUser.companies.length) {
+    if (!Array.isArray(currentUser.companies) || !currentUser.companies.length) {
       if (grid) {
         grid.innerHTML = `<div class="comic-card" style="grid-column:1/-1;text-align:center;"><h3>No websites added yet</h3><p class="form-help">Click <strong>+ Add Another Website</strong> above to add your first business and its unique products.</p></div>`;
       }
@@ -489,6 +495,12 @@
       }
       codeEl.textContent = `<script ${attrs.join(' ')} defer></script>`;
     }
+    const mobileEl = document.getElementById('dash-mobile-embed-code');
+    if (mobileEl && co) {
+      const publicBase = configData?.site?.publicBaseUrl || new URL('./', global.location.href).href;
+      const mobileUrl = new URL('js/mobile-banner.js', publicBase).href;
+      mobileEl.textContent = `<script src="${mobileUrl}" data-company="${co.slug}" data-username="${currentUser.username || currentUser.handle}" data-app="${co.appId || co.slug + '-app'}" defer></script>`;
+    }
   }
 
   /* ================= Pack Tiers Tab (Verified Membership + Hosted Upgrade Links) ================= */
@@ -500,14 +512,26 @@
     return 'Subordinate Hog (1× Share)';
   }
 
-  function renderBilling() {
-    const billingCfg = configData?.billing || {};
-    const liveBilling = Store.isLiveBillingConfigured(configData);
+  function renderAccountStatus() {
+    const el = document.getElementById('dash-account-status');
+    if (!el || !currentUser) return;
+    const paid = currentUser.tier === 'dominant_hog' || currentUser.tier === 'matriarch' || currentUser.founder;
+    if (paid) {
+      el.className = 'alert alert-success';
+      el.textContent = 'Your paid or founder account stays active without requiring the Sounder banner.';
+      return;
+    }
+    const active = (currentUser.listingStatus || 'active') === 'active';
+    el.className = active ? 'alert alert-success' : 'alert alert-warn';
+    el.textContent = active
+      ? 'Your Subordinate Hog account is active. Keep the Sounder banner on your website or mobile app so partner listings continue.'
+      : 'Your Subordinate Hog account is inactive because the Sounder banner was not found. Add the website script or the mobile banner to become active again.';
+  }
 
-    // Authoritative verified membership comes strictly from the published account record —
-    // never from URL query strings (?paid=true) or browser preview state!
-    const verifiedTier = verifiedUserRecord ? (verifiedUserRecord.tier || 'subordinate_hog') : 'subordinate_hog';
-    const verifiedBilling = verifiedUserRecord?.billing || null;
+  function renderBilling() {
+    const verifiedTier = currentUser.tier || 'subordinate_hog';
+    const verifiedBilling = currentUser.payment || null;
+    const liveBilling = true;
     const headingEl = document.getElementById('verified-membership-heading');
     const noteEl = document.getElementById('verified-membership-note');
     const badgeEl = document.getElementById('verified-membership-badge');
@@ -540,58 +564,29 @@
     }
 
     if (portalBtn) {
-      const portalUrl = String(billingCfg.customerPortalUrl || '').trim();
-      if (portalUrl && /^https?:\/\//i.test(portalUrl)) {
-        portalBtn.href = portalUrl;
-        portalBtn.target = '_blank';
-        portalBtn.rel = 'noopener noreferrer';
-        portalBtn.dataset.liveUrl = portalUrl;
-      } else {
-        portalBtn.href = '#manage-subscription';
-        portalBtn.removeAttribute('target');
-        portalBtn.dataset.liveUrl = '';
-      }
+      portalBtn.href = '#manage-subscription';
       portalBtn.hidden = false;
     }
-
-    const domUrl = Store.buildCheckoutUrl(billingCfg.dominantCheckoutUrl, { handle: currentUser.handle, email: currentUser.email });
-    const matUrl = Store.buildCheckoutUrl(billingCfg.matriarchCheckoutUrl, { handle: currentUser.handle, email: currentUser.email });
-
     if (domCheckoutBtn) {
-      if (domUrl) {
-        domCheckoutBtn.href = domUrl;
-        domCheckoutBtn.target = '_blank';
-        domCheckoutBtn.rel = 'noopener noreferrer';
-        domCheckoutBtn.dataset.liveUrl = domUrl;
-      } else {
-        domCheckoutBtn.href = '#upgrade-dominant';
-        domCheckoutBtn.removeAttribute('target');
-        domCheckoutBtn.dataset.liveUrl = '';
-      }
+      domCheckoutBtn.href = '#upgrade-dominant';
       domCheckoutBtn.hidden = false;
     }
-
     if (matCheckoutBtn) {
-      if (matUrl) {
-        matCheckoutBtn.href = matUrl;
-        matCheckoutBtn.target = '_blank';
-        matCheckoutBtn.rel = 'noopener noreferrer';
-        matCheckoutBtn.dataset.liveUrl = matUrl;
-      } else {
-        matCheckoutBtn.href = '#upgrade-matriarch';
-        matCheckoutBtn.removeAttribute('target');
-        matCheckoutBtn.dataset.liveUrl = '';
-      }
+      matCheckoutBtn.href = '#upgrade-matriarch';
       matCheckoutBtn.hidden = false;
     }
 
     if (noticeEl) {
-      if (liveBilling) {
-        noticeEl.innerHTML = '<strong>Automatic Membership Confirmation:</strong> Choose an upgrade button below to complete hosted checkout. Your upgraded pack rank activates automatically across all partner websites as soon as payment is confirmed.';
-      } else {
-        noticeEl.innerHTML = '<strong>Checkout Preview Mode:</strong> Live checkout links aren’t connected yet. Click any Upgrade button to walk through the verified checkout flow, or add your store links when ready to accept real payments.';
-      }
+      noticeEl.innerHTML = '<strong>Membership changes stay in your account.</strong> Choose PayPal, Paddle, or Razorpay, then upgrade or downgrade. Your pack rank changes only after the payment platform confirms the matching subscription request.';
     }
+    const founderBox = document.getElementById('founder-tier-switch');
+    if (founderBox) founderBox.hidden = !currentUser.founder;
+    Store.loadFx().then(fx => {
+      const note = document.getElementById('billing-price-note');
+      if (!note) return;
+      const prices = configData.prices || { dominantUsd: 6.5, matriarchUsd: 8 };
+      note.textContent = `Dominant Hogs ${Store.formatPrice(prices.dominantUsd, fx)}. Matriarchs ${Store.formatPrice(prices.matriarchUsd, fx)}.`;
+    });
 
     document.querySelectorAll('[data-preview-tier]').forEach(btn => {
       const t = btn.getAttribute('data-preview-tier');
@@ -800,7 +795,33 @@
 
   async function renderAnalytics() {
     renderAnalyticsScopeBar();
-    const networkStats = await Store.loadNetworkStats(configData);
+    const gate = document.getElementById('analytics-paid-gate');
+    const paid = currentUser && (currentUser.founder || currentUser.tier === 'dominant_hog' || currentUser.tier === 'matriarch');
+    if (gate) gate.hidden = !!paid;
+    if (!paid) {
+      const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      ['stat-impressions','stat-clicks','stat-drawers','stat-offerings','stat-sponsors','stat-active-sites'].forEach(id => setTxt(id, '0'));
+      setTxt('stat-ctr', '0.0%');
+      return;
+    }
+    let networkStats;
+    try {
+      const remote = await Store.loadPaidStats({
+        company: activeAnalyticsScope.startsWith('company:') ? activeAnalyticsScope.slice(8) : '',
+        source: document.getElementById('analytics-source-filter')?.value || '',
+        sourceType: document.getElementById('analytics-source-type')?.value || '',
+        sources: document.getElementById('analytics-source-group')?.value || ''
+      });
+      networkStats = {
+        totals: remote.totals || {},
+        byCompany: remote.byCompany || {},
+        daily: remote.daily || [],
+        dailyByCompany: {},
+        days: (remote.daily || []).map(d => d.day)
+      };
+    } catch {
+      networkStats = await Store.loadNetworkStats(configData);
+    }
     const ownedWithTier = (currentUser?.companies || []).map(c => ({ ...c, tier: currentUser.tier }));
     const scoped = Store.buildScopedAnalytics(networkStats, ownedWithTier, activeAnalyticsScope);
     latestScopedStats = scoped;
@@ -877,6 +898,7 @@
     renderCategoryPicker();
     renderLivePreviewAndEmbed();
     renderBilling();
+    renderAccountStatus();
     renderAnalytics();
   }
 
@@ -884,7 +906,15 @@
     configData = await Store.loadConfig();
     allActiveCompanies = await Store.getAllActiveCompanies();
     currentUser = await Store.getCurrentUser();
-    verifiedUserRecord = currentUser ? await Store.getVerifiedUserRecord(currentUser.handle) : null;
+    if (currentUser && currentUser.needsUsername) {
+      global.location.href = './choose-username.html';
+      return;
+    }
+    if (currentUser) {
+      currentUser.handle = currentUser.username || currentUser.handle;
+      currentUser.companies = Array.isArray(currentUser.companies) ? currentUser.companies : [];
+    }
+    verifiedUserRecord = currentUser;
 
     const gate = document.getElementById('dash-auth-gate');
     const main = document.getElementById('dash-main');
@@ -892,10 +922,6 @@
     if (!currentUser) {
       if (gate) gate.hidden = false;
       if (main) main.hidden = true;
-      document.getElementById('btn-quick-demo-login')?.addEventListener('click', async () => {
-        const res = await Store.login('founder@sounder.demo', 'sounder-demo-pass');
-        if (res.ok) global.location.reload();
-      });
       return;
     }
 
@@ -925,7 +951,7 @@
         co.bannerConfig.position = document.getElementById('cfg-position')?.value || 'top';
         co.bannerConfig.theme = document.getElementById('cfg-theme')?.value || 'auto';
         co.bannerConfig.rotateIntervalSec = Number(document.getElementById('cfg-rotate-interval')?.value) || 7;
-        currentUser = Store.saveUserOverride(currentUser);
+        await persistUser();
         renderLivePreviewAndEmbed();
       });
     });
@@ -1034,38 +1060,47 @@
     });
 
     // Wire Upgrade & Manage Subscription interactive modals when live checkout URLs are not yet connected
-    const wireUpgradeModalTrigger = (btnId, tierKey) => {
-      document.getElementById(btnId)?.addEventListener('click', (e) => {
-        const btn = e.currentTarget;
-        if (btn.dataset.liveUrl) return; // Real hosted checkout link opens directly
-        e.preventDefault();
-        if (global.SounderCheckoutModal) {
-          global.SounderCheckoutModal.openUpgradeModal({
-            tier: tierKey,
-            user: currentUser,
-            liveCheckoutUrl: '',
-            onPreviewConfirmed: async (previewTier) => {
-              currentUser.tier = previewTier;
-              await persistUser(`Previewing ${tierDisplayName(previewTier)} locally (your verified rank stays protected until live payment confirms).`);
-            }
-          });
+    async function beginCheckout(tier, action) {
+      const provider = document.getElementById('billing-provider')?.value || 'paypal';
+      try {
+        const res = await Store.startCheckout(provider, tier, action);
+        if (res.checkoutUrl) {
+          global.location.href = res.checkoutUrl;
+          return;
+        }
+        currentUser = await Store.getCurrentUser();
+        verifiedUserRecord = currentUser;
+        syncAllViews();
+        showToast(action === 'cancel' ? 'Your membership is now Subordinate Hog.' : 'Membership updated.', 'success');
+      } catch (err) {
+        showToast(err.message || 'Could not start the payment request.', 'error');
+      }
+    }
+    document.getElementById('btn-checkout-dominant')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      beginCheckout('dominant_hog', 'subscribe');
+    });
+    document.getElementById('btn-checkout-matriarch')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      beginCheckout('matriarch', 'subscribe');
+    });
+    document.getElementById('btn-downgrade-free')?.addEventListener('click', () => beginCheckout('subordinate_hog', 'cancel'));
+    document.getElementById('btn-manage-subscription')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      beginCheckout('subordinate_hog', 'cancel');
+    });
+    document.querySelectorAll('[data-founder-tier]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        try {
+          currentUser = await Store.setFounderTier(btn.getAttribute('data-founder-tier'));
+          currentUser.handle = currentUser.username;
+          verifiedUserRecord = currentUser;
+          syncAllViews();
+          showToast('Founder tier updated.', 'success');
+        } catch (err) {
+          showToast(err.message, 'error');
         }
       });
-    };
-    wireUpgradeModalTrigger('btn-checkout-dominant', 'dominant_hog');
-    wireUpgradeModalTrigger('btn-checkout-matriarch', 'matriarch');
-
-    document.getElementById('btn-manage-subscription')?.addEventListener('click', (e) => {
-      const btn = e.currentTarget;
-      if (btn.dataset.liveUrl) return;
-      e.preventDefault();
-      if (global.SounderCheckoutModal) {
-        const verifiedTier = verifiedUserRecord ? (verifiedUserRecord.tier || 'subordinate_hog') : 'subordinate_hog';
-        global.SounderCheckoutModal.openPortalModal({
-          user: currentUser,
-          verifiedTierName: tierDisplayName(verifiedTier)
-        });
-      }
     });
 
     syncAllViews();
@@ -1079,20 +1114,7 @@
       document.querySelector('.tab-btn[data-tab="billing"]')?.click();
     }
     if (reqUpgrade === 'dominant_hog' || reqUpgrade === 'matriarch') {
-      const liveUrl = reqUpgrade === 'matriarch'
-        ? Store.buildCheckoutUrl(configData?.billing?.matriarchCheckoutUrl, { handle: currentUser.handle, email: currentUser.email })
-        : Store.buildCheckoutUrl(configData?.billing?.dominantCheckoutUrl, { handle: currentUser.handle, email: currentUser.email });
-      if (global.SounderCheckoutModal) {
-        global.SounderCheckoutModal.openUpgradeModal({
-          tier: reqUpgrade,
-          user: currentUser,
-          liveCheckoutUrl: liveUrl,
-          onPreviewConfirmed: async (previewTier) => {
-            currentUser.tier = previewTier;
-            await persistUser(`Previewing ${tierDisplayName(previewTier)} locally.`);
-          }
-        });
-      }
+      showToast('Choose a payment method, then use the upgrade button for that membership.', 'info');
     }
   }
 

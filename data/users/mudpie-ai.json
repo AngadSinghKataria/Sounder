@@ -2,17 +2,10 @@
   "schemaVersion": 1,
   "handle": "mudpie-ai",
   "name": "Mateo Sol",
-  "email": "mateo@mudpie.demo",
   "role": "Cartoon Game Artist",
   "avatar": "party.svg",
   "tier": "subordinate_hog",
   "createdAt": "2026-12-09T20:45:00Z",
-  "auth": {
-    "hashAlgo": "PBKDF2-SHA256",
-    "iterations": 100000,
-    "salt": "f23e87fc143c3f65aa43c436422c7d1b",
-    "passwordHash": "7d3fecd4c855066734ee0bf57254518c10d48af5d63323474c72875372e5aa86"
-  },
   "companies": [
     {
       "id": "co_mudpie_sprites",
@@ -128,5 +121,6 @@
         "sponsorBarUrl": ""
       }
     }
-  ]
+  ],
+  "listingStatus": "active"
 }

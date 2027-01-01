@@ -2,17 +2,10 @@
   "schemaVersion": 1,
   "handle": "moss-studio",
   "name": "Leo Bramble",
-  "email": "leo@mossstudio.demo",
   "role": "Cartoon Illustrator & Brand Designer",
   "avatar": "palette.svg",
   "tier": "matriarch",
   "createdAt": "2026-10-20T14:15:00Z",
-  "auth": {
-    "hashAlgo": "PBKDF2-SHA256",
-    "iterations": 100000,
-    "salt": "56fd91c441be59b4bb83d563ef5f2459",
-    "passwordHash": "cb02915a35289507ce66168218ed935b1a64e4586d783a03655df173a93829d8"
-  },
   "companies": [
     {
       "id": "co_moss_pixel",
@@ -64,7 +57,7 @@
       "adSlot": {
         "mode": "sponsor",
         "sponsorName": "Inkpot Print",
-        "headline": "Die-cut vinyl mascot stickers shipped worldwide — 50 stickers for $29.",
+        "headline": "Die-cut vinyl mascot stickers shipped worldwide \u2014 50 stickers for $29.",
         "ctaLabel": "Print Stickers",
         "url": "https://inkpotprint.demo/?ref=sounder",
         "rate": "$110/mo",
@@ -88,7 +81,7 @@
         ],
         "delayMs": 0,
         "scrollPx": 0,
-        "announcement": "Fresh Autumn Critters illustration pack just dropped — 25 new boars & owls!",
+        "announcement": "Fresh Autumn Critters illustration pack just dropped \u2014 25 new boars & owls!",
         "sponsorBarUrl": "https://mossandpixel.demo/sponsor"
       }
     },
@@ -158,5 +151,6 @@
         "sponsorBarUrl": "https://trufflefonts.demo/advertise"
       }
     }
-  ]
+  ],
+  "listingStatus": "active"
 }

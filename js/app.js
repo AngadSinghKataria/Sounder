@@ -477,8 +477,6 @@
 
     const msg = document.getElementById('login-msg');
     const intentBanner = document.getElementById('login-intent-banner');
-    const demoBtn = document.getElementById('btn-fill-demo');
-
     const params = new URLSearchParams(global.location.search);
     const nextTarget = safeLocalNextPath(params.get('next'));
     if (intentBanner && nextTarget) {
@@ -488,19 +486,16 @@
           ? 'Dominant Hogs (2× Share)'
           : null;
       if (targetTier) {
-        intentBanner.innerHTML = `<strong>Continue to ${esc(targetTier)}:</strong> Sign in below (or click <strong>Fill Demo Account</strong>) to open your verified upgrade flow right away.`;
+        intentBanner.innerHTML = `<strong>Continue to ${esc(targetTier)}:</strong> Sign in below to open membership changes in your account.`;
         intentBanner.hidden = false;
       }
     }
-
-    if (demoBtn) {
-      demoBtn.addEventListener('click', () => {
-        const emailEl = document.getElementById('login-email');
-        const passEl = document.getElementById('login-password');
-        if (emailEl) emailEl.value = 'founder@sounder.demo';
-        if (passEl) passEl.value = 'sounder-demo-pass';
+    global.SounderStore.loadConfig().then(() => {
+      ['google', 'github', 'microsoft'].forEach(provider => {
+        const el = document.getElementById('btn-oauth-' + provider);
+        if (el) el.href = global.SounderStore.oauthStartUrl(provider);
       });
-    }
+    });
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -524,7 +519,7 @@
         msg.className = 'alert alert-success';
         msg.textContent = `Welcome back, ${res.user.name}! Opening your Sounder dashboard...`;
       }
-      global.location.href = nextTarget ? `./${nextTarget}` : './dashboard.html';
+      global.location.href = res.user.needsUsername ? './choose-username.html' : (nextTarget ? `./${nextTarget}` : './dashboard.html');
     });
   }
 
@@ -533,12 +528,12 @@
     if (!form || !global.SounderStore) return;
     const msg = document.getElementById('register-msg');
 
-    const params = new URLSearchParams(global.location.search);
-    const qTier = params.get('tier');
-    const tierEl = document.getElementById('reg-tier');
-    if (qTier && tierEl && ['subordinate_hog', 'dominant_hog', 'matriarch'].includes(qTier)) {
-      tierEl.value = qTier;
-    }
+    global.SounderStore.loadConfig().then(() => {
+      ['google', 'github', 'microsoft'].forEach(provider => {
+        const el = document.getElementById('btn-oauth-' + provider);
+        if (el) el.href = global.SounderStore.oauthStartUrl(provider);
+      });
+    });
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -552,7 +547,7 @@
         email: document.getElementById('reg-email')?.value || '',
         handle: document.getElementById('reg-handle')?.value || '',
         password: document.getElementById('reg-password')?.value || '',
-        tier: document.getElementById('reg-tier')?.value || 'subordinate_hog',
+        tier: 'subordinate_hog',
         firstCompany: {
           name: document.getElementById('reg-co-name')?.value || '',
           url: document.getElementById('reg-co-url')?.value || '',
@@ -581,49 +576,83 @@
 
   async function initPricingBillingCtas() {
     if (!global.SounderStore) return;
-    const domBtn = document.querySelector('[data-tier-cta="dominant_hog"]');
-    const matBtn = document.querySelector('[data-tier-cta="matriarch"]');
-    if (!domBtn && !matBtn) return;
-
     const config = await global.SounderStore.loadConfig();
+    const fx = await global.SounderStore.loadFx();
+    const prices = config.prices || { dominantUsd: 6.5, matriarchUsd: 8 };
+    const domPrice = document.getElementById('price-dominant');
+    const matPrice = document.getElementById('price-matriarch');
+    const note = document.getElementById('tier-price-note');
+    if (domPrice) domPrice.textContent = '$' + Number(prices.dominantUsd).toFixed(2);
+    if (matPrice) matPrice.textContent = '$' + Number(prices.matriarchUsd).toFixed(2);
+    if (note) {
+      note.textContent = global.SounderStore.formatPrice(prices.dominantUsd, fx).includes('unavailable')
+        ? 'Dollar prices are shown. The rupee amount is unavailable right now.'
+        : `Dominant Hogs ${global.SounderStore.formatPrice(prices.dominantUsd, fx)}. Matriarchs ${global.SounderStore.formatPrice(prices.matriarchUsd, fx)}.`;
+    }
     const sess = global.SounderStore.getSession();
-    const billing = config.billing || {};
-
-    const wireBtn = (btn, tierKey, rawCheckoutUrl) => {
-      if (!btn) return;
-      const liveUrl = sess
-        ? global.SounderStore.buildCheckoutUrl(rawCheckoutUrl, { handle: sess.handle, email: sess.email })
-        : '';
-
-      if (sess && liveUrl) {
-        btn.href = liveUrl;
-        btn.target = '_blank';
-        btn.rel = 'noopener noreferrer';
-      } else if (sess) {
-        btn.href = `./dashboard.html?tab=tiers&upgrade=${tierKey}`;
-        btn.addEventListener('click', (e) => {
-          e.preventDefault();
-          openUpgradeModal({
-            tier: tierKey,
-            user: sess,
-            liveCheckoutUrl: '',
-            onPreviewConfirmed: async (previewTier) => {
-              const userDoc = await global.SounderStore.getCurrentUser();
-              if (userDoc) {
-                userDoc.tier = previewTier;
-                global.SounderStore.saveUserOverride(userDoc);
-              }
-            }
-          });
-        });
+    document.querySelectorAll('[data-tier-cta]').forEach(btn => {
+      const tierKey = btn.getAttribute('data-tier-cta');
+      if (sess && sess.token) {
+        btn.href = `./dashboard.html?tab=billing&upgrade=${tierKey}`;
       } else {
-        const nextUrl = encodeURIComponent(`dashboard.html?tab=tiers&upgrade=${tierKey}`);
-        btn.href = `./login.html?next=${nextUrl}`;
+        btn.href = `./login.html?next=${encodeURIComponent('dashboard.html?tab=billing&upgrade=' + tierKey)}`;
       }
-    };
+    });
+  }
 
-    wireBtn(domBtn, 'dominant_hog', billing.dominantCheckoutUrl);
-    wireBtn(matBtn, 'matriarch', billing.matriarchCheckoutUrl);
+  function initContactPage() {
+    const form = document.getElementById('contact-form');
+    if (!form || !global.SounderStore) return;
+    const msg = document.getElementById('contact-msg');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (msg) {
+        msg.hidden = false;
+        msg.className = 'alert alert-info';
+        msg.textContent = 'Sending your message...';
+      }
+      try {
+        await global.SounderStore.workerFetch('accounts', '/contact', {
+          method: 'POST',
+          body: JSON.stringify({
+            email: document.getElementById('contact-email')?.value || '',
+            username: document.getElementById('contact-username')?.value || '',
+            subject: document.getElementById('contact-subject')?.value || '',
+            message: document.getElementById('contact-message')?.value || ''
+          })
+        });
+        if (msg) {
+          msg.className = 'alert alert-success';
+          msg.textContent = 'Thank you. Your message was sent.';
+        }
+        form.reset();
+      } catch (err) {
+        if (msg) {
+          msg.className = 'alert alert-error';
+          msg.textContent = err.message || 'Could not send the message yet.';
+        }
+      }
+    });
+  }
+
+  function initUsernamePage() {
+    const form = document.getElementById('username-form');
+    if (!form || !global.SounderStore) return;
+    global.SounderStore.captureTokenFromHash();
+    const msg = document.getElementById('username-msg');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await global.SounderStore.chooseUsername(document.getElementById('choose-username')?.value || '');
+        global.location.href = './dashboard.html';
+      } catch (err) {
+        if (msg) {
+          msg.hidden = false;
+          msg.className = 'alert alert-error';
+          msg.textContent = err.message;
+        }
+      }
+    });
   }
 
   document.addEventListener('DOMContentLoaded', () => {
@@ -635,5 +664,7 @@
     initPricingBillingCtas();
     initLoginPage();
     initRegisterPage();
+    initContactPage();
+    initUsernamePage();
   });
 })(window);

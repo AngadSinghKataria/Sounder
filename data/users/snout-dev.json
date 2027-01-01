@@ -2,17 +2,10 @@
   "schemaVersion": 1,
   "handle": "snout-dev",
   "name": "Dev Patel",
-  "email": "dev@snoutdev.demo",
   "role": "Web Tool Maker",
   "avatar": "paws.svg",
   "tier": "subordinate_hog",
   "createdAt": "2026-11-22T12:10:00Z",
-  "auth": {
-    "hashAlgo": "PBKDF2-SHA256",
-    "iterations": 100000,
-    "salt": "681841545865619025649e5b1593bb80",
-    "passwordHash": "396a2c05beb37b4f88c594fb3f8510eef6f012ff993cd24ef8a5ea5397170449"
-  },
   "companies": [
     {
       "id": "co_snout_tidy",
@@ -71,5 +64,6 @@
         "sponsorBarUrl": ""
       }
     }
-  ]
+  ],
+  "listingStatus": "active"
 }

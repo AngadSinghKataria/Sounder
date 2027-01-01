@@ -1,32 +1,14 @@
--- Sounder Free Cloudflare D1 Analytics Schema (Zero Raw IPs, Zero PII)
-
-CREATE TABLE IF NOT EXISTS daily_stats (
+-- Sounder analytics: paid-tier banner events by source website or app.
+CREATE TABLE IF NOT EXISTS banner_events (
   day TEXT NOT NULL,
   company_slug TEXT NOT NULL,
-  tier TEXT NOT NULL,
-  impressions INTEGER NOT NULL DEFAULT 0,
-  clicks INTEGER NOT NULL DEFAULT 0,
-  drawer_opens INTEGER NOT NULL DEFAULT 0,
-  offering_clicks INTEGER NOT NULL DEFAULT 0,
-  sponsor_clicks INTEGER NOT NULL DEFAULT 0,
-  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-  PRIMARY KEY (day, company_slug, tier)
-);
-
-CREATE INDEX IF NOT EXISTS idx_daily_stats_company ON daily_stats(company_slug);
-CREATE INDEX IF NOT EXISTS idx_daily_stats_day ON daily_stats(day);
-
--- Ephemeral non-PII daily-salted SHA-256 rate-limit buckets (pruned daily by cron)
-CREATE TABLE IF NOT EXISTS rate_limits (
-  day_hour TEXT NOT NULL,
-  actor_hash TEXT NOT NULL,
+  source TEXT NOT NULL,
+  source_type TEXT NOT NULL,
+  event TEXT NOT NULL,
   count INTEGER NOT NULL DEFAULT 0,
-  PRIMARY KEY (day_hour, actor_hash)
+  PRIMARY KEY (day, company_slug, source, source_type, event)
 );
 
--- Deduplication ledger for verified Standard Webhooks billing events (idempotency)
-CREATE TABLE IF NOT EXISTS billing_webhook_events (
-  webhook_id TEXT PRIMARY KEY,
-  event_type TEXT NOT NULL,
-  received_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
+CREATE INDEX IF NOT EXISTS idx_banner_events_company ON banner_events(company_slug);
+CREATE INDEX IF NOT EXISTS idx_banner_events_source ON banner_events(source);
+CREATE INDEX IF NOT EXISTS idx_banner_events_day ON banner_events(day);
