@@ -50,15 +50,14 @@ function corsHeaders(request, env, extra) {
 function githubOwnerRepo(env) {
   let owner = String(env.GITHUB_OWNER || '').trim();
   let repo = String(env.GITHUB_REPO || '').trim();
-  if (repo.includes('/') && !owner) {
-    const parts = repo.split('/');
-    owner = parts[0];
-    repo = parts[1] || '';
-  }
   if (owner.includes('/')) {
-    const parts = owner.split('/');
-    owner = parts[0];
-    if (!repo) repo = parts[1] || '';
+    const parts = owner.split('/').filter(Boolean);
+    owner = parts[0] || owner;
+  }
+  if (repo.includes('/')) {
+    const parts = repo.split('/').filter(Boolean);
+    if (!owner) owner = parts[0] || '';
+    repo = parts[parts.length - 1] || repo;
   }
   return { owner: owner || 'Frolicking-Piggy', repo: repo || 'Sounder' };
 }
@@ -170,6 +169,7 @@ async function readUser(env, username) {
 }
 
 async function writeUser(env, user) {
+  if (!user.mobileHeartbeatToken) user.mobileHeartbeatToken = randomHex(24);
   const key = usernameKey(user.username);
   await env.SOUNDER_KV.put('user:' + key, await encryptJson(env, user));
   if (user.email) {
@@ -212,6 +212,11 @@ function isListingVisible(user) {
   return user.listingStatus === 'active';
 }
 
+function resolvedListingStatus(user) {
+  if (user.founder || PAID_TIERS.has(user.tier)) return user.listingStatus || 'active';
+  return user.listingStatus === 'active' ? 'active' : 'inactive';
+}
+
 async function publishListing(env, user) {
   const listingsRaw = await env.SOUNDER_KV.get('public:listings');
   const listings = listingsRaw ? JSON.parse(listingsRaw) : [];
@@ -222,7 +227,7 @@ async function publishListing(env, user) {
       handle: user.username,
       name: user.name || user.username,
       tier: user.tier || 'subordinate_hog',
-      listingStatus: user.listingStatus || 'active',
+      listingStatus: resolvedListingStatus(user),
       companies: (user.companies || []).map(publicCompany)
     });
   }
@@ -274,9 +279,10 @@ function publicAccount(user) {
     founder: !!user.founder,
     testing: !!user.testing,
     needsUsername: !!user.needsUsername,
-    listingStatus: user.listingStatus || 'active',
+    listingStatus: resolvedListingStatus(user),
     websiteBannerOk: !!user.websiteBannerOk,
     mobileBannerOk: !!user.mobileBannerOk,
+    mobileHeartbeatToken: user.mobileHeartbeatToken || '',
     companies: user.companies || [],
     payment: user.payment
       ? {
@@ -385,8 +391,8 @@ async function seedTestingAccounts(env) {
       founder: false,
       testing: true,
       needsUsername: false,
-      listingStatus: 'active',
-      websiteBannerOk: true,
+      listingStatus: 'inactive',
+      websiteBannerOk: false,
       mobileBannerOk: false,
       companies: [],
       payment: null,
@@ -699,7 +705,6 @@ async function handleInternalSetTier(request, env) {
 }
 
 async function handleFetch(request, env) {
-  await ensureFounder(env);
   await seedTestingAccounts(env);
 
   const url = new URL(request.url);
@@ -767,7 +772,7 @@ async function handleFetch(request, env) {
       founder: false,
       testing: false,
       needsUsername: false,
-      listingStatus: companies.length ? 'active' : 'inactive',
+      listingStatus: 'inactive',
       websiteBannerOk: false,
       mobileBannerOk: false,
       companies,
@@ -864,7 +869,13 @@ async function handleFetch(request, env) {
     const body = await request.json();
     const username = normalizeUsername(body.username);
     const user = username ? await readUser(env, username) : null;
-    if (!user) return json({ ok: false }, 404, cors);
+    if (!user) return json({ error: 'Please sign in to confirm this mobile banner.' }, 401, cors);
+    const session = await readSession(env, bearer(request));
+    const sessionOwns = session && usernameKey(session.u) === usernameKey(user.username);
+    const tokenOwns = body.heartbeatToken && user.mobileHeartbeatToken && timingSafeEqual(String(body.heartbeatToken), String(user.mobileHeartbeatToken));
+    if (!sessionOwns && !tokenOwns) {
+      return json({ error: 'Please sign in to confirm this mobile banner.' }, 401, cors);
+    }
     user.mobileBannerOk = true;
     user.mobileBannerSeenAt = Date.now();
     if (user.tier === 'subordinate_hog' || PAID_TIERS.has(user.tier) || user.founder) {
@@ -912,7 +923,6 @@ async function handleFetch(request, env) {
 }
 
 async function handleScheduled(event, env) {
-  await ensureFounder(env);
   await seedTestingAccounts(env);
   await runBannerChecks(env);
   return { ok: true };

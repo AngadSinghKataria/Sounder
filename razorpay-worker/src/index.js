@@ -36,10 +36,14 @@ function githubOwnerRepo(env) {
   void env.GITHUB_TOKEN;
   let owner = String(env.GITHUB_OWNER || '').trim();
   let repo = String(env.GITHUB_REPO || '').trim();
-  if (repo.includes('/') && !owner) {
-    const parts = repo.split('/');
-    owner = parts[0];
-    repo = parts[1] || '';
+  if (owner.includes('/')) {
+    const parts = owner.split('/').filter(Boolean);
+    owner = parts[0] || owner;
+  }
+  if (repo.includes('/')) {
+    const parts = repo.split('/').filter(Boolean);
+    if (!owner) owner = parts[0] || '';
+    repo = parts[parts.length - 1] || repo;
   }
   return { owner: owner || 'Frolicking-Piggy', repo: repo || 'Sounder' };
 }
@@ -125,13 +129,22 @@ async function applyTier(env, payload) {
   return result;
 }
 
+async function razorpayEventId(request, rawBody, event) {
+  const headerId = String(request.headers.get('x-razorpay-event-id') || '').trim();
+  if (headerId) return headerId;
+  const bodyId = String(event?.id || event?.event_id || '').trim();
+  if (bodyId) return bodyId;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawBody));
+  return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
 async function handleWebhook(env, request, rawBody) {
   const signature = request.headers.get('x-razorpay-signature') || '';
   const expected = await hmacHex(String(env.RAZORPAY_WEBHOOK_SECRET || ''), rawBody);
   if (!timingSafeEqual(expected, signature)) return json({ error: 'Invalid Razorpay signature' }, 401);
 
   const event = JSON.parse(rawBody);
-  const eventId = String(event.event_id || event.payload?.subscription?.entity?.id || '') + ':' + String(event.event || '');
+  const eventId = await razorpayEventId(request, rawBody, event);
   if (await rememberEvent(env, eventId)) return json({ ok: true, duplicate: true });
 
   const type = String(event.event || '');
@@ -317,7 +330,7 @@ async function handleFetch(request, env) {
     Object.entries(cors).forEach(([k, v]) => headers.set(k, v));
     return new Response(res.body, { status: res.status, headers });
   }
-  if (request.method === 'POST' && (path === '/webhook' || path === '/webhooks/razorpay')) {
+  if (request.method === 'POST' && (path === '/' || path === '/webhook' || path === '/webhooks/razorpay')) {
     const rawBody = await request.text();
     try {
       return await handleWebhook(env, request, rawBody);

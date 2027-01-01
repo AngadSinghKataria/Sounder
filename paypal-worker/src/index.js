@@ -40,16 +40,20 @@ function githubOwnerRepo(env) {
   void env.GITHUB_TOKEN;
   let owner = String(env.GITHUB_OWNER || '').trim();
   let repo = String(env.GITHUB_REPO || '').trim();
-  if (repo.includes('/') && !owner) {
-    const parts = repo.split('/');
-    owner = parts[0];
-    repo = parts[1] || '';
+  if (owner.includes('/')) {
+    const parts = owner.split('/').filter(Boolean);
+    owner = parts[0] || owner;
+  }
+  if (repo.includes('/')) {
+    const parts = repo.split('/').filter(Boolean);
+    if (!owner) owner = parts[0] || '';
+    repo = parts[parts.length - 1] || repo;
   }
   return { owner: owner || 'Frolicking-Piggy', repo: repo || 'Sounder' };
 }
 
 function paypalBase(env) {
-  return String(env.PAYPAL_API_BASE || 'https://api-m.paypal.com').replace(/\/+$/, '');
+  return String(env.PAYPAL_API_BASE || 'https://api-m.sandbox.paypal.com').replace(/\/+$/, '');
 }
 
 function planForTier(env, tier) {
@@ -359,7 +363,7 @@ async function handleFetch(request, env) {
     Object.entries(cors).forEach(([k, v]) => headers.set(k, v));
     return new Response(res.body, { status: res.status, headers });
   }
-  if (request.method === 'POST' && (path === '/webhook' || path === '/webhooks/paypal')) {
+  if (request.method === 'POST' && (path === '/' || path === '/webhook' || path === '/webhooks/paypal')) {
     const rawBody = await request.text();
     try {
       const res = await handleWebhook(request, env, rawBody);

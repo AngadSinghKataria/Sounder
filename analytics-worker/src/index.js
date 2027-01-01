@@ -40,10 +40,14 @@ function githubOwnerRepo(env) {
   void env.GITHUB_TOKEN;
   let owner = String(env.GITHUB_OWNER || '').trim();
   let repo = String(env.GITHUB_REPO || '').trim();
-  if (repo.includes('/') && !owner) {
-    const parts = repo.split('/');
-    owner = parts[0];
-    repo = parts[1] || '';
+  if (owner.includes('/')) {
+    const parts = owner.split('/').filter(Boolean);
+    owner = parts[0] || owner;
+  }
+  if (repo.includes('/')) {
+    const parts = repo.split('/').filter(Boolean);
+    if (!owner) owner = parts[0] || '';
+    repo = parts[parts.length - 1] || repo;
   }
   return { owner: owner || 'Frolicking-Piggy', repo: repo || 'Sounder' };
 }
@@ -60,14 +64,61 @@ function validateEvent(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const event = String(raw.event || raw.type || '').trim();
   const company = String(raw.company || raw.companySlug || '').trim().toLowerCase();
-  const tier = String(raw.tier || '').trim();
-  const hostTier = String(raw.hostTier || '').trim();
   const source = String(raw.source || raw.host || 'unknown').trim().toLowerCase().slice(0, 80);
   const sourceType = String(raw.sourceType || 'website').trim() === 'app' ? 'app' : 'website';
   if (!VALID_EVENTS.has(event) || !slugOk(company)) return null;
-  if (!PAID_TIERS.has(tier) && !PAID_TIERS.has(hostTier)) return null;
   if (!sourceOk(source) && source !== 'unknown') return null;
-  return { event, company, tier: PAID_TIERS.has(tier) ? tier : hostTier || 'dominant_hog', source, sourceType };
+  return { event, company, source, sourceType };
+}
+
+function listingIsPaid(listing) {
+  return !!(listing && (listing.founder || PAID_TIERS.has(listing.tier)));
+}
+
+function indexListings(listings) {
+  const bySlug = new Map();
+  for (const listing of listings || []) {
+    for (const co of listing.companies || []) {
+      const slug = String(co.slug || '').trim().toLowerCase();
+      if (slug) bySlug.set(slug, listing);
+    }
+  }
+  return bySlug;
+}
+
+async function loadConfirmedListings(env) {
+  const listings = [];
+  const accountsBase = String(env.ACCOUNTS_WORKER_URL || 'https://sounder-accounts.frolickingpiggy.workers.dev').replace(/\/+$/, '');
+  try {
+    const res = await fetch(accountsBase + '/listings');
+    if (res.ok) {
+      const data = await res.json();
+      listings.push(...(data.listings || []));
+    }
+  } catch {}
+  const site = String(env.PUBLIC_SITE_URL || 'https://frolicking-piggy.github.io/Sounder/').replace(/\/?$/, '/');
+  try {
+    const idxRes = await fetch(site + 'data/users/index.json');
+    if (idxRes.ok) {
+      const idx = await idxRes.json();
+      for (const file of idx.users || []) {
+        const userRes = await fetch(site + 'data/users/' + file);
+        if (userRes.ok) listings.push(await userRes.json());
+      }
+    }
+  } catch {}
+  return indexListings(listings);
+}
+
+function confirmPaidEvent(parsed, listingIndex) {
+  if (!parsed) return null;
+  const featured = listingIndex.get(parsed.company);
+  const host = listingIndex.get(parsed.source);
+  if (!listingIsPaid(featured) && !listingIsPaid(host)) return null;
+  return {
+    ...parsed,
+    tier: listingIsPaid(featured) ? featured.tier : host.tier
+  };
 }
 
 async function accountsMe(env, request) {
@@ -179,9 +230,10 @@ async function handleFetch(request, env) {
     let parsed;
     try { parsed = JSON.parse(rawText); } catch { return json({ error: 'Malformed payload' }, 400, cors); }
     const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.events) ? parsed.events : [parsed]);
+    const listingIndex = await loadConfirmedListings(env);
     const accepted = [];
     for (const item of list.slice(0, MAX_BATCH)) {
-      const valid = validateEvent(item);
+      const valid = confirmPaidEvent(validateEvent(item), listingIndex);
       if (valid) accepted.push(valid);
     }
     if (!accepted.length) return json({ ok: true, accepted: 0, ignored: true }, 200, cors);

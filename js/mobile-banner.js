@@ -24,6 +24,7 @@
   const company = (scriptEl && scriptEl.getAttribute('data-company')) || '';
   const username = (scriptEl && scriptEl.getAttribute('data-username')) || '';
   const appId = (scriptEl && scriptEl.getAttribute('data-app')) || (company ? company + '-app' : 'mobile-app');
+  const heartbeatToken = (scriptEl && scriptEl.getAttribute('data-heartbeat-token')) || '';
 
   function asset(path) {
     return new URL(path, BASE).href;
@@ -40,10 +41,15 @@
         const live = await fetch(accounts + '/listings').then(r => r.json());
         listings = live.listings || [];
         if (username) {
+          const headers = { 'Content-Type': 'application/json' };
+          try {
+            const sess = JSON.parse(localStorage.getItem('sounder_session_v2') || 'null');
+            if (sess && sess.token) headers.Authorization = 'Bearer ' + sess.token;
+          } catch {}
           fetch(accounts + '/banner/mobile-heartbeat', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ username, appId, company })
+            headers,
+            body: JSON.stringify({ username, appId, company, heartbeatToken })
           }).catch(() => {});
         }
       }

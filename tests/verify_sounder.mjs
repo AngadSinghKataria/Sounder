@@ -97,8 +97,20 @@ function runStaticChecks() {
     assert.ok(src.includes('env.'), worker + ' should read bindings from env');
   }
 
-  assert.equal(validateEvent({ event: 'impression', company: 'pinecone-mail', tier: 'subordinate_hog', hostTier: 'subordinate_hog', source: 'example.com' }), null);
-  assert.ok(validateEvent({ event: 'click', company: 'pinecone-mail', tier: 'matriarch', source: 'example.com' }));
+  assert.equal(validateEvent({ event: 'nope', company: 'pinecone-mail', source: 'example.com' }), null);
+  assert.ok(validateEvent({ event: 'click', company: 'pinecone-mail', source: 'example.com' }));
+  const paypalSrc = fs.readFileSync(path.join(ROOT, 'paypal-worker/src/index.js'), 'utf8');
+  const paddleSrc = fs.readFileSync(path.join(ROOT, 'paddle-worker/src/index.js'), 'utf8');
+  const razorSrc = fs.readFileSync(path.join(ROOT, 'razorpay-worker/src/index.js'), 'utf8');
+  const accountsSrc = fs.readFileSync(path.join(ROOT, 'accounts-worker/src/index.js'), 'utf8');
+  assert.ok(paypalSrc.includes("path === '/' || path === '/webhook'"));
+  assert.ok(razorSrc.includes("path === '/' || path === '/webhook'"));
+  assert.ok(paddleSrc.includes("path === '/' || path === '/webhook'"));
+  assert.ok(paypalSrc.includes('https://api-m.sandbox.paypal.com'));
+  assert.ok(paddleSrc.includes('https://sandbox-api.paddle.com'));
+  assert.ok(accountsSrc.includes("listingStatus: 'inactive'"));
+  assert.ok(accountsSrc.includes('heartbeatToken'));
+  assert.ok(razorSrc.includes('x-razorpay-event-id'));
   console.log('Static checks passed');
 }
 
