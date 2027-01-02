@@ -574,13 +574,18 @@
       portalBtn.href = '#manage-subscription';
       portalBtn.hidden = false;
     }
+    const verifiedRank = tierRank(verifiedTier);
+    const downBtn = document.getElementById('btn-downgrade-free');
+    if (downBtn) setTierActionButton(downBtn, 'subordinate_hog', verifiedRank, 'Switch to Subordinate Hog');
     if (domCheckoutBtn) {
       domCheckoutBtn.href = '#upgrade-dominant';
       domCheckoutBtn.hidden = false;
+      setTierActionButton(domCheckoutBtn, 'dominant_hog', verifiedRank, 'Upgrade to Dominant Hogs →');
     }
     if (matCheckoutBtn) {
       matCheckoutBtn.href = '#upgrade-matriarch';
       matCheckoutBtn.hidden = false;
+      setTierActionButton(matCheckoutBtn, 'matriarch', verifiedRank, 'Upgrade to Matriarchs →');
     }
 
     if (noticeEl) {
@@ -597,14 +602,36 @@
 
     document.querySelectorAll('[data-preview-tier]').forEach(btn => {
       const t = btn.getAttribute('data-preview-tier');
-      const isPreviewing = currentUser.tier === t;
-      btn.classList.toggle('btn-primary', isPreviewing);
-      btn.classList.toggle('btn-ghost', !isPreviewing);
       const shortName = t === 'matriarch' ? 'Matriarchs (3×)' : t === 'dominant_hog' ? 'Dominant Hogs (2×)' : 'Subordinate Hog (1×)';
-      btn.textContent = isPreviewing
-        ? (liveBilling ? `Previewing ${shortName}` : `Previewing ${shortName} ✓`)
-        : `Preview ${shortName}`;
+      const blocked = tierRank(t) <= verifiedRank;
+      btn.classList.toggle('btn-primary', false);
+      btn.classList.toggle('btn-ghost', true);
+      btn.disabled = blocked;
+      btn.textContent = blocked ? tierAlreadyLabel(t, verifiedRank) : `Preview ${shortName}`;
     });
+  }
+
+  function tierRank(tier) {
+    if (tier === 'matriarch') return 3;
+    if (tier === 'dominant_hog') return 2;
+    return 1;
+  }
+
+  function tierAlreadyLabel(tier, verifiedRank) {
+    if (tierRank(tier) === verifiedRank) {
+      if (tier === 'matriarch') return 'Already on Matriarchs';
+      if (tier === 'dominant_hog') return 'Already on Dominant Hogs';
+      return 'Already on Subordinate Hog';
+    }
+    return 'Already on a higher tier';
+  }
+
+  function setTierActionButton(btn, tier, verifiedRank, availableLabel) {
+    const blocked = tierRank(tier) <= verifiedRank;
+    btn.textContent = blocked ? tierAlreadyLabel(tier, verifiedRank) : availableLabel;
+    btn.setAttribute('aria-disabled', blocked ? 'true' : 'false');
+    if (btn.tagName === 'BUTTON') btn.disabled = blocked;
+    btn.classList.toggle('btn-ghost', blocked);
   }
 
   /* ================= Account-Level & Individual Business Analytics + Visual Charts ================= */
@@ -1032,6 +1059,11 @@
     document.querySelectorAll('[data-preview-tier]').forEach(btn => {
       btn.addEventListener('click', async () => {
         const tier = btn.getAttribute('data-preview-tier');
+        const verifiedTier = verifiedUserRecord?.tier || currentUser?.tier || 'subordinate_hog';
+        if (tierRank(tier) <= tierRank(verifiedTier)) {
+          showToast(tierAlreadyLabel(tier, tierRank(verifiedTier)) + '.', 'info');
+          return;
+        }
         if (Store.VALID_TIERS.includes(tier)) {
           currentUser.tier = tier;
           await persistUser(`Now previewing the "${tier === 'matriarch' ? 'Matriarchs' : tier === 'dominant_hog' ? 'Dominant Hogs' : 'Subordinate Hog'}" tier!`);
@@ -1072,6 +1104,11 @@
       return ['paypal', 'paddle', 'razorpay'].includes(provider) ? provider : '';
     }
     async function beginCheckout(tier, action) {
+      const verifiedTier = verifiedUserRecord?.tier || currentUser?.tier || 'subordinate_hog';
+      if (action !== 'cancel' && tierRank(tier) <= tierRank(verifiedTier)) {
+        showToast(tierAlreadyLabel(tier, tierRank(verifiedTier)) + '.', 'info');
+        return;
+      }
       let provider = selectedCheckoutProvider();
       if (!provider && action === 'cancel') {
         const saved = String(currentUser?.payment?.provider || '').trim();

@@ -201,6 +201,7 @@ async function run() {
   record('paddle webhook handles a completed transaction', read('paddle-worker/src/index.js').includes('transaction.completed') && read('paddle-worker/src/index.js').includes('resolveUsername'));
   record('paddle remembers a webhook only after the tier update', read('paddle-worker/src/index.js').includes('eventAlreadyHandled') && read('paddle-worker/src/index.js').includes('await rememberEvent(env, eventId);\n  return json({ ok: true, type, username, tier })'));
   record('analytics paid check uses registered listings only', !read('analytics-worker/src/index.js').includes('data/users/index.json'));
+  record('dashboard hides upgrades for the current or a lower tier', read('js/dashboard.js').includes('Already on Subordinate Hog') && read('js/dashboard.js').includes('Already on Dominant Hogs') && read('js/dashboard.js').includes('Already on Matriarchs') && read('js/dashboard.js').includes('Already on a higher tier'));
   record('config worker URLs match live hosts', (() => {
     const cfg = JSON.parse(read('data/config.json'));
     return cfg.workers.accounts.includes('sounder-accounts')
