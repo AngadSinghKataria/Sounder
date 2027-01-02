@@ -127,7 +127,8 @@ function runStaticChecks() {
   assert.ok(paypalSrc.includes('https://api-m.sandbox.paypal.com'));
   assert.ok(paddleSrc.includes('https://sandbox-api.paddle.com'));
   assert.ok(accountsSrc.includes("listingStatus: 'inactive'"));
-  assert.ok(accountsSrc.includes('listedWebsitesForAccount'));
+  assert.ok(!accountsSrc.includes('checkWebsiteBanner'));
+  assert.ok(!accountsSrc.includes('runBannerChecks'));
   assert.ok(accountsSrc.includes('heartbeatToken'));
   assert.ok(fs.readFileSync(path.join(ROOT, 'dashboard.html'), 'utf8').includes('Choose PayPal, Paddle, or Razorpay'));
   assert.ok(dashSrc.includes('Choose PayPal, Paddle, or Razorpay before checkout starts.'));
