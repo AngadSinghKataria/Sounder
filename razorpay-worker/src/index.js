@@ -329,7 +329,7 @@ async function handleFetch(request, env) {
   const cors = corsHeaders(request, env);
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (request.method === 'GET' && (path === '/' || path === '/health')) {
-    return json({ ok: true, service: 'sounder-razorpay' }, 200, cors);
+    return json({ ok: true, service: 'sounder-razorpay', accountsBinding: !!env.ACCOUNTS }, 200, cors);
   }
   if (request.method === 'POST' && (path === '/checkout' || path === '/subscribe')) {
     const res = await startCheckout(request, env);

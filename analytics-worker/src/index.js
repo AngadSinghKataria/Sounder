@@ -238,7 +238,7 @@ async function handleFetch(request, env) {
 
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   if (request.method === 'GET' && (path === '/' || path === '/health')) {
-    return json({ ok: true, service: 'sounder-analytics' }, 200, cors);
+    return json({ ok: true, service: 'sounder-analytics', accountsBinding: !!env.ACCOUNTS }, 200, cors);
   }
 
   if (env.SOUNDER_DB) await ensureSchema(env.SOUNDER_DB);
