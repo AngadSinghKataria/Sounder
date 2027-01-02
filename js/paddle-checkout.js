@@ -43,7 +43,14 @@
       if (!global.Paddle) return { ok: false, configured: true, message: 'Paddle.js could not load.' };
       const environment = String(config?.paddle?.environment || 'sandbox').trim() || 'sandbox';
       if (environment === 'sandbox') global.Paddle.Environment.set('sandbox');
-      global.Paddle.Initialize({ token });
+      global.Paddle.Initialize({
+        token,
+        eventCallback: function (event) {
+          if (event && (event.name === 'checkout.completed' || event.name === 'checkout.closed')) {
+            global.dispatchEvent(new CustomEvent('sounder:paddle-checkout', { detail: event }));
+          }
+        }
+      });
       return { ok: true, configured: true, config };
     })().catch((err) => {
       readyPromise = null;
@@ -70,8 +77,10 @@
     const transactionId = String(options?.transactionId || '').trim();
     if (!transactionId) return { ok: false, configured: true, message: 'Paddle did not return a checkout transaction.' };
     const email = String(options?.email || '').trim();
+    const username = String(options?.username || '').trim();
     const payload = { transactionId };
     if (email) payload.customer = { email };
+    if (username) payload.customData = { username, sounder_username: username };
     global.Paddle.Checkout.open(payload);
     return { ok: true, configured: true };
   }
@@ -80,7 +89,7 @@
     const transactionId = new URLSearchParams(global.location.search).get('_ptxn') || '';
     if (!transactionId) return { ok: true, skipped: true };
     const session = global.SounderStore?.getSession?.();
-    return openCheckout({ transactionId, email: session?.email || '' });
+    return openCheckout({ transactionId, email: session?.email || '', username: session?.username || session?.handle || '' });
   }
 
   async function previewPrices() {

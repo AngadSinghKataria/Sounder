@@ -57,7 +57,21 @@
         tierWeights: { subordinate_hog: 1, dominant_hog: 2, matriarch: 3 },
         defaultRotateIntervalSec: 7,
         tiers: DEFAULT_TIERS,
-        categories: ['Developer Tools', 'Business & Productivity', 'Design & Creative', 'Marketing & Growth', 'Payments & Finance']
+        categories: [
+          'Developer Tools',
+          'Business & Productivity',
+          'Design & Creative',
+          'Marketing & Growth',
+          'Payments & Finance',
+          'Shops & Retail',
+          'Food & Drink',
+          'Health & Wellness',
+          'Education & Courses',
+          'Home & Local Services',
+          'Art, Music & Writing',
+          'Photography & Video',
+          'Games & Apps'
+        ]
       };
     }
     _configCache.workers = { ...DEFAULT_WORKERS, ...(_configCache.workers || {}) };
@@ -115,14 +129,8 @@
   }
 
   async function loadAllUsers() {
-    const staticUsers = await loadStaticUsers();
     const live = await loadLiveListings();
-    const byHandle = new Map();
-    for (const u of staticUsers) byHandle.set(String(u.handle || '').toLowerCase(), u);
-    for (const u of live) {
-      if (u && u.handle) byHandle.set(String(u.handle).toLowerCase(), u);
-    }
-    return Array.from(byHandle.values());
+    return live.filter(u => u && u.handle);
   }
 
   function listingIsActive(user, company) {

@@ -132,6 +132,10 @@ function runStaticChecks() {
   assert.ok(fs.readFileSync(path.join(ROOT, 'dashboard.html'), 'utf8').includes('Choose PayPal, Paddle, or Razorpay'));
   assert.ok(dashSrc.includes('Choose PayPal, Paddle, or Razorpay before checkout starts.'));
   assert.ok(!dashSrc.includes("billing-provider')?.value || 'paypal'"));
+  assert.ok(!fs.readFileSync(path.join(ROOT, 'js/widget.js'), 'utf8').includes('data/users/index.json'));
+  assert.ok(!fs.readFileSync(path.join(ROOT, 'js/mobile-banner.js'), 'utf8').includes('data/users/index.json'));
+  assert.ok(JSON.parse(fs.readFileSync(path.join(ROOT, 'data/config.json'), 'utf8')).categories.includes('Shops & Retail'));
+  assert.ok(fs.readFileSync(path.join(ROOT, 'paddle-worker/src/index.js'), 'utf8').includes('transaction.completed'));
   assert.ok(!/microsoft/i.test(accountsSrc), 'Accounts Worker still contains Microsoft OAuth');
   assert.ok(!/no payment needed/i.test(fs.readFileSync(path.join(ROOT, 'pricing.html'), 'utf8')));
   assert.ok(razorSrc.includes('x-razorpay-event-id'));

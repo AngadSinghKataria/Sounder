@@ -190,6 +190,17 @@ async function run() {
   record('dashboard asks for a payment method before checkout', read('dashboard.html').includes('Choose PayPal, Paddle, or Razorpay') && read('js/dashboard.js').includes('Choose PayPal, Paddle, or Razorpay before checkout starts.'));
   record('dashboard does not default checkout to PayPal', !read('js/dashboard.js').includes("billing-provider')?.value || 'paypal'"));
   record('banner requirement checks websites listed on the account', read('dashboard.html').includes('website already listed on this account') && read('accounts-worker/src/index.js').includes('listedWebsitesForAccount'));
+  record('website banner loads only registered listings', !read('js/widget.js').includes('data/users/index.json') && read('js/widget.js').includes('/listings'));
+  record('mobile banner loads only registered listings', !read('js/mobile-banner.js').includes('data/users/index.json') && read('js/mobile-banner.js').includes('/listings'));
+  record('directory pool does not merge sample user files', !read('js/store.js').includes('loadStaticUsers()') || read('js/store.js').includes('return live.filter'));
+  record('config keeps original categories and adds small-business types', (() => {
+    const cats = JSON.parse(read('data/config.json')).categories || [];
+    return ['Developer Tools', 'Business & Productivity', 'Design & Creative', 'Marketing & Growth', 'Payments & Finance', 'Shops & Retail', 'Food & Drink', 'Games & Apps'].every(cat => cats.includes(cat));
+  })());
+  record('signup category list includes the new website types', read('register.html').includes('Shops &amp; Retail') && read('register.html').includes('Games &amp; Apps'));
+  record('paddle webhook handles a completed transaction', read('paddle-worker/src/index.js').includes('transaction.completed') && read('paddle-worker/src/index.js').includes('resolveUsername'));
+  record('paddle remembers a webhook only after the tier update', read('paddle-worker/src/index.js').includes('eventAlreadyHandled') && read('paddle-worker/src/index.js').includes('await rememberEvent(env, eventId);\n  return json({ ok: true, type, username, tier })'));
+  record('analytics paid check uses registered listings only', !read('analytics-worker/src/index.js').includes('data/users/index.json'));
   record('config worker URLs match live hosts', (() => {
     const cfg = JSON.parse(read('data/config.json'));
     return cfg.workers.accounts.includes('sounder-accounts')

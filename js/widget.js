@@ -20,7 +20,6 @@
 
   const DEFAULT_ROTATE_INTERVAL_SEC = 7;
   const LOCAL_STATS_KEY = 'sounder_local_stats_v1';
-  const USERS_OVERLAY_KEY = 'sounder_users_overlay_v1';
 
   const currentScriptEl = document.currentScript ||
     Array.from(document.querySelectorAll('script[src]')).find(s => /widget\.js(\?|#|$)/i.test(s.getAttribute('src') || ''));
@@ -331,45 +330,7 @@
   }
 
   async function fetchActivePool() {
-    const idxRes = await fetch(assetUrl('data/users/index.json'), { cache: 'no-cache' });
-    if (!idxRes.ok) throw new Error(`HTTP ${idxRes.status} loading partner directory`);
-    const idx = await idxRes.json();
-    const files = Array.isArray(idx.users) ? idx.users : [];
-    const users = (await Promise.all(
-      files.map(async f => {
-        try {
-          const r = await fetch(assetUrl(`data/users/${f}`), { cache: 'no-cache' });
-          return r.ok ? r.json() : null;
-        } catch {
-          return null;
-        }
-      })
-    )).filter(Boolean);
-
     const byHandle = new Map();
-    const staticTiersByHandle = new Map();
-    for (const u of users) {
-      const h = String(u.handle || '').toLowerCase();
-      byHandle.set(h, u);
-      staticTiersByHandle.set(h, u.tier || 'subordinate_hog');
-    }
-    try {
-      const overlayRaw = localStorage.getItem(USERS_OVERLAY_KEY);
-      if (overlayRaw) {
-        const overlay = JSON.parse(overlayRaw);
-        for (const [k, doc] of Object.entries(overlay || {})) {
-          if (doc && doc.handle) {
-            const h = k.toLowerCase();
-            // Never allow browser overlay to self-promote an existing static account's verified tier
-            const safeDoc = staticTiersByHandle.has(h)
-              ? { ...doc, tier: staticTiersByHandle.get(h) }
-              : doc;
-            byHandle.set(h, safeDoc);
-          }
-        }
-      }
-    } catch {}
-
     try {
       const cfgRes = await fetch(assetUrl('data/config.json'), { cache: 'no-cache' });
       const cfg = cfgRes.ok ? await cfgRes.json() : {};

@@ -1100,7 +1100,8 @@
           if (transactionId && global.SounderPaddle) {
             const opened = await global.SounderPaddle.openCheckout({
               transactionId,
-              email: currentUser?.email || ''
+              email: currentUser?.email || '',
+              username: currentUser?.username || currentUser?.handle || ''
             });
             if (!opened.ok) showToast(opened.message || 'Could not open Paddle checkout.', 'error');
             return;
@@ -1169,6 +1170,23 @@
     } else if (global.SounderPaddle) {
       await global.SounderPaddle.openPaymentLinkCheckout();
     }
+    async function refreshMembershipAfterPaddle() {
+      showToast('Paddle payment received. Checking your verified membership…', 'info');
+      for (let attempt = 0; attempt < 6; attempt++) {
+        currentUser = await Store.getCurrentUser();
+        verifiedUserRecord = currentUser;
+        syncAllViews();
+        if (currentUser && (currentUser.tier === 'dominant_hog' || currentUser.tier === 'matriarch' || currentUser.founder)) {
+          showToast('Your verified membership is updated.', 'success');
+          return;
+        }
+        await new Promise(resolve => setTimeout(resolve, 1500));
+      }
+    }
+    global.addEventListener('sounder:paddle-checkout', (event) => {
+      if (event.detail?.name === 'checkout.completed') refreshMembershipAfterPaddle();
+    });
+    if (urlParams.get('paid') === 'paddle') await refreshMembershipAfterPaddle();
   }
 
   document.addEventListener('DOMContentLoaded', init);

@@ -140,12 +140,14 @@ async function accountsCall(env, path, method, body) {
   return { ok: res.ok, status: res.status, data };
 }
 
-async function rememberEvent(env, eventId) {
+async function eventAlreadyHandled(env, eventId) {
   if (!env.SOUNDER_KV || !eventId) return false;
-  const key = 'paddle:event:' + eventId;
-  if (await env.SOUNDER_KV.get(key)) return true;
-  await env.SOUNDER_KV.put(key, '1', { expirationTtl: 60 * 60 * 24 * 30 });
-  return false;
+  return !!(await env.SOUNDER_KV.get('paddle:event:' + eventId));
+}
+
+async function rememberEvent(env, eventId) {
+  if (!env.SOUNDER_KV || !eventId) return;
+  await env.SOUNDER_KV.put('paddle:event:' + eventId, '1', { expirationTtl: 60 * 60 * 24 * 30 });
 }
 
 async function applyTier(env, payload) {
@@ -158,12 +160,32 @@ async function applyTier(env, payload) {
 }
 
 function usernameFrom(data) {
+  const custom = data?.custom_data;
+  const parsed = typeof custom === 'string' ? (() => { try { return JSON.parse(custom); } catch { return {}; } })() : (custom || {});
   return String(
-    data?.custom_data?.username ||
-    data?.custom_data?.sounder_username ||
+    parsed.username ||
+    parsed.sounder_username ||
     data?.customer?.custom_data?.username ||
     ''
   ).trim();
+}
+
+async function resolveUsername(env, data) {
+  const direct = usernameFrom(data);
+  if (direct) return direct;
+  const subId = String(data?.subscription_id || (String(data?.id || '').startsWith('sub_') ? data.id : '') || '');
+  if (subId) {
+    const fetched = await paddleApi(env, '/subscriptions/' + subId);
+    const fromSub = usernameFrom(fetched.data?.data || {});
+    if (fromSub) return fromSub;
+  }
+  const txnId = String(data?.transaction_id || (String(data?.id || '').startsWith('txn_') ? data.id : '') || '');
+  if (txnId) {
+    const fetched = await paddleApi(env, '/transactions/' + txnId);
+    const fromTxn = usernameFrom(fetched.data?.data || {});
+    if (fromTxn) return fromTxn;
+  }
+  return '';
 }
 
 async function handleWebhook(env, request, rawBody) {
@@ -173,22 +195,35 @@ async function handleWebhook(env, request, rawBody) {
   }
   const event = JSON.parse(rawBody);
   const eventId = String(event.event_id || event.notification_id || '');
-  if (await rememberEvent(env, eventId)) return json({ ok: true, duplicate: true });
+  if (await eventAlreadyHandled(env, eventId)) return json({ ok: true, duplicate: true });
 
   const type = String(event.event_type || '');
-  const relevant = new Set([
+  const subscriptionEvents = new Set([
     'subscription.activated',
     'subscription.updated',
     'subscription.canceled',
     'subscription.cancelled',
     'subscription.past_due'
   ]);
-  if (!relevant.has(type)) return json({ ok: true, ignored: true, type });
+  const transactionEvents = new Set([
+    'transaction.completed',
+    'transaction.paid'
+  ]);
+  if (!subscriptionEvents.has(type) && !transactionEvents.has(type)) {
+    await rememberEvent(env, eventId);
+    return json({ ok: true, ignored: true, type });
+  }
 
-  const data = event.data || {};
-  const username = usernameFrom(data);
-  const subId = String(data.id || '');
-  if (!username) return json({ ok: true, ignored: true, reason: 'missing username' });
+  let data = event.data || {};
+  let subId = String(data.subscription_id || (String(data.id || '').startsWith('sub_') ? data.id : '') || '');
+  if (transactionEvents.has(type) && data.id) {
+    const fetchedTxn = await paddleApi(env, '/transactions/' + data.id);
+    if (fetchedTxn.ok && fetchedTxn.data?.data) data = { ...data, ...fetchedTxn.data.data };
+    subId = String(data.subscription_id || subId || '');
+  }
+
+  const username = await resolveUsername(env, data);
+  if (!username) return json({ error: 'Paddle payment is missing the Sounder username.' }, 500);
 
   let live = data;
   if (subId) {
@@ -197,10 +232,11 @@ async function handleWebhook(env, request, rawBody) {
   }
   const status = String(live.status || data.status || '');
   const priceId = String(live.items?.[0]?.price?.id || data.items?.[0]?.price?.id || '');
+  const paidTransaction = transactionEvents.has(type) && ['completed', 'paid', 'billed'].includes(status);
 
   let tier = 'subordinate_hog';
   let confirmed = false;
-  if (status === 'active' && (type === 'subscription.activated' || type === 'subscription.updated')) {
+  if ((status === 'active' && (type === 'subscription.activated' || type === 'subscription.updated')) || paidTransaction) {
     tier = tierForPrice(env, priceId) || 'dominant_hog';
     confirmed = true;
   } else if (['canceled', 'cancelled', 'past_due'].includes(status) || type === 'subscription.canceled' || type === 'subscription.past_due') {
@@ -211,11 +247,14 @@ async function handleWebhook(env, request, rawBody) {
       // Keep paid access during past_due until a later canceled/expired confirmation.
       const current = await accountsCall(env, '/internal/user?username=' + encodeURIComponent(username));
       if (current.ok && (current.data.tier === 'dominant_hog' || current.data.tier === 'matriarch')) {
+        await rememberEvent(env, eventId);
         return json({ ok: true, held: true, reason: 'past_due' });
       }
     } else {
       tier = 'subordinate_hog';
     }
+  } else if (transactionEvents.has(type)) {
+    return json({ error: 'Paddle transaction is not paid yet.' }, 500);
   }
 
   const applied = await applyTier(env, {
@@ -223,11 +262,12 @@ async function handleWebhook(env, request, rawBody) {
     tier,
     confirmed: tier !== 'subordinate_hog' ? confirmed : false,
     provider: 'paddle',
-    subscriptionId: subId,
+    subscriptionId: subId || String(data.id || ''),
     customerId: String(live.customer_id || data.customer_id || ''),
-    status
+    status: confirmed ? 'active' : status
   });
   if (!applied.ok) return json({ error: 'Tier update pending reconciliation' }, 500);
+  await rememberEvent(env, eventId);
   return json({ ok: true, type, username, tier });
 }
 
@@ -311,7 +351,13 @@ async function startCheckout(request, env) {
   }
   if (env.SOUNDER_KV) {
     await env.SOUNDER_KV.put('paddle:pending:' + username.toLowerCase(), JSON.stringify({
-      username, tier, confirmed: false, provider: 'paddle', subscriptionId: created.data?.data?.id || '', status: 'pending'
+      username,
+      tier,
+      confirmed: false,
+      provider: 'paddle',
+      transactionId: created.data?.data?.id || '',
+      subscriptionId: created.data?.data?.subscription_id || '',
+      status: 'pending'
     }));
   }
   return json({ ok: true, checkoutUrl, transactionId: created.data?.data?.id }, 200, corsHeaders(request, env));
@@ -324,8 +370,27 @@ async function reconcile(env) {
     const raw = await env.SOUNDER_KV.get(key.name);
     if (!raw) continue;
     const pending = JSON.parse(raw);
-    if (!pending.subscriptionId || String(pending.subscriptionId).startsWith('txn_')) continue;
-    const live = await paddleApi(env, '/subscriptions/' + pending.subscriptionId);
+    let subscriptionId = String(pending.subscriptionId || '');
+    const transactionId = String(pending.transactionId || (subscriptionId.startsWith('txn_') ? subscriptionId : ''));
+    if ((!subscriptionId || subscriptionId.startsWith('txn_')) && transactionId) {
+      const txn = await paddleApi(env, '/transactions/' + transactionId);
+      subscriptionId = String(txn.data?.data?.subscription_id || '');
+      const txnStatus = String(txn.data?.data?.status || '');
+      const priceId = String(txn.data?.data?.items?.[0]?.price?.id || '');
+      if (!subscriptionId && ['completed', 'paid'].includes(txnStatus)) {
+        await applyTier(env, {
+          username: pending.username,
+          tier: tierForPrice(env, priceId) || pending.tier,
+          confirmed: true,
+          provider: 'paddle',
+          subscriptionId: transactionId,
+          status: 'active'
+        });
+        continue;
+      }
+    }
+    if (!subscriptionId || subscriptionId.startsWith('txn_')) continue;
+    const live = await paddleApi(env, '/subscriptions/' + subscriptionId);
     const status = String(live.data?.data?.status || '');
     const priceId = String(live.data?.data?.items?.[0]?.price?.id || '');
     if (status === 'active') {
@@ -334,7 +399,7 @@ async function reconcile(env) {
         tier: tierForPrice(env, priceId) || pending.tier,
         confirmed: true,
         provider: 'paddle',
-        subscriptionId: pending.subscriptionId,
+        subscriptionId,
         status
       });
     } else if (['canceled', 'cancelled'].includes(status)) {
@@ -343,7 +408,7 @@ async function reconcile(env) {
         tier: 'subordinate_hog',
         confirmed: false,
         provider: 'paddle',
-        subscriptionId: pending.subscriptionId,
+        subscriptionId,
         status
       });
     }

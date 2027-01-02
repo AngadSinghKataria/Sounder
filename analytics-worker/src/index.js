@@ -116,17 +116,6 @@ async function loadConfirmedListings(env) {
       listings.push(...(data.listings || []));
     }
   } catch {}
-  const site = String(env.PUBLIC_SITE_URL || 'https://frolicking-piggy.github.io/Sounder/').replace(/\/?$/, '/');
-  try {
-    const idxRes = await fetch(site + 'data/users/index.json');
-    if (idxRes.ok) {
-      const idx = await idxRes.json();
-      for (const file of idx.users || []) {
-        const userRes = await fetch(site + 'data/users/' + file);
-        if (userRes.ok) listings.push(await userRes.json());
-      }
-    }
-  } catch {}
   return indexListings(listings);
 }
 

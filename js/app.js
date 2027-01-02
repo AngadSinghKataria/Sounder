@@ -528,11 +528,17 @@
     if (!form || !global.SounderStore) return;
     const msg = document.getElementById('register-msg');
 
-    global.SounderStore.loadConfig().then(() => {
+    global.SounderStore.loadConfig().then((config) => {
       ['google', 'github'].forEach(provider => {
         const el = document.getElementById('btn-oauth-' + provider);
         if (el) el.href = global.SounderStore.oauthStartUrl(provider);
       });
+      const catEl = document.getElementById('reg-co-cat');
+      if (catEl && Array.isArray(config?.categories) && config.categories.length) {
+        const current = catEl.value;
+        catEl.innerHTML = config.categories.map(cat => `<option value="${String(cat).replace(/"/g, '&quot;')}">${String(cat).replace(/&/g, '&amp;')}</option>`).join('');
+        if (config.categories.includes(current)) catEl.value = current;
+      }
     });
 
     form.addEventListener('submit', async (e) => {

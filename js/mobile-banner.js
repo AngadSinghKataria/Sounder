@@ -70,8 +70,6 @@
   }
 
   async function loadPool() {
-    const idx = await fetch(asset('data/users/index.json')).then(r => r.json());
-    const users = await Promise.all((idx.users || []).map(f => fetch(asset('data/users/' + f)).then(r => r.ok ? r.json() : null)));
     let listings = [];
     try {
       const cfg = await fetch(asset('data/config.json')).then(r => r.json());
@@ -95,7 +93,6 @@
       }
     } catch {}
     const byHandle = new Map();
-    for (const u of users.filter(Boolean)) byHandle.set(String(u.handle).toLowerCase(), u);
     for (const u of listings) if (u && u.handle) byHandle.set(String(u.handle).toLowerCase(), u);
     const pool = [];
     for (const u of byHandle.values()) {
