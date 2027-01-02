@@ -209,6 +209,7 @@ async function run() {
   record('accounts new listings start inactive', accountsSrc.includes("listingStatus: 'inactive'"));
   record('accounts new listings start subordinate', accountsSrc.includes("tier: 'subordinate_hog'"));
   record('accounts paid upgrade requires confirmation', accountsSrc.includes('Paid upgrades require confirmed payment.'));
+  record('accounts password hashing stays within the Workers PBKDF2 limit', accountsSrc.includes('PBKDF2_ITERATIONS = 100000') && !accountsSrc.includes('PBKDF2_ITERATIONS = 120000'));
   record('paypal sandbox default', read('paypal-worker/src/index.js').includes('https://api-m.sandbox.paypal.com'));
   record('paddle sandbox default', read('paddle-worker/src/index.js').includes('https://sandbox-api.paddle.com'));
   record('razorpay talks to Razorpay API only', read('razorpay-worker/src/index.js').includes('https://api.razorpay.com/v1'));

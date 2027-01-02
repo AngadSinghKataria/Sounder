@@ -7,7 +7,8 @@
 
 const VALID_TIERS = new Set(['subordinate_hog', 'dominant_hog', 'matriarch']);
 const PAID_TIERS = new Set(['dominant_hog', 'matriarch']);
-const PBKDF2_ITERATIONS = 120000;
+// Cloudflare Workers rejects PBKDF2 above 100000 iterations.
+const PBKDF2_ITERATIONS = 100000;
 const SESSION_TTL_SEC = 60 * 60 * 24 * 14;
 const USERNAME_RE = /^[A-Za-z0-9][A-Za-z0-9 ._-]{1,39}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -679,7 +680,7 @@ async function handleFetch(request, env) {
   try {
     return await handleFetchInner(request, env);
   } catch (err) {
-    return json({ error: 'Accounts Worker could not complete that request. Check Worker bindings and try again.' }, 500, corsHeaders(request, env));
+    return json({ error: 'Accounts Worker could not complete that request.' }, 500, corsHeaders(request, env));
   }
 }
 
