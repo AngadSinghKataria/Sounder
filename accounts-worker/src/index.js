@@ -404,23 +404,52 @@ async function seedTestingAccounts(env) {
   }
 }
 
+function listedWebsiteHost(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./i, '').toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+function listedWebsitesForAccount(user) {
+  const listed = [];
+  for (const co of user?.companies || []) {
+    const url = String(co?.url || '').trim();
+    if (!/^https?:\/\//i.test(url)) continue;
+    listed.push({ url, slug: String(co?.slug || '').trim() });
+  }
+  return listed;
+}
+
 function htmlPageLooksLikeBanner(html, slug) {
   const text = String(html || '').toLowerCase();
   if (!text) return false;
-  const hasWidget = text.includes('widget.js') || text.includes('sounder') || text.includes('data-company');
-  if (!hasWidget) return false;
+  const hasBannerScript = text.includes('widget.js') || text.includes('mobile-banner.js');
+  if (!hasBannerScript) return false;
   if (!slug) return true;
-  return text.includes(String(slug).toLowerCase()) || text.includes('widget.js');
+  const needle = String(slug).toLowerCase();
+  return text.includes('data-company="' + needle + '"')
+    || text.includes("data-company='" + needle + "'")
+    || text.includes('data-company=' + needle)
+    || text.includes(needle);
 }
 
 async function checkWebsiteBanner(url, slug) {
   if (!/^https?:\/\//i.test(url || '')) return { ok: false, fetched: false };
+  const listedHost = listedWebsiteHost(url);
+  if (!listedHost) return { ok: false, fetched: false };
   try {
     const res = await fetch(url, {
       method: 'GET',
       redirect: 'follow',
       headers: { 'User-Agent': 'SounderBannerCheck/1.0' }
     });
+    const finalHost = listedWebsiteHost(res.url || url);
+    if (finalHost && finalHost !== listedHost) {
+      // A redirect onto some other site is not this account's listed website.
+      return { ok: false, fetched: false, otherSite: true };
+    }
     if (!res.ok) return { ok: false, fetched: true };
     const html = await res.text();
     return { ok: htmlPageLooksLikeBanner(html, slug), fetched: true };
@@ -443,15 +472,23 @@ async function runBannerChecks(env) {
     }
     let websiteOk = false;
     let fetchUncertain = false;
-    for (const co of user.companies || []) {
-      const result = await checkWebsiteBanner(co.url, co.slug);
+    let checkedListedSite = false;
+    // Only websites already saved on this account. Another site missing the banner cannot change this account.
+    for (const site of listedWebsitesForAccount(user)) {
+      const result = await checkWebsiteBanner(site.url, site.slug);
+      if (result.otherSite) continue;
+      checkedListedSite = true;
       if (result.ok) websiteOk = true;
       if (!result.fetched) fetchUncertain = true;
     }
     const mobileSeen = Number(user.mobileBannerSeenAt || 0);
     const mobileOk = mobileSeen > 0 && now - mobileSeen < 1000 * 60 * 60 * 36;
-    user.websiteBannerOk = websiteOk;
     user.mobileBannerOk = mobileOk;
+    if (!checkedListedSite && !mobileOk) {
+      await writeUser(env, user);
+      continue;
+    }
+    user.websiteBannerOk = websiteOk;
     if (websiteOk || mobileOk) {
       user.listingStatus = 'active';
       user.bannerMisses = 0;

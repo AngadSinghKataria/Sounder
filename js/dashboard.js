@@ -505,7 +505,7 @@
       mobileEl.textContent = `<script src="${mobileUrl}" data-company="${co.slug}" data-username="${currentUser.username || currentUser.handle}" data-app="${co.appId || co.slug + '-app'}"${packageAttr} data-heartbeat-token="${currentUser.mobileHeartbeatToken || ''}" defer></script>`;
       const req = document.getElementById('dash-banner-requirement');
       if (req && !co.packageName) {
-        req.textContent = 'Subordinate Hog accounts must keep the Sounder banner on their website or mobile app to stay active. Enter the mobile app package name above before using app analytics.';
+        req.textContent = 'Subordinate Hog accounts must keep the Sounder banner on a website already listed on this account, or on the mobile app, to stay active. A missing banner on some other site does not change this account. Enter the mobile app package name above before using app analytics.';
       }
     }
   }
@@ -531,8 +531,8 @@
     const active = (currentUser.listingStatus || 'active') === 'active';
     el.className = active ? 'alert alert-success' : 'alert alert-warn';
     el.textContent = active
-      ? 'Your Subordinate Hog account is active. Keep the Sounder banner on your website or mobile app so partner listings continue.'
-      : 'Your Subordinate Hog account is inactive because the Sounder banner was not found. Add the website script or the mobile banner to become active again.';
+      ? 'Your Subordinate Hog account is active. Keep the Sounder banner on a website listed on this account, or on your mobile app, so partner listings continue.'
+      : 'Your Subordinate Hog account is inactive because the Sounder banner was not found on a website listed on this account. Add the website script or the mobile banner to become active again.';
   }
 
   function renderBilling() {
@@ -584,7 +584,7 @@
     }
 
     if (noticeEl) {
-      noticeEl.innerHTML = '<strong>Membership changes stay in your account.</strong> Choose PayPal, Paddle, or Razorpay, then upgrade or downgrade. Your pack rank changes only after the payment platform confirms the matching subscription request.';
+      noticeEl.innerHTML = '<strong>Membership changes stay in your account.</strong> Choose PayPal, Paddle, or Razorpay before checkout starts. The selected payment method is the one that opens. Your pack rank changes only after the payment platform confirms the matching subscription request.';
     }
     const founderBox = document.getElementById('founder-tier-switch');
     if (founderBox) founderBox.hidden = !currentUser.founder;
@@ -1067,8 +1067,21 @@
     });
 
     // Wire Upgrade & Manage Subscription interactive modals when live checkout URLs are not yet connected
+    function selectedCheckoutProvider() {
+      const provider = String(document.getElementById('billing-provider')?.value || '').trim();
+      return ['paypal', 'paddle', 'razorpay'].includes(provider) ? provider : '';
+    }
     async function beginCheckout(tier, action) {
-      const provider = document.getElementById('billing-provider')?.value || 'paypal';
+      let provider = selectedCheckoutProvider();
+      if (!provider && action === 'cancel') {
+        const saved = String(currentUser?.payment?.provider || '').trim();
+        provider = ['paypal', 'paddle', 'razorpay'].includes(saved) ? saved : '';
+      }
+      if (!provider) {
+        showToast('Choose PayPal, Paddle, or Razorpay before checkout starts.', 'info');
+        document.getElementById('billing-provider')?.focus();
+        return;
+      }
       try {
         const res = await Store.startCheckout(provider, tier, action);
         if (provider === 'paddle') {
@@ -1143,7 +1156,8 @@
       document.querySelector('.tab-btn[data-tab="billing"]')?.click();
     }
     if (reqUpgrade === 'dominant_hog' || reqUpgrade === 'matriarch') {
-      showToast('Choose a payment method, then use the upgrade button for that membership.', 'info');
+      showToast('Choose PayPal, Paddle, or Razorpay, then use the upgrade button for that membership.', 'info');
+      document.getElementById('billing-provider')?.focus();
     }
     const config = await Store.loadConfig();
     const paddleNote = document.getElementById('paddle-checkout-note');

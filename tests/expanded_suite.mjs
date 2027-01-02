@@ -187,6 +187,9 @@ async function run() {
   record('dashboard omits package attribute without a real package', read('js/dashboard.js').includes('co.packageName ? ` data-package='));
   record('store defines three tiers', read('js/store.js').includes('subordinate_hog') && read('js/store.js').includes('dominant_hog') && read('js/store.js').includes('matriarch'));
   record('dashboard checkout uses signed-in startCheckout', read('js/dashboard.js').includes('Store.startCheckout'));
+  record('dashboard asks for a payment method before checkout', read('dashboard.html').includes('Choose PayPal, Paddle, or Razorpay') && read('js/dashboard.js').includes('Choose PayPal, Paddle, or Razorpay before checkout starts.'));
+  record('dashboard does not default checkout to PayPal', !read('js/dashboard.js').includes("billing-provider')?.value || 'paypal'"));
+  record('banner requirement checks websites listed on the account', read('dashboard.html').includes('website already listed on this account') && read('accounts-worker/src/index.js').includes('listedWebsitesForAccount'));
   record('config worker URLs match live hosts', (() => {
     const cfg = JSON.parse(read('data/config.json'));
     return cfg.workers.accounts.includes('sounder-accounts')
@@ -465,6 +468,74 @@ async function run() {
     { 'X-Sounder-Internal': accountsEnv.INTERNAL_SECRET }
   ));
   record('local internal tier update rejects unknown user', unknownUserTier.status === 404);
+
+  const bannerEnv = localAccountsEnv();
+  const bannerUser = await call(accountsWorker, bannerEnv, 'https://local/register', jsonReq({
+    name: 'Banner Tester',
+    username: 'banner tester',
+    email: 'banner.tester@sounder.test',
+    password: 'BannerPass1',
+    firstCompany: { name: 'Listed Shop', url: 'https://listed.example/shop', category: 'Business & Productivity', tagline: 'Listed shop.' }
+  }));
+  const bannerAuth = { Authorization: 'Bearer ' + (bannerUser.json?.token || '') };
+  await call(accountsWorker, bannerEnv, 'https://local/account', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...bannerAuth },
+    body: JSON.stringify({
+      companies: [
+        { name: 'Listed Shop', url: 'https://listed.example/shop', slug: 'listed-shop' },
+        { name: 'Second Listed Shop', url: 'https://second-listed.example/', slug: 'second-listed' }
+      ]
+    })
+  });
+  const fetchedHosts = [];
+  await withMockFetch(async (url) => {
+    const host = new URL(url).hostname.replace(/^www\./i, '');
+    fetchedHosts.push(host);
+    if (host === 'listed.example') {
+      return new Response('<script src="https://frolicking-piggy.github.io/Sounder/js/widget.js" data-company="listed-shop"></script>', { status: 200 });
+    }
+    if (host === 'second-listed.example') {
+      return new Response('<html><body>No Sounder banner here.</body></html>', { status: 200 });
+    }
+    if (host === 'other-site.example') {
+      return new Response('<html><body>Some other site with no banner.</body></html>', { status: 200 });
+    }
+    return new Response('missing', { status: 404 });
+  }, async () => {
+    await accountsWorker.scheduled({}, bannerEnv);
+  });
+  const bannerMe = await call(accountsWorker, bannerEnv, 'https://local/me', { headers: bannerAuth });
+  record('banner check fetches only websites listed on the account', fetchedHosts.every(host => host === 'listed.example' || host === 'second-listed.example') && fetchedHosts.includes('listed.example'), fetchedHosts.join(','));
+  record('missing banner on another listed site does not inactivate when one listed site has the banner', bannerMe.json?.user?.listingStatus === 'active' && bannerMe.json?.user?.websiteBannerOk === true);
+  record('banner check does not fetch an unlisted site', !fetchedHosts.includes('other-site.example'));
+
+  const redirectEnv = localAccountsEnv();
+  const redirectUser = await call(accountsWorker, redirectEnv, 'https://local/register', jsonReq({
+    name: 'Redirect Tester',
+    username: 'redirect tester',
+    email: 'redirect.tester@sounder.test',
+    password: 'BannerPass1',
+    firstCompany: { name: 'Redirect Shop', url: 'https://redirect-listed.example/', category: 'Business & Productivity', tagline: 'Redirect shop.' }
+  }));
+  const redirectAuth = { Authorization: 'Bearer ' + (redirectUser.json?.token || '') };
+  await call(accountsWorker, redirectEnv, 'https://local/banner/mobile-heartbeat', jsonReq({ username: 'redirect tester' }, redirectAuth));
+  const redirectActive = await call(accountsWorker, redirectEnv, 'https://local/me', { headers: redirectAuth });
+  record('redirect test account starts active after heartbeat', redirectActive.json?.user?.listingStatus === 'active');
+  await withMockFetch(async (url) => {
+    const host = new URL(url).hostname.replace(/^www\./i, '');
+    if (host === 'redirect-listed.example') {
+      const landed = new Response('<html><body>Other site has no banner.</body></html>', { status: 200 });
+      Object.defineProperty(landed, 'url', { value: 'https://other-site.example/landing' });
+      return landed;
+    }
+    return new Response('missing', { status: 404 });
+  }, async () => {
+    await accountsWorker.scheduled({}, redirectEnv);
+    await accountsWorker.scheduled({}, redirectEnv);
+  });
+  const redirectMe = await call(accountsWorker, redirectEnv, 'https://local/me', { headers: redirectAuth });
+  record('redirect onto another site does not mark the account inactive', redirectMe.json?.user?.listingStatus === 'active', 'status=' + (redirectMe.json?.user?.listingStatus || ''));
 
   const paymentUsers = {
     unpaid: { username: 'suite tester', email: 'suite.tester@sounder.test', tier: 'subordinate_hog', payment: null },

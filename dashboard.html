@@ -127,7 +127,7 @@
               <div style="margin-top:16px;">
                 <strong style="font-size:0.9rem;">Mobile app banner code:</strong>
                 <pre class="code-block" id="dash-mobile-embed-code" style="margin-bottom:6px;"></pre>
-                <p class="form-help" id="dash-banner-requirement" style="margin:0;">Subordinate Hog accounts must keep the Sounder banner on their website or mobile app to stay active.</p>
+                <p class="form-help" id="dash-banner-requirement" style="margin:0;">Subordinate Hog accounts must keep the Sounder banner on a website already listed on this account, or on the mobile app, to stay active. A missing banner on some other site does not change this account.</p>
               </div>
             </div>
 
@@ -328,10 +328,11 @@
           <p id="paddle-checkout-note" class="form-help" hidden></p>
           <div class="comic-card" style="margin-bottom:20px;">
             <span class="kicker">PAYMENT METHOD</span>
-            <p class="form-help">Choose PayPal, Paddle (Wise payout), or Razorpay. Membership changes happen only while you are signed in.</p>
+            <p class="form-help">Choose PayPal, Paddle (Wise payout), or Razorpay before checkout starts. The payment method you select is the one that opens. Membership changes happen only while you are signed in.</p>
             <div class="form-field">
               <label for="billing-provider">Pay with</label>
               <select id="billing-provider">
+                <option value="" selected>Choose PayPal, Paddle, or Razorpay</option>
                 <option value="paypal">PayPal</option>
                 <option value="paddle">Paddle</option>
                 <option value="razorpay">Razorpay</option>

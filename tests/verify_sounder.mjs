@@ -127,7 +127,11 @@ function runStaticChecks() {
   assert.ok(paypalSrc.includes('https://api-m.sandbox.paypal.com'));
   assert.ok(paddleSrc.includes('https://sandbox-api.paddle.com'));
   assert.ok(accountsSrc.includes("listingStatus: 'inactive'"));
+  assert.ok(accountsSrc.includes('listedWebsitesForAccount'));
   assert.ok(accountsSrc.includes('heartbeatToken'));
+  assert.ok(fs.readFileSync(path.join(ROOT, 'dashboard.html'), 'utf8').includes('Choose PayPal, Paddle, or Razorpay'));
+  assert.ok(dashSrc.includes('Choose PayPal, Paddle, or Razorpay before checkout starts.'));
+  assert.ok(!dashSrc.includes("billing-provider')?.value || 'paypal'"));
   assert.ok(!/microsoft/i.test(accountsSrc), 'Accounts Worker still contains Microsoft OAuth');
   assert.ok(!/no payment needed/i.test(fs.readFileSync(path.join(ROOT, 'pricing.html'), 'utf8')));
   assert.ok(razorSrc.includes('x-razorpay-event-id'));
