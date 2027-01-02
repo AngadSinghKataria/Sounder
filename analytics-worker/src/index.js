@@ -98,11 +98,19 @@ function indexListings(listings) {
   return bySlug;
 }
 
+function accountsFetch(env, path, init) {
+  const route = path.startsWith('/') ? path : '/' + path;
+  if (env.ACCOUNTS && typeof env.ACCOUNTS.fetch === 'function') {
+    return env.ACCOUNTS.fetch(new Request('https://sounder-accounts.internal' + route, init));
+  }
+  const base = String(env.ACCOUNTS_WORKER_URL || 'https://sounder-accounts.frolickingpiggy.workers.dev').replace(/\/+$/, '');
+  return fetch(base + route, init);
+}
+
 async function loadConfirmedListings(env) {
   const listings = [];
-  const accountsBase = String(env.ACCOUNTS_WORKER_URL || 'https://sounder-accounts.frolickingpiggy.workers.dev').replace(/\/+$/, '');
   try {
-    const res = await fetch(accountsBase + '/listings');
+    const res = await accountsFetch(env, '/listings');
     if (res.ok) {
       const data = await res.json();
       listings.push(...(data.listings || []));
@@ -134,10 +142,9 @@ function confirmPaidEvent(parsed, listingIndex) {
 }
 
 async function accountsMe(env, request) {
-  const base = String(env.ACCOUNTS_WORKER_URL || 'https://sounder-accounts.frolickingpiggy.workers.dev').replace(/\/+$/, '');
   const auth = request.headers.get('Authorization') || '';
   if (!auth) return null;
-  const res = await fetch(base + '/me', { headers: { Authorization: auth } });
+  const res = await accountsFetch(env, '/me', { headers: { Authorization: auth } });
   if (!res.ok) return null;
   const data = await res.json();
   return data.user || null;

@@ -118,9 +118,17 @@ async function verifyPaddleSignature(env, header, rawBody) {
   return timingSafeEqual(expected, h1);
 }
 
-async function accountsCall(env, path, method, body) {
+function accountsFetch(env, path, init) {
+  const route = path.startsWith('/') ? path : '/' + path;
+  if (env.ACCOUNTS && typeof env.ACCOUNTS.fetch === 'function') {
+    return env.ACCOUNTS.fetch(new Request('https://sounder-accounts.internal' + route, init));
+  }
   const base = String(env.ACCOUNTS_WORKER_URL || 'https://sounder-accounts.frolickingpiggy.workers.dev').replace(/\/+$/, '');
-  const res = await fetch(base + path, {
+  return fetch(base + route, init);
+}
+
+async function accountsCall(env, path, method, body) {
+  const res = await accountsFetch(env, path, {
     method: method || 'GET',
     headers: {
       'Content-Type': 'application/json',
@@ -224,10 +232,9 @@ async function handleWebhook(env, request, rawBody) {
 }
 
 async function signedInUser(request, env) {
-  const base = String(env.ACCOUNTS_WORKER_URL || 'https://sounder-accounts.frolickingpiggy.workers.dev').replace(/\/+$/, '');
   const auth = request.headers.get('Authorization') || '';
   if (!auth) return null;
-  const res = await fetch(base + '/me', { headers: { Authorization: auth } });
+  const res = await accountsFetch(env, '/me', { headers: { Authorization: auth } });
   if (!res.ok) return null;
   const data = await res.json();
   return data.user || null;
