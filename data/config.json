@@ -16,6 +16,12 @@
     "dominantUsd": 6.5,
     "matriarchUsd": 8
   },
+  "paddle": {
+    "environment": "sandbox",
+    "clientToken": "test_528916f7b6b4dbcccfea5dc47f3",
+    "priceDominant": "pri_01mb8dzcbk4ag42088hxy7kxpa",
+    "priceMatriarch": "pri_01mb8e938g7c1es2xc4t2nm68n"
+  },
   "tierWeights": {
     "subordinate_hog": 1,
     "dominant_hog": 2,

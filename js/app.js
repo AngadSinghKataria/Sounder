@@ -589,6 +589,22 @@
         ? 'Dollar prices are shown. The rupee amount is unavailable right now.'
         : `Dominant Hogs ${global.SounderStore.formatPrice(prices.dominantUsd, fx)}. Matriarchs ${global.SounderStore.formatPrice(prices.matriarchUsd, fx)}.`;
     }
+    const paddleNote = document.getElementById('paddle-checkout-note');
+    const paddleToken = String(config?.paddle?.clientToken || '').trim();
+    if (!paddleToken) {
+      if (paddleNote) {
+        paddleNote.hidden = false;
+        paddleNote.textContent = 'Paddle checkout is not configured yet.';
+      }
+    } else if (global.SounderPaddle) {
+      const preview = await global.SounderPaddle.previewPrices();
+      if (preview.ok && preview.dominant && domPrice) domPrice.textContent = preview.dominant;
+      if (preview.ok && preview.matriarch && matPrice) matPrice.textContent = preview.matriarch;
+      if (preview.ok && note && preview.dominant && preview.matriarch) {
+        note.textContent = `Dominant Hogs ${preview.dominant} per month. Matriarchs ${preview.matriarch} per month.`;
+      }
+      await global.SounderPaddle.openPaymentLinkCheckout();
+    }
     const sess = global.SounderStore.getSession();
     document.querySelectorAll('[data-tier-cta]').forEach(btn => {
       const tierKey = btn.getAttribute('data-tier-cta');
@@ -666,5 +682,8 @@
     initRegisterPage();
     initContactPage();
     initUsernamePage();
+    if (global.SounderPaddle && !document.getElementById('price-dominant')) {
+      global.SounderPaddle.openPaymentLinkCheckout();
+    }
   });
 })(window);

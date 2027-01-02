@@ -1071,6 +1071,28 @@
       const provider = document.getElementById('billing-provider')?.value || 'paypal';
       try {
         const res = await Store.startCheckout(provider, tier, action);
+        if (provider === 'paddle') {
+          const paddleNote = document.getElementById('paddle-checkout-note');
+          const config = await Store.loadConfig();
+          const token = String(config?.paddle?.clientToken || '').trim();
+          if (!token) {
+            if (paddleNote) {
+              paddleNote.hidden = false;
+              paddleNote.textContent = 'Paddle checkout is not configured yet.';
+            }
+            showToast('Paddle checkout is not configured yet.', 'error');
+            return;
+          }
+          const transactionId = global.SounderPaddle?.transactionIdFrom(res) || '';
+          if (transactionId && global.SounderPaddle) {
+            const opened = await global.SounderPaddle.openCheckout({
+              transactionId,
+              email: currentUser?.email || ''
+            });
+            if (!opened.ok) showToast(opened.message || 'Could not open Paddle checkout.', 'error');
+            return;
+          }
+        }
         if (res.checkoutUrl) {
           global.location.href = res.checkoutUrl;
           return;
@@ -1122,6 +1144,16 @@
     }
     if (reqUpgrade === 'dominant_hog' || reqUpgrade === 'matriarch') {
       showToast('Choose a payment method, then use the upgrade button for that membership.', 'info');
+    }
+    const config = await Store.loadConfig();
+    const paddleNote = document.getElementById('paddle-checkout-note');
+    if (!String(config?.paddle?.clientToken || '').trim()) {
+      if (paddleNote) {
+        paddleNote.hidden = false;
+        paddleNote.textContent = 'Paddle checkout is not configured yet.';
+      }
+    } else if (global.SounderPaddle) {
+      await global.SounderPaddle.openPaymentLinkCheckout();
     }
   }
 
