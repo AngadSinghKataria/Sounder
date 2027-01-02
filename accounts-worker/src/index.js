@@ -201,7 +201,8 @@ function publicCompany(co) {
     offerings: co.offerings || [],
     adSlot: co.adSlot || { mode: 'open' },
     bannerConfig: co.bannerConfig || {},
-    appId: co.appId || ''
+    appId: co.appId || '',
+    packageName: String(co.packageName || '').trim()
   };
 }
 

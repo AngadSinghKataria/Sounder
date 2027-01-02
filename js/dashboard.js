@@ -328,6 +328,7 @@
 
     setVal('co-name', co.name);
     setVal('co-url', co.url);
+    setVal('co-package', co.packageName || '');
     setVal('co-category', co.category);
     setVal('co-logo', co.logo || 'boar.svg');
     setVal('co-tagline-a', t[0] || co.tagline || '');
@@ -392,6 +393,7 @@
       name: getVal('co-name') || co.name,
       slug: Store.slugify(getVal('co-name') || co.slug),
       url: getVal('co-url') || co.url,
+      packageName: getVal('co-package'),
       category: getVal('co-category') || co.category,
       logo: getVal('co-logo') || 'boar.svg',
       tagline: taglines[0] || co.tagline,
@@ -499,7 +501,12 @@
     if (mobileEl && co) {
       const publicBase = configData?.site?.publicBaseUrl || new URL('./', global.location.href).href;
       const mobileUrl = new URL('js/mobile-banner.js', publicBase).href;
-      mobileEl.textContent = `<script src="${mobileUrl}" data-company="${co.slug}" data-username="${currentUser.username || currentUser.handle}" data-app="${co.appId || co.slug + '-app'}" data-package="${co.packageName || co.appId || co.slug + '.app'}" data-heartbeat-token="${currentUser.mobileHeartbeatToken || ''}" defer></script>`;
+      const packageAttr = co.packageName ? ` data-package="${co.packageName}"` : '';
+      mobileEl.textContent = `<script src="${mobileUrl}" data-company="${co.slug}" data-username="${currentUser.username || currentUser.handle}" data-app="${co.appId || co.slug + '-app'}"${packageAttr} data-heartbeat-token="${currentUser.mobileHeartbeatToken || ''}" defer></script>`;
+      const req = document.getElementById('dash-banner-requirement');
+      if (req && !co.packageName) {
+        req.textContent = 'Subordinate Hog accounts must keep the Sounder banner on their website or mobile app to stay active. Enter the mobile app package name above before using app analytics.';
+      }
     }
   }
 

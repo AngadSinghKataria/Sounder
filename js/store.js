@@ -361,7 +361,8 @@
         announcement: String(co.bannerConfig?.announcement || '').trim(),
         sponsorBarUrl: String(co.bannerConfig?.sponsorBarUrl || '').trim()
       },
-      appId: co.appId || slugify(co.slug || co.name) + '-app'
+      appId: co.appId || slugify(co.slug || co.name) + '-app',
+      packageName: String(co.packageName || '').trim()
     };
   }
 

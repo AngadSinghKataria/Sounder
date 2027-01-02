@@ -8,7 +8,8 @@ const VALID_EVENTS = new Set(['impression', 'click', 'drawer_open', 'offering_cl
 const PAID_TIERS = new Set(['dominant_hog', 'matriarch']);
 const DEFAULT_ORIGIN = 'https://frolicking-piggy.github.io';
 const MAX_BATCH = 40;
-const MAX_BODY = 32768;
+const MAX_BODY = 131072;
+const MAX_SOURCE_LENGTH = 2048;
 
 function json(data, status, headers) {
   return new Response(JSON.stringify(data), {
@@ -58,7 +59,7 @@ function slugOk(value) {
 
 function sourceOk(value, sourceType) {
   const source = String(value || '').trim();
-  if (!source || source.length > 240) return false;
+  if (!source || source.length > MAX_SOURCE_LENGTH) return false;
   if (sourceType === 'app') {
     return /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(source);
   }
@@ -76,7 +77,7 @@ function validateEvent(raw) {
   const company = String(raw.company || raw.companySlug || '').trim().toLowerCase();
   const hostCompany = String(raw.hostCompany || '').trim().toLowerCase();
   const sourceType = String(raw.sourceType || 'website').trim() === 'app' ? 'app' : 'website';
-  const source = String(raw.source || '').trim().slice(0, 240);
+  const source = String(raw.source || '').trim();
   if (!VALID_EVENTS.has(event) || !slugOk(company)) return null;
   if (!sourceOk(source, sourceType)) return null;
   return { event, company, hostCompany, source, sourceType };
@@ -263,11 +264,11 @@ async function handleFetch(request, env) {
     if (!owned.length) return json({ totals: emptyTotals(), daily: [], byCompany: {}, bySource: {} }, 200, cors);
 
     const company = String(url.searchParams.get('company') || '').toLowerCase();
-    const source = String(url.searchParams.get('source') || '').toLowerCase();
+    const source = String(url.searchParams.get('source') || '').trim();
     const sourceType = String(url.searchParams.get('sourceType') || '').toLowerCase();
     const group = String(url.searchParams.get('sources') || '');
     const companies = company && owned.includes(company) ? [company] : owned;
-    const sources = group ? group.split(',').map(s => s.trim().toLowerCase()).filter(Boolean) : [];
+    const sources = group ? group.split(',').map(s => s.trim()).filter(Boolean) : [];
     const stats = env.SOUNDER_DB
       ? await queryStats(env, { companies, source: source || '', sourceType, sources })
       : { totals: emptyTotals(), daily: [], byCompany: {}, bySource: {} };
