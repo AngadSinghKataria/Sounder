@@ -499,7 +499,7 @@
     if (mobileEl && co) {
       const publicBase = configData?.site?.publicBaseUrl || new URL('./', global.location.href).href;
       const mobileUrl = new URL('js/mobile-banner.js', publicBase).href;
-      mobileEl.textContent = `<script src="${mobileUrl}" data-company="${co.slug}" data-username="${currentUser.username || currentUser.handle}" data-app="${co.appId || co.slug + '-app'}" data-heartbeat-token="${currentUser.mobileHeartbeatToken || ''}" defer></script>`;
+      mobileEl.textContent = `<script src="${mobileUrl}" data-company="${co.slug}" data-username="${currentUser.username || currentUser.handle}" data-app="${co.appId || co.slug + '-app'}" data-package="${co.packageName || co.appId || co.slug + '.app'}" data-heartbeat-token="${currentUser.mobileHeartbeatToken || ''}" defer></script>`;
     }
   }
 

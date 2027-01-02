@@ -8,7 +8,7 @@ const VALID_EVENTS = new Set(['impression', 'click', 'drawer_open', 'offering_cl
 const PAID_TIERS = new Set(['dominant_hog', 'matriarch']);
 const DEFAULT_ORIGIN = 'https://frolicking-piggy.github.io';
 const MAX_BATCH = 40;
-const MAX_BODY = 16384;
+const MAX_BODY = 32768;
 
 function json(data, status, headers) {
   return new Response(JSON.stringify(data), {
@@ -56,19 +56,30 @@ function slugOk(value) {
   return /^[a-z0-9][a-z0-9-]{0,63}$/i.test(String(value || ''));
 }
 
-function sourceOk(value) {
-  return /^[a-z0-9][a-z0-9._:-]{0,79}$/i.test(String(value || ''));
+function sourceOk(value, sourceType) {
+  const source = String(value || '').trim();
+  if (!source || source.length > 240) return false;
+  if (sourceType === 'app') {
+    return /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$/.test(source);
+  }
+  try {
+    const url = new URL(source);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
 }
 
 function validateEvent(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const event = String(raw.event || raw.type || '').trim();
   const company = String(raw.company || raw.companySlug || '').trim().toLowerCase();
-  const source = String(raw.source || raw.host || 'unknown').trim().toLowerCase().slice(0, 80);
+  const hostCompany = String(raw.hostCompany || '').trim().toLowerCase();
   const sourceType = String(raw.sourceType || 'website').trim() === 'app' ? 'app' : 'website';
+  const source = String(raw.source || '').trim().slice(0, 240);
   if (!VALID_EVENTS.has(event) || !slugOk(company)) return null;
-  if (!sourceOk(source) && source !== 'unknown') return null;
-  return { event, company, source, sourceType };
+  if (!sourceOk(source, sourceType)) return null;
+  return { event, company, hostCompany, source, sourceType };
 }
 
 function listingIsPaid(listing) {
@@ -113,7 +124,7 @@ async function loadConfirmedListings(env) {
 function confirmPaidEvent(parsed, listingIndex) {
   if (!parsed) return null;
   const featured = listingIndex.get(parsed.company);
-  const host = listingIndex.get(parsed.source);
+  const host = parsed.hostCompany ? listingIndex.get(parsed.hostCompany) : null;
   if (!listingIsPaid(featured) && !listingIsPaid(host)) return null;
   return {
     ...parsed,
@@ -230,6 +241,7 @@ async function handleFetch(request, env) {
     let parsed;
     try { parsed = JSON.parse(rawText); } catch { return json({ error: 'Malformed payload' }, 400, cors); }
     const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.events) ? parsed.events : [parsed]);
+    if (!list.length) return json({ ok: true, accepted: 0, ignored: true }, 200, cors);
     const listingIndex = await loadConfirmedListings(env);
     const accepted = [];
     for (const item of list.slice(0, MAX_BATCH)) {

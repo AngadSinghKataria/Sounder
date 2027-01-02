@@ -97,8 +97,13 @@ function runStaticChecks() {
     assert.ok(src.includes('env.'), worker + ' should read bindings from env');
   }
 
-  assert.equal(validateEvent({ event: 'nope', company: 'pinecone-mail', source: 'example.com' }), null);
-  assert.ok(validateEvent({ event: 'click', company: 'pinecone-mail', source: 'example.com' }));
+  assert.equal(validateEvent({ event: 'nope', company: 'pinecone-mail', source: 'https://example.com/' }), null);
+  assert.equal(validateEvent({ event: 'click', company: 'pinecone-mail', source: 'example.com' }), null);
+  assert.ok(validateEvent({ event: 'click', company: 'pinecone-mail', source: 'https://shop.example/path' }));
+  assert.ok(validateEvent({ event: 'impression', company: 'pinecone-mail', source: 'com.sounder.demo', sourceType: 'app' }));
+  const widgetSrc = fs.readFileSync(path.join(ROOT, 'js/widget.js'), 'utf8');
+  assert.ok(widgetSrc.includes('ANALYTICS_MIN_COLLECT_MS = 60000'));
+  assert.ok(widgetSrc.includes('visibilityState === \'visible\''));
   const paypalSrc = fs.readFileSync(path.join(ROOT, 'paypal-worker/src/index.js'), 'utf8');
   const paddleSrc = fs.readFileSync(path.join(ROOT, 'paddle-worker/src/index.js'), 'utf8');
   const razorSrc = fs.readFileSync(path.join(ROOT, 'razorpay-worker/src/index.js'), 'utf8');

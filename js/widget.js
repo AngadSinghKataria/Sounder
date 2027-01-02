@@ -89,8 +89,11 @@
   let _resolvedAnalyticsEndpoint = null;
   const PAID_TIERS = new Set(['dominant_hog', 'matriarch']);
   const analyticsQueue = [];
+  const STORED_LISTINGS_KEY = 'sounder_analytics_stored_listings_v1';
+  let analyticsCollectStartedAt = 0;
   let analyticsFlushTimer = null;
-  const ANALYTICS_FLUSH_MS = 45000;
+  let analyticsBannerEl = null;
+  const ANALYTICS_MIN_COLLECT_MS = 60000;
 
   async function resolveAnalyticsEndpoint(explicitUrl) {
     if (explicitUrl !== undefined && explicitUrl !== null) {
@@ -112,20 +115,62 @@
     return _analyticsConfigPromise;
   }
 
-  function flushAnalyticsQueue(endpoint) {
-    if (!analyticsQueue.length) return;
-    const base = String(endpoint || _resolvedAnalyticsEndpoint || '').trim().replace(/\/+$/, '');
-    if (!base) {
-      analyticsQueue.length = 0;
-      return;
+  function storedListingSet() {
+    try {
+      const raw = sessionStorage.getItem(STORED_LISTINGS_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      return new Set();
     }
-    const events = analyticsQueue.splice(0, analyticsQueue.length);
+  }
+
+  function markListingsStored(slugs) {
+    const set = storedListingSet();
+    for (const slug of slugs) if (slug) set.add(String(slug).toLowerCase());
+    try {
+      sessionStorage.setItem(STORED_LISTINGS_KEY, JSON.stringify(Array.from(set)));
+    } catch {}
+  }
+
+  function pageIsActive() {
+    return document.visibilityState === 'visible' && document.hidden !== true;
+  }
+
+  function bannerIsActive(el) {
+    return !!(el && el.isConnected && document.contains(el));
+  }
+
+  function canCollectAnalytics(payload) {
+    if (!pageIsActive()) return false;
+    if (!bannerIsActive(payload.bannerEl || analyticsBannerEl)) return false;
+    const featuredPaid = PAID_TIERS.has(payload.tier);
+    const hostPaid = PAID_TIERS.has(payload.hostTier);
+    if (!featuredPaid && !hostPaid) return false;
+    const slug = String(payload.companySlug || '').toLowerCase();
+    if (slug && storedListingSet().has(slug)) return false;
+    return true;
+  }
+
+  function flushAnalyticsQueue(endpoint) {
+    if (!analyticsQueue.length) return false;
+    if (!analyticsCollectStartedAt || (Date.now() - analyticsCollectStartedAt) < ANALYTICS_MIN_COLLECT_MS) return false;
+    if (!pageIsActive()) return false;
+    const base = String(endpoint || _resolvedAnalyticsEndpoint || '').trim().replace(/\/+$/, '');
+    if (!base) return false;
+    const events = analyticsQueue.splice(0, analyticsQueue.length).filter(item => item && item.event && item.company && item.source);
+    if (!events.length) return false;
     const body = JSON.stringify({ events });
     const hitUrl = `${base}/batch`;
+    const listings = events.map(item => item.company);
+    const mark = () => markListingsStored(listings);
     try {
       if (global.navigator && typeof global.navigator.sendBeacon === 'function') {
         const blob = new Blob([body], { type: 'text/plain;charset=UTF-8' });
-        if (global.navigator.sendBeacon(hitUrl, blob)) return;
+        if (global.navigator.sendBeacon(hitUrl, blob)) {
+          mark();
+          return true;
+        }
       }
     } catch {}
     try {
@@ -134,30 +179,31 @@
         body,
         headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
         keepalive: true
-      }).catch(() => {});
-    } catch {}
+      }).then(res => { if (res && res.ok) mark(); }).catch(() => {});
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   function sendBeaconHit(endpoint, payload) {
-    const featuredPaid = PAID_TIERS.has(payload.tier);
-    const hostPaid = PAID_TIERS.has(payload.hostTier);
-    if (!featuredPaid && !hostPaid) return false;
+    if (!canCollectAnalytics(payload)) return false;
+    const source = String(payload.analyticsSource || '').trim();
+    if (!source) return false;
+    if (!analyticsCollectStartedAt) analyticsCollectStartedAt = Date.now();
+    analyticsBannerEl = payload.bannerEl || analyticsBannerEl;
     analyticsQueue.push({
       event: payload.type,
       company: payload.companySlug,
+      hostCompany: payload.hostCampaign || '',
       tier: payload.tier || 'subordinate_hog',
       hostTier: payload.hostTier || '',
-      source: payload.hostCampaign || global.location.hostname || 'unknown',
+      source,
       sourceType: payload.sourceType || 'website'
     });
     if (!analyticsFlushTimer) {
-      analyticsFlushTimer = setInterval(() => flushAnalyticsQueue(endpoint), ANALYTICS_FLUSH_MS);
-      global.addEventListener('pagehide', () => flushAnalyticsQueue(endpoint));
-      global.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'hidden') flushAnalyticsQueue(endpoint);
-      });
+      analyticsFlushTimer = setInterval(() => flushAnalyticsQueue(endpoint), 5000);
     }
-    if (analyticsQueue.length >= 12) flushAnalyticsQueue(endpoint);
     return true;
   }
 
@@ -884,6 +930,8 @@
     if (!container) return null;
     const pool = Array.isArray(poolOrCompany) ? poolOrCompany.filter(Boolean) : [poolOrCompany].filter(Boolean);
     if (!pool.length) return null;
+    options = options || {};
+    options.bannerRoot = options.bannerRoot || container;
 
     // Clean up any previous auto-rotate timer attached to this container
     if (typeof container._sounderCleanup === 'function') {
@@ -1026,6 +1074,9 @@
           tier: options.forceTier || currentCompany.tier || 'subordinate_hog',
           hostCampaign,
           analyticsEndpoint,
+          analyticsSource: options.analyticsSource || global.location.href,
+          sourceType: options.sourceType || 'website',
+          bannerEl: options.bannerRoot || null,
           hostTier: options.hostTier || '',
           variant: 'A'
         });
@@ -1199,6 +1250,9 @@
           tier,
           hostCampaign,
           analyticsEndpoint,
+          analyticsSource: options.analyticsSource || global.location.href,
+          sourceType: options.sourceType || 'website',
+          bannerEl: options.bannerRoot || null,
           hostTier: options.hostTier || '',
           variant: taglineObj.variant
         });
@@ -1223,7 +1277,10 @@
             tier,
             hostCampaign,
             analyticsEndpoint,
-          hostTier: options.hostTier || '',
+            analyticsSource: options.analyticsSource || global.location.href,
+            sourceType: options.sourceType || 'website',
+            bannerEl: options.bannerRoot || null,
+            hostTier: options.hostTier || '',
             variant: taglineObj.variant,
             target: mainCtaHref
           });
@@ -1239,7 +1296,10 @@
             tier,
             hostCampaign,
             analyticsEndpoint,
-          hostTier: options.hostTier || '',
+            analyticsSource: options.analyticsSource || global.location.href,
+            sourceType: options.sourceType || 'website',
+            bannerEl: options.bannerRoot || null,
+            hostTier: options.hostTier || '',
             variant: taglineObj.variant,
             target: card.getAttribute('data-offering-title') || ''
           });
@@ -1255,7 +1315,10 @@
             tier,
             hostCampaign,
             analyticsEndpoint,
-          hostTier: options.hostTier || '',
+            analyticsSource: options.analyticsSource || global.location.href,
+            sourceType: options.sourceType || 'website',
+            bannerEl: options.bannerRoot || null,
+            hostTier: options.hostTier || '',
             variant: taglineObj.variant,
             target: link.getAttribute('href') || ''
           });
@@ -1412,6 +1475,8 @@
         forceTier: opts.forceTier || null,
         hostCampaign,
         hostTier: hostCompany?.tier || 'subordinate_hog',
+        analyticsSource: global.location.href,
+        sourceType: 'website',
         analyticsEndpoint: resolvedAnalyticsUrl,
         weightedInitial: true,
         autoRotate: opts.autoRotate !== false,

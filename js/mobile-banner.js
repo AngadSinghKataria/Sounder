@@ -24,7 +24,28 @@
   const company = (scriptEl && scriptEl.getAttribute('data-company')) || '';
   const username = (scriptEl && scriptEl.getAttribute('data-username')) || '';
   const appId = (scriptEl && scriptEl.getAttribute('data-app')) || (company ? company + '-app' : 'mobile-app');
+  const packageName = (scriptEl && (scriptEl.getAttribute('data-package') || scriptEl.getAttribute('data-app'))) || '';
   const heartbeatToken = (scriptEl && scriptEl.getAttribute('data-heartbeat-token')) || '';
+  const PAID_TIERS = { dominant_hog: true, matriarch: true };
+  const analyticsQueue = [];
+  let collectStartedAt = 0;
+  const STORED_KEY = 'sounder_analytics_stored_listings_v1';
+
+  function storedSet() {
+    try { return new Set(JSON.parse(sessionStorage.getItem(STORED_KEY) || '[]')); } catch { return new Set(); }
+  }
+  function markStored(slugs) {
+    const set = storedSet();
+    slugs.forEach(s => set.add(String(s).toLowerCase()));
+    try { sessionStorage.setItem(STORED_KEY, JSON.stringify(Array.from(set))); } catch {}
+  }
+  function pageActive() {
+    return document.visibilityState === 'visible' && document.hidden !== true;
+  }
+  function bannerActive() {
+    const el = document.getElementById('sounder-mobile-banner');
+    return !!(el && el.isConnected && document.contains(el));
+  }
 
   function asset(path) {
     return new URL(path, BASE).href;
@@ -81,15 +102,43 @@
       return;
     }
     let idx = 0;
+    let analyticsEndpoint = '';
+    fetch(asset('data/config.json')).then(r => r.json()).then(cfg => {
+      analyticsEndpoint = String(cfg?.workers?.analytics || cfg?.analyticsEndpoint || '').replace(/\/+$/, '');
+    }).catch(() => {});
     const draw = () => {
       const co = pool[idx % pool.length];
       idx += 1;
       host.innerHTML = '<strong>Sounder pack</strong> · ' + (co.name || '') +
         '<div style="margin-top:4px;">' + (co.tagline || '') + '</div>' +
         '<a href="' + (co.url || '#') + '" target="_blank" rel="noopener" style="color:#C4553A;font-weight:700;">' + (co.ctaLabel || 'Visit') + '</a>';
+      if (pageActive() && bannerActive() && packageName && (PAID_TIERS[co.tier] || false) && !storedSet().has(String(co.slug || '').toLowerCase())) {
+        if (!collectStartedAt) collectStartedAt = Date.now();
+        analyticsQueue.push({
+          event: 'impression',
+          company: co.slug,
+          hostCompany: company,
+          source: packageName,
+          sourceType: 'app'
+        });
+      }
     };
     draw();
     setInterval(draw, 7000);
+    setInterval(() => {
+      if (!analyticsQueue.length || !collectStartedAt || Date.now() - collectStartedAt < 60000) return;
+      if (!pageActive() || !bannerActive() || !analyticsEndpoint) return;
+      const events = analyticsQueue.splice(0, analyticsQueue.length);
+      if (!events.length) return;
+      fetch(analyticsEndpoint + '/batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: JSON.stringify({ events }),
+        keepalive: true
+      }).then(res => {
+        if (res && res.ok) markStored(events.map(e => e.company));
+      }).catch(() => {});
+    }, 5000);
   }
 
   async function start() {

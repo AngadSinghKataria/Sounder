@@ -1,4 +1,5 @@
--- Sounder analytics: paid-tier banner events by source website or app.
+-- Sounder analytics: paid-tier banner events.
+-- `source` stores the full website URL or the mobile app package name.
 CREATE TABLE IF NOT EXISTS banner_events (
   day TEXT NOT NULL,
   company_slug TEXT NOT NULL,
