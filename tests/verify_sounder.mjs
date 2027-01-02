@@ -1,0 +1,195 @@
+/**
+ * Sounder static-site verification for the Worker-backed Wild Boar edition.
+ */
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { validateEvent } from '../analytics-worker/src/index.js';
+
+const require = createRequire(import.meta.url);
+const playwrightPath = fs.existsSync('/tmp/sounder-tools/node_modules/playwright-core')
+  ? '/tmp/sounder-tools/node_modules/playwright-core'
+  : 'playwright-core';
+
+const ROOT = process.cwd();
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.xml': 'application/xml; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8'
+};
+
+function startServer() {
+  return new Promise((resolve) => {
+    const server = http.createServer((req, res) => {
+      const cleanUrl = (req.url || '/').split('?')[0].split('#')[0];
+      let rel = cleanUrl.startsWith('/Sounder/')
+        ? cleanUrl.slice('/Sounder/'.length)
+        : (cleanUrl === '/Sounder' ? '' : cleanUrl.replace(/^\/+/, ''));
+      if (!rel || rel.endsWith('/')) rel += 'index.html';
+      const filePath = path.resolve(ROOT, rel);
+      if (!filePath.startsWith(ROOT) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+        res.writeHead(404, { 'Content-Type': 'text/plain' });
+        res.end('Not Found');
+        return;
+      }
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream' });
+      fs.createReadStream(filePath).pipe(res);
+    });
+    server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port }));
+  });
+}
+
+function runStaticChecks() {
+  const required = [
+    '.nojekyll', 'robots.txt', 'sitemap.xml', 'llms.txt', 'README.md', 'contact.html',
+    'choose-username.html', 'js/mobile-banner.js',
+    'accounts-worker/src/index.js', 'paypal-worker/src/index.js',
+    'razorpay-worker/src/index.js', 'paddle-worker/src/index.js',
+    'analytics-worker/src/index.js'
+  ];
+  for (const rel of required) assert.ok(fs.existsSync(path.join(ROOT, rel)), 'Missing ' + rel);
+
+  const config = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/config.json'), 'utf8'));
+  assert.equal(config.site.publicBaseUrl, 'https://frolicking-piggy.github.io/Sounder/');
+  assert.equal(config.prices.dominantUsd, 6.5);
+  assert.equal(config.prices.matriarchUsd, 8);
+  assert.ok(config.workers.accounts && config.workers.paypal && config.workers.analytics);
+
+  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  assert.ok(!/token|password|GITHUB_|secret/i.test(readme));
+  assert.ok(readme.includes('https://frolicking-piggy.github.io/Sounder/'));
+
+  const publicFiles = fs.readdirSync(path.join(ROOT, 'data/users')).filter(f => f.endsWith('.json') && f !== 'index.json');
+  for (const fname of publicFiles) {
+    const raw = fs.readFileSync(path.join(ROOT, 'data/users', fname), 'utf8');
+    assert.ok(!/"email"\s*:/.test(raw), fname + ' still has email');
+    assert.ok(!/passwordHash/.test(raw), fname + ' still has password hash');
+  }
+
+  const pages = ['index.html', 'directory.html', 'pricing.html', 'about.html', 'docs.html', 'demo-host.html', 'privacy.html', 'terms.html', 'login.html', 'register.html', 'dashboard.html', 'contact.html'];
+  for (const page of pages) {
+    const html = fs.readFileSync(path.join(ROOT, page), 'utf8');
+    assert.ok(html.includes('contact.html'), page + ' missing Contact link');
+    assert.ok(!html.includes('angadsinghkataria.github.io'), page + ' still has old host');
+    assert.ok(html.includes('A project of the Frolicking Piggy Team'));
+    assert.ok(!/microsoft/i.test(html), page + ' still mentions Microsoft sign-in');
+  }
+
+  const sitemap = fs.readFileSync(path.join(ROOT, 'sitemap.xml'), 'utf8');
+  const llms = fs.readFileSync(path.join(ROOT, 'llms.txt'), 'utf8');
+  assert.ok(sitemap.includes('https://frolicking-piggy.github.io/Sounder/'));
+  assert.ok(!sitemap.includes('angadsinghkataria'));
+  assert.ok(llms.includes('https://frolicking-piggy.github.io/Sounder/contact.html'));
+
+  for (const worker of [
+    'accounts-worker/src/index.js', 'paypal-worker/src/index.js',
+    'razorpay-worker/src/index.js', 'paddle-worker/src/index.js',
+    'analytics-worker/src/index.js'
+  ]) {
+    const src = fs.readFileSync(path.join(ROOT, worker), 'utf8');
+    assert.ok(!/sk_live|whsec_[A-Za-z0-9]|password\s*[:=]\s*['\"][^'\"]+['\"]/.test(src), worker + ' looks like it contains a secret value');
+    assert.ok(src.includes('env.'), worker + ' should read bindings from env');
+  }
+
+  assert.equal(validateEvent({ event: 'nope', company: 'pinecone-mail', source: 'https://example.com/' }), null);
+  assert.equal(validateEvent({ event: 'click', company: 'pinecone-mail', source: 'example.com' }), null);
+  assert.ok(validateEvent({ event: 'click', company: 'pinecone-mail', source: 'https://shop.example/path' }));
+  const longUrl = 'https://Shop.Example/Path?utm_source=Sounder&ref=' + 'A'.repeat(220);
+  const kept = validateEvent({ event: 'click', company: 'pinecone-mail', source: longUrl });
+  assert.ok(kept && kept.source === longUrl);
+  assert.ok(validateEvent({ event: 'impression', company: 'pinecone-mail', source: 'com.sounder.demo', sourceType: 'app' }));
+  const analyticsSrc = fs.readFileSync(path.join(ROOT, 'analytics-worker/src/index.js'), 'utf8');
+  assert.ok(!analyticsSrc.includes("searchParams.get('source') || '').toLowerCase()"));
+  const mobileSrc = fs.readFileSync(path.join(ROOT, 'js/mobile-banner.js'), 'utf8');
+  assert.ok(!mobileSrc.includes("data-app') || scriptEl.getAttribute('data-package')"));
+  assert.ok(mobileSrc.includes("getAttribute('data-package')"));
+  assert.ok(!mobileSrc.includes("slug + '.app'"));
+  const dashSrc = fs.readFileSync(path.join(ROOT, 'js/dashboard.js'), 'utf8');
+  assert.ok(!dashSrc.includes("co.slug + '.app'"));
+  assert.ok(fs.readFileSync(path.join(ROOT, 'dashboard.html'), 'utf8').includes('co-package'));
+  const widgetSrc = fs.readFileSync(path.join(ROOT, 'js/widget.js'), 'utf8');
+  assert.ok(widgetSrc.includes('ANALYTICS_MIN_COLLECT_MS = 60000'));
+  assert.ok(widgetSrc.includes('visibilityState === \'visible\''));
+  const paypalSrc = fs.readFileSync(path.join(ROOT, 'paypal-worker/src/index.js'), 'utf8');
+  const paddleSrc = fs.readFileSync(path.join(ROOT, 'paddle-worker/src/index.js'), 'utf8');
+  const razorSrc = fs.readFileSync(path.join(ROOT, 'razorpay-worker/src/index.js'), 'utf8');
+  const accountsSrc = fs.readFileSync(path.join(ROOT, 'accounts-worker/src/index.js'), 'utf8');
+  assert.ok(paypalSrc.includes("path === '/' || path === '/webhook'"));
+  assert.ok(razorSrc.includes("path === '/' || path === '/webhook'"));
+  assert.ok(paddleSrc.includes("path === '/' || path === '/webhook'"));
+  assert.ok(paypalSrc.includes('https://api-m.sandbox.paypal.com'));
+  assert.ok(paddleSrc.includes('https://sandbox-api.paddle.com'));
+  assert.ok(accountsSrc.includes("listingStatus: 'inactive'"));
+  assert.ok(!accountsSrc.includes('checkWebsiteBanner'));
+  assert.ok(!accountsSrc.includes('runBannerChecks'));
+  assert.ok(accountsSrc.includes('heartbeatToken'));
+  assert.ok(fs.readFileSync(path.join(ROOT, 'dashboard.html'), 'utf8').includes('Choose PayPal, Paddle, or Razorpay'));
+  assert.ok(dashSrc.includes('Choose PayPal, Paddle, or Razorpay before checkout starts.'));
+  assert.ok(!dashSrc.includes("billing-provider')?.value || 'paypal'"));
+  assert.ok(!fs.readFileSync(path.join(ROOT, 'js/widget.js'), 'utf8').includes('data/users/index.json'));
+  assert.ok(!fs.readFileSync(path.join(ROOT, 'js/mobile-banner.js'), 'utf8').includes('data/users/index.json'));
+  assert.ok(JSON.parse(fs.readFileSync(path.join(ROOT, 'data/config.json'), 'utf8')).categories.includes('Shops & Retail'));
+  assert.ok(fs.readFileSync(path.join(ROOT, 'paddle-worker/src/index.js'), 'utf8').includes('transaction.completed'));
+  assert.ok(fs.readFileSync(path.join(ROOT, 'js/dashboard.js'), 'utf8').includes('Already on a higher tier'));
+  assert.ok(fs.readFileSync(path.join(ROOT, 'js/dashboard.js'), 'utf8').includes('Already on Subordinate Hog'));
+  assert.ok(fs.readFileSync(path.join(ROOT, 'js/dashboard.js'), 'utf8').includes('canUseProducts'));
+  assert.ok(fs.readFileSync(path.join(ROOT, 'accounts-worker/src/index.js'), 'utf8').includes('tierFeatureError'));
+  assert.ok(!/microsoft/i.test(accountsSrc), 'Accounts Worker still contains Microsoft OAuth');
+  assert.ok(!/no payment needed/i.test(fs.readFileSync(path.join(ROOT, 'pricing.html'), 'utf8')));
+  assert.ok(razorSrc.includes('x-razorpay-event-id'));
+  console.log('Static checks passed');
+}
+
+async function runBrowserChecks() {
+  let chromium;
+  try {
+    ({ chromium } = require(playwrightPath));
+  } catch {
+    console.log('Playwright not available; skipped browser checks');
+    return;
+  }
+  const { server, port } = await startServer();
+  const browser = await chromium.launch({
+    headless: true,
+    executablePath: fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined,
+    args: ['--no-sandbox', '--disable-dev-shm-usage']
+  });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const errors = [];
+  page.on('pageerror', err => errors.push(String(err)));
+  const pages = ['index.html', 'pricing.html', 'directory.html', 'docs.html', 'demo-host.html', 'login.html', 'register.html', 'contact.html', 'dashboard.html', 'about.html'];
+  for (const prefix of ['', 'Sounder/']) {
+    for (const p of pages) {
+      const url = `http://127.0.0.1:${port}/${prefix}${p === 'index.html' && prefix === '' ? '' : p}`;
+      const res = await page.goto(url, { waitUntil: 'domcontentloaded' });
+      assert.ok(res && res.ok(), 'Failed ' + url);
+      const contact = await page.locator('a[href="./contact.html"]').count();
+      assert.ok(contact > 0, 'Contact link missing on ' + url);
+    }
+  }
+  await page.goto(`http://127.0.0.1:${port}/pricing.html`, { waitUntil: 'networkidle' });
+  const body = await page.textContent('body');
+  assert.ok(body.includes('6.50') || body.includes('$6.50'));
+  await page.goto(`http://127.0.0.1:${port}/contact.html`);
+  assert.equal(await page.locator('#contact-email').count(), 1);
+  assert.equal(await page.locator('#contact-subject').count(), 1);
+  assert.equal(await page.locator('#contact-message').count(), 1);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`http://127.0.0.1:${port}/Sounder/`);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2);
+  assert.equal(overflow, false, 'Mobile overflow on home');
+  await browser.close();
+  server.close();
+  assert.equal(errors.length, 0, errors.join('\n'));
+  console.log('Browser checks passed');
+}
+
+runStaticChecks();
+await runBrowserChecks();
