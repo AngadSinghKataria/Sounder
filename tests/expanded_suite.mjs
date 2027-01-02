@@ -202,6 +202,8 @@ async function run() {
   record('paddle remembers a webhook only after the tier update', read('paddle-worker/src/index.js').includes('eventAlreadyHandled') && read('paddle-worker/src/index.js').includes('await rememberEvent(env, eventId);\n  return json({ ok: true, type, username, tier })'));
   record('analytics paid check uses registered listings only', !read('analytics-worker/src/index.js').includes('data/users/index.json'));
   record('dashboard hides upgrades for the current or a lower tier', read('js/dashboard.js').includes('Already on Subordinate Hog') && read('js/dashboard.js').includes('Already on Dominant Hogs') && read('js/dashboard.js').includes('Already on Matriarchs') && read('js/dashboard.js').includes('Already on a higher tier'));
+  record('dashboard hides products and analytics for Subordinate Hog', read('dashboard.html').includes('id="offerings-section"') && read('dashboard.html').includes('id="tab-analytics"') && read('js/dashboard.js').includes('canOpenAnalytics'));
+  record('accounts worker rejects products or sponsors the tier cannot use', read('accounts-worker/src/index.js').includes('Subordinate Hog accounts cannot add products or sponsors.') && read('accounts-worker/src/index.js').includes('Dominant Hog accounts cannot add a sponsor.'));
   record('config worker URLs match live hosts', (() => {
     const cfg = JSON.parse(read('data/config.json'));
     return cfg.workers.accounts.includes('sounder-accounts')
@@ -413,6 +415,22 @@ async function run() {
     })
   });
   record('local account can save a second business', saved.status === 200 && saved.json?.user?.companies?.length === 2);
+  const subordinateProduct = await call(accountsWorker, accountsEnv, 'https://local/account', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...auth },
+    body: JSON.stringify({
+      companies: [{ name: 'Suite Shop', url: 'https://example.com/suite', slug: 'suite-shop', offerings: [{ title: 'Hidden Product' }] }]
+    })
+  });
+  record('local Subordinate Hog cannot save a product', subordinateProduct.status === 403, 'HTTP ' + subordinateProduct.status);
+  const subordinateSponsor = await call(accountsWorker, accountsEnv, 'https://local/account', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...auth },
+    body: JSON.stringify({
+      companies: [{ name: 'Suite Shop', url: 'https://example.com/suite', slug: 'suite-shop', adSlot: { mode: 'sponsor', sponsorName: 'Hidden Sponsor' } }]
+    })
+  });
+  record('local Subordinate Hog cannot save a sponsor', subordinateSponsor.status === 403, 'HTTP ' + subordinateSponsor.status);
   const listingsInactive = await call(accountsWorker, accountsEnv, 'https://local/listings');
   record('local inactive unpaid listing stays unpublished', (listingsInactive.json?.listings || []).length === 0);
 
@@ -465,6 +483,22 @@ async function run() {
     { 'X-Sounder-Internal': accountsEnv.INTERNAL_SECRET }
   ));
   record('local confirmed payment can set Dominant Hog', confirmedUpgrade.status === 200 && confirmedUpgrade.json?.tier === 'dominant_hog');
+  const dominantProducts = await call(accountsWorker, accountsEnv, 'https://local/account', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...auth },
+    body: JSON.stringify({
+      companies: [{ name: 'Suite Shop', url: 'https://example.com/suite', slug: 'suite-shop', offerings: [{ title: 'Care Plan' }] }]
+    })
+  });
+  record('local Dominant Hog can save a product', dominantProducts.status === 200 && dominantProducts.json?.user?.companies?.[0]?.offerings?.[0]?.title === 'Care Plan', 'HTTP ' + dominantProducts.status);
+  const dominantSponsor = await call(accountsWorker, accountsEnv, 'https://local/account', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...auth },
+    body: JSON.stringify({
+      companies: [{ name: 'Suite Shop', url: 'https://example.com/suite', slug: 'suite-shop', offerings: [{ title: 'Care Plan' }], adSlot: { mode: 'sponsor', sponsorName: 'Local Sponsor' } }]
+    })
+  });
+  record('local Dominant Hog cannot save a sponsor', dominantSponsor.status === 403, 'HTTP ' + dominantSponsor.status);
   const matriarchUpgrade = await call(accountsWorker, accountsEnv, 'https://local/internal/set-tier', jsonReq(
     { username: 'suite tester', tier: 'matriarch', confirmed: true, provider: 'paddle', status: 'active' },
     { 'X-Sounder-Internal': accountsEnv.INTERNAL_SECRET }

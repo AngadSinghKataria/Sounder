@@ -60,7 +60,14 @@
         const target = btn.getAttribute('data-tab');
         btns.forEach(b => b.classList.toggle('active', b === btn));
         panels.forEach(p => p.classList.toggle('active', p.getAttribute('data-panel') === target));
-        if (target === 'analytics') renderAnalytics();
+        if (target === 'analytics') {
+          if (!canOpenAnalytics()) {
+            showToast('Banner activity is included with Dominant Hogs and Matriarchs.', 'warn');
+            document.querySelector('.tab-btn[data-tab="companies"]')?.click();
+            return;
+          }
+          renderAnalytics();
+        }
       });
     });
   }
@@ -401,8 +408,8 @@
       perk: getVal('co-perk'),
       ctaLabel: getVal('co-cta') || 'Visit',
       badgeText: getVal('co-badge'),
-      offerings: readOfferingsFromForm(),
-      adSlot: {
+      offerings: canUseProducts() ? readOfferingsFromForm() : [],
+      adSlot: canUseSponsors() ? {
         mode: getVal('ad-mode') === 'sponsor' ? 'sponsor' : 'open',
         sponsorName: getVal('ad-sponsor-name'),
         headline: getVal('ad-headline'),
@@ -410,7 +417,7 @@
         url: getVal('ad-url'),
         rate: getVal('ad-rate'),
         bookingUrl: getVal('ad-booking-url')
-      },
+      } : { mode: 'open', sponsorName: '', headline: '', ctaLabel: '', url: '', rate: '', bookingUrl: '' },
       bannerConfig: {
         ...(co.bannerConfig || {}),
         position: getVal('cfg-position') || 'top',
@@ -421,7 +428,7 @@
         fontStyle: getVal('cfg-font') || 'fredoka',
         hidePaths: getVal('cfg-hide-paths').split(',').map(s => s.trim()).filter(Boolean),
         announcement: getVal('cfg-announcement'),
-        sponsorBarUrl: getVal('cfg-sponsor-bar')
+        sponsorBarUrl: canUseSponsors() ? getVal('cfg-sponsor-bar') : ''
       }
     });
 
@@ -830,7 +837,7 @@
   async function renderAnalytics() {
     renderAnalyticsScopeBar();
     const gate = document.getElementById('analytics-paid-gate');
-    const paid = currentUser && (currentUser.founder || currentUser.tier === 'dominant_hog' || currentUser.tier === 'matriarch');
+    const paid = canOpenAnalytics();
     if (gate) gate.hidden = !!paid;
     if (!paid) {
       const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
@@ -925,6 +932,42 @@
     }
   }
 
+  function verifiedFeatureTier() {
+    const user = verifiedUserRecord || currentUser;
+    if (user?.founder) return 'matriarch';
+    return user?.tier || 'subordinate_hog';
+  }
+
+  function canUseProducts() {
+    const tier = verifiedFeatureTier();
+    return tier === 'dominant_hog' || tier === 'matriarch';
+  }
+
+  function canUseSponsors() {
+    return verifiedFeatureTier() === 'matriarch';
+  }
+
+  function canOpenAnalytics() {
+    return canUseProducts();
+  }
+
+  function applyTierFeatureVisibility() {
+    const offerings = document.getElementById('offerings-section');
+    const sponsors = document.getElementById('sponsor-section');
+    const sponsorBar = document.getElementById('sponsor-bar-field');
+    const analyticsTab = document.getElementById('tab-analytics');
+    if (offerings) offerings.hidden = !canUseProducts();
+    if (sponsors) sponsors.hidden = !canUseSponsors();
+    if (sponsorBar) sponsorBar.hidden = !canUseSponsors();
+    if (analyticsTab) analyticsTab.hidden = !canOpenAnalytics();
+    if (!canOpenAnalytics()) {
+      const analyticsPanel = document.querySelector('.tab-panel[data-panel="analytics"]');
+      if (analyticsPanel?.classList.contains('active')) {
+        document.querySelector('.tab-btn[data-tab="companies"]')?.click();
+      }
+    }
+  }
+
   function syncAllViews() {
     renderHeader();
     renderCompanyPills();
@@ -933,6 +976,7 @@
     renderLivePreviewAndEmbed();
     renderBilling();
     renderAccountStatus();
+    applyTierFeatureVisibility();
     renderAnalytics();
   }
 
@@ -1015,6 +1059,10 @@
     document.getElementById('btn-add-company-inline')?.addEventListener('click', handleAddCompany);
 
     document.getElementById('btn-add-offering')?.addEventListener('click', async () => {
+      if (!canUseProducts()) {
+        showToast('Subordinate Hog accounts cannot add products or sponsors.', 'warn');
+        return;
+      }
       const synced = syncFormFieldsIntoCompany();
       if (!synced) return;
       if (synced.offerings.length >= 12) {
@@ -1078,6 +1126,10 @@
       showToast('Reset your current browser session activity numbers.', 'info');
     });
     document.getElementById('btn-sim-stats')?.addEventListener('click', async () => {
+      if (!canOpenAnalytics()) {
+        showToast('Banner activity is included with Dominant Hogs and Matriarchs.', 'warn');
+        return;
+      }
       const targetSlug = activeAnalyticsScope.startsWith('company:') ? activeAnalyticsScope.slice('company:'.length) : null;
       const co = (targetSlug && currentUser.companies.find(c => c.slug === targetSlug)) || getSelectedCompany() || { slug: 'pinecone-mail', name: 'Pinecone Mail' };
       const variants = ['A', 'B', 'C'];

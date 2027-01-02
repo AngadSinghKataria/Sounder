@@ -404,6 +404,44 @@ async function seedTestingAccounts(env) {
   }
 }
 
+function tierAllowsProducts(user) {
+  return !!(user && (user.founder || user.tier === 'dominant_hog' || user.tier === 'matriarch'));
+}
+
+function tierAllowsSponsors(user) {
+  return !!(user && (user.founder || user.tier === 'matriarch'));
+}
+
+function companyHasProducts(co) {
+  return Array.isArray(co?.offerings) && co.offerings.some(item => item && String(item.title || item.subtitle || '').trim());
+}
+
+function companyHasSponsor(co) {
+  const ad = co?.adSlot || {};
+  const sponsorBar = String(co?.bannerConfig?.sponsorBarUrl || '').trim();
+  return ad.mode === 'sponsor'
+    || !!String(ad.sponsorName || '').trim()
+    || !!String(ad.headline || '').trim()
+    || !!String(ad.url || '').trim()
+    || !!String(ad.bookingUrl || '').trim()
+    || !!String(ad.rate || '').trim()
+    || !!sponsorBar;
+}
+
+function tierFeatureError(user, companies) {
+  for (const co of companies || []) {
+    if (!tierAllowsProducts(user) && companyHasProducts(co)) {
+      return 'Subordinate Hog accounts cannot add products or sponsors.';
+    }
+    if (!tierAllowsSponsors(user) && companyHasSponsor(co)) {
+      return user?.tier === 'dominant_hog'
+        ? 'Dominant Hog accounts cannot add a sponsor.'
+        : 'Subordinate Hog accounts cannot add products or sponsors.';
+    }
+  }
+  return '';
+}
+
 function listedWebsiteHost(url) {
   try {
     return new URL(url).hostname.replace(/^www\./i, '').toLowerCase();
@@ -862,7 +900,11 @@ async function handleFetchInner(request, env) {
       return new Response(auth.error.body, { status: auth.error.status, headers: { ...cors, 'Content-Type': 'application/json' } });
     }
     const body = await request.json();
-    if (Array.isArray(body.companies)) auth.user.companies = body.companies;
+    if (Array.isArray(body.companies)) {
+      const featureError = tierFeatureError(auth.user, body.companies);
+      if (featureError) return json({ error: featureError }, 403, cors);
+      auth.user.companies = body.companies;
+    }
     if (body.name) auth.user.name = String(body.name).trim();
     await writeUser(env, auth.user);
     return json({ ok: true, user: publicAccount(auth.user) }, 200, cors);

@@ -81,7 +81,7 @@
         <div class="tab-bar" role="tablist">
           <button type="button" class="tab-btn active" data-tab="companies">1. My Websites &amp; Banner</button>
           <button type="button" class="tab-btn" data-tab="billing">2. Pack Tiers</button>
-          <button type="button" class="tab-btn" data-tab="analytics">3. Banner Activity</button>
+          <button type="button" class="tab-btn" data-tab="analytics" id="tab-analytics">3. Banner Activity</button>
         </div>
 
         <!-- TAB 1: Multi-Company Manager, Category Picker & Live Snippet -->
@@ -196,6 +196,7 @@
                 </div>
               </div>
 
+              <div id="offerings-section">
               <hr style="border:none;border-top:1px solid rgba(31,27,22,0.14);margin:22px 0;" />
               <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;">
                 <div>
@@ -208,7 +209,9 @@
                 </div>
               </div>
               <div id="offerings-list"></div>
+              </div>
 
+              <div id="sponsor-section">
               <hr style="border:none;border-top:1px solid rgba(31,27,22,0.14);margin:22px 0;" />
               <h3 style="margin-bottom:8px;">Your Own Sponsor Ad Plate (Matriarchs — Keep 100%)</h3>
               <div class="form-grid">
@@ -242,6 +245,7 @@
                     <input type="url" id="ad-booking-url" placeholder="https://yoursite.com/sponsor" />
                   </div>
                 </div>
+              </div>
               </div>
 
               <hr style="border:none;border-top:1px solid rgba(31,27,22,0.14);margin:22px 0;" />
@@ -295,7 +299,7 @@
                   <label for="cfg-announcement">Quick News Note (Matriarchs)</label>
                   <input type="text" id="cfg-announcement" placeholder="Optional launch or sale note" />
                 </div>
-                <div class="form-field">
+                <div class="form-field" id="sponsor-bar-field">
                   <label for="cfg-sponsor-bar">"Sponsor this bar" Link (optional)</label>
                   <input type="url" id="cfg-sponsor-bar" placeholder="https://yoursite.com/sponsor" />
                 </div>
