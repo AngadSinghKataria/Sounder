@@ -1,6 +1,7 @@
 name = "sounder-analytics"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
+compatibility_flags = ["global_fetch_strictly_public"]
 
 [[d1_databases]]
 binding = "SOUNDER_DB"

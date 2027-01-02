@@ -1,6 +1,7 @@
 name = "sounder-paddle"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
+compatibility_flags = ["global_fetch_strictly_public"]
 
 [[kv_namespaces]]
 binding = "SOUNDER_KV"
