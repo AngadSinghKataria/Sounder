@@ -79,6 +79,7 @@ function runStaticChecks() {
     assert.ok(html.includes('contact.html'), page + ' missing Contact link');
     assert.ok(!html.includes('angadsinghkataria.github.io'), page + ' still has old host');
     assert.ok(html.includes('A project of the Frolicking Piggy Team'));
+    assert.ok(!/microsoft/i.test(html), page + ' still mentions Microsoft sign-in');
   }
 
   const sitemap = fs.readFileSync(path.join(ROOT, 'sitemap.xml'), 'utf8');
@@ -127,6 +128,8 @@ function runStaticChecks() {
   assert.ok(paddleSrc.includes('https://sandbox-api.paddle.com'));
   assert.ok(accountsSrc.includes("listingStatus: 'inactive'"));
   assert.ok(accountsSrc.includes('heartbeatToken'));
+  assert.ok(!/microsoft/i.test(accountsSrc), 'Accounts Worker still contains Microsoft OAuth');
+  assert.ok(!/no payment needed/i.test(fs.readFileSync(path.join(ROOT, 'pricing.html'), 'utf8')));
   assert.ok(razorSrc.includes('x-razorpay-event-id'));
   console.log('Static checks passed');
 }

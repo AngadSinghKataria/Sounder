@@ -533,16 +533,6 @@ async function startOAuth(request, env, provider) {
     u.searchParams.set('scope', 'read:user user:email');
     u.searchParams.set('state', state);
     target = u.href;
-  } else if (provider === 'microsoft') {
-    const clientId = String(env.MICROSOFT_CLIENT_ID || '');
-    if (!clientId) return json({ error: 'Microsoft sign-in is not configured yet.' }, 503, corsHeaders(request, env));
-    const u = new URL('https://login.microsoftonline.com/common/oauth2/v2.0/authorize');
-    u.searchParams.set('client_id', clientId);
-    u.searchParams.set('redirect_uri', redirectUri);
-    u.searchParams.set('response_type', 'code');
-    u.searchParams.set('scope', 'openid email profile User.Read');
-    u.searchParams.set('state', state);
-    target = u.href;
   } else {
     return json({ error: 'Unknown sign-in provider.' }, 400, corsHeaders(request, env));
   }
@@ -610,26 +600,6 @@ async function finishOAuth(request, env, provider) {
       const primary = Array.isArray(emails) ? emails.find(e => e.primary && e.verified) || emails[0] : null;
       email = String(primary?.email || '').toLowerCase();
     }
-  } else if (provider === 'microsoft') {
-    const tokenRes = await fetch('https://login.microsoftonline.com/common/oauth2/v2.0/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        code,
-        client_id: String(env.MICROSOFT_CLIENT_ID || ''),
-        client_secret: String(env.MICROSOFT_CLIENT_SECRET || ''),
-        redirect_uri: redirectUri,
-        grant_type: 'authorization_code'
-      })
-    });
-    const token = await tokenRes.json();
-    const infoRes = await fetch('https://graph.microsoft.com/v1.0/me', {
-      headers: { Authorization: 'Bearer ' + token.access_token }
-    });
-    const info = await infoRes.json();
-    email = String(info.mail || info.userPrincipalName || '').toLowerCase();
-    name = String(info.displayName || email || 'Microsoft user');
-    providerId = String(info.id || '');
   }
 
   if (!email || !EMAIL_RE.test(email)) {
@@ -706,6 +676,14 @@ async function handleInternalSetTier(request, env) {
 }
 
 async function handleFetch(request, env) {
+  try {
+    return await handleFetchInner(request, env);
+  } catch (err) {
+    return json({ error: 'Accounts Worker could not complete that request. Check Worker bindings and try again.' }, 500, corsHeaders(request, env));
+  }
+}
+
+async function handleFetchInner(request, env) {
   await seedTestingAccounts(env);
 
   const url = new URL(request.url);

@@ -491,7 +491,7 @@
       }
     }
     global.SounderStore.loadConfig().then(() => {
-      ['google', 'github', 'microsoft'].forEach(provider => {
+      ['google', 'github'].forEach(provider => {
         const el = document.getElementById('btn-oauth-' + provider);
         if (el) el.href = global.SounderStore.oauthStartUrl(provider);
       });
@@ -529,7 +529,7 @@
     const msg = document.getElementById('register-msg');
 
     global.SounderStore.loadConfig().then(() => {
-      ['google', 'github', 'microsoft'].forEach(provider => {
+      ['google', 'github'].forEach(provider => {
         const el = document.getElementById('btn-oauth-' + provider);
         if (el) el.href = global.SounderStore.oauthStartUrl(provider);
       });
